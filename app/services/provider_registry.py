@@ -1,9 +1,4 @@
-"""Provider-neutral contracts and runtime capability detection.
-
-Concrete cloud adapters can be added without coupling the production agent to a
-single vendor. This module deliberately reports unavailable integrations as such;
-it never substitutes placeholder media and labels it as generated output.
-"""
+"""Provider-neutral contracts and runtime capability detection."""
 from pathlib import Path
 import shutil
 from typing import Protocol
@@ -40,24 +35,33 @@ def get_capability_report() -> CapabilityReport:
     piper_installed = piper_path.is_file() or shutil.which(cfg.piper_executable) is not None
     piper_ready = piper_installed and bool(cfg.piper_voice_model) and Path(cfg.piper_voice_model).is_file()
     ffmpeg_ready = shutil.which("ffmpeg") is not None
+    elevenlabs_ready = bool(cfg.elevenlabs_api_key)
 
     steps: list[str] = []
     if not has_llm:
         steps.append("Configure LLM_BASE_URL, GEMINI_API_KEY (or LLM_API_KEY) and LLM_MODEL for full episode planning.")
     steps.append("Choose and configure an image-generation provider before character and environment assets can be generated.")
+    if not elevenlabs_ready and not piper_ready:
+        steps.append("Set ELEVENLABS_API_KEY for cloud speech generation, or configure Piper with a downloaded local voice model.")
     if not piper_ready:
-        steps.append("Install Piper and set PIPER_VOICE_MODEL to a compatible downloaded voice model to enable local speech synthesis.")
+        steps.append("Optional: install Piper and set PIPER_VOICE_MODEL to a compatible downloaded voice model.")
     steps.append("Connect an audio-generation provider for original music, ambience and sound effects.")
     steps.append("Implement and configure the 2D shot renderer; FFmpeg alone only assembles media and does not animate characters.")
     if not ffmpeg_ready:
         steps.append("Install FFmpeg and make sure its executable is available on PATH for MP4 assembly.")
 
+    if elevenlabs_ready:
+        speech_provider = _cap("ElevenLabs", "ready", "ElevenLabs API key is configured; live synthesis is available subject to account access and quota.")
+    elif piper_ready:
+        speech_provider = _cap("Piper", "ready", "Piper executable and voice model are available.")
+    else:
+        speech_provider = _cap("ElevenLabs / Piper", "not_configured", "Configure ELEVENLABS_API_KEY or a local Piper voice model.")
+
     return CapabilityReport(
         planning=_cap("OpenAI-compatible chat completion", "ready" if has_llm else "not_configured",
                       "LLM credentials and model are configured." if has_llm else "No LLM endpoint is configured; the planner uses its minimal fallback."),
         image_generation=_cap("Not selected", "not_configured", "No image provider adapter is connected yet."),
-        speech_generation=_cap("Piper", "ready" if piper_ready else ("missing_dependency" if not piper_installed else "not_configured"),
-                               "Piper executable and voice model are available." if piper_ready else "Piper executable or a valid voice model is missing."),
+        speech_generation=speech_provider,
         audio_generation=_cap("Not selected", "not_configured", "No music or sound-effect generation adapter is connected yet."),
         animation_rendering=_cap("2D shot renderer", "not_configured", "The current prototype renderer is not yet connected to the episode shot-plan pipeline."),
         final_video=_cap("FFmpeg", "ready" if ffmpeg_ready else "missing_dependency",

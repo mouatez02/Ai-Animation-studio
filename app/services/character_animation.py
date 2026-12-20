@@ -48,11 +48,38 @@ def _apply_motion_preset(layer, values, time_value):
     return x, y, rotation, scale
 
 
+def _resolve_layer_transforms(layer_images, time_value):
+    """Resolve local layer transforms through the optional parent hierarchy."""
+    layers = {layer.name: (layer, image) for layer, image in layer_images}
+    resolved = {}
+
+    def resolve(name):
+        if name in resolved:
+            return resolved[name]
+        layer, _ = layers[name]
+        local = _apply_motion_preset(layer, _sample_keyframes(layer.keyframes, time_value), time_value)
+        x, y, rotation, scale = local
+        if layer.parent_layer is not None:
+            parent_x, parent_y, parent_rotation, parent_scale = resolve(layer.parent_layer)
+            angle = math.radians(parent_rotation)
+            scaled_x, scaled_y = x * parent_scale, y * parent_scale
+            x = parent_x + scaled_x * math.cos(angle) - scaled_y * math.sin(angle)
+            y = parent_y + scaled_x * math.sin(angle) + scaled_y * math.cos(angle)
+            rotation += parent_rotation
+            scale *= parent_scale
+        resolved[name] = (x, y, rotation, scale)
+        return resolved[name]
+
+    for layer, _ in layer_images:
+        resolve(layer.name)
+    return resolved
+
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
+    transforms = _resolve_layer_transforms(layer_images, time_value)
     for layer, image in layer_images:
-        x, y, rotation, scale = _apply_motion_preset(layer, _sample_keyframes(layer.keyframes, time_value), time_value)
+        x, y, rotation, scale = transforms[layer.name]
         new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
         transformed = image.resize(new_size, Image.Resampling.LANCZOS)
         pivot_x = layer.pivot_x * new_size[0]

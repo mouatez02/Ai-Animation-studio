@@ -1,0 +1,44 @@
+"""Input and output models for one-call complete episode production."""
+from typing import Any
+from pydantic import BaseModel, Field, model_validator
+from app.models.production import EpisodeRequest
+
+
+class FullEpisodeProductionRequest(BaseModel):
+    episode: EpisodeRequest
+    workflow: dict[str, Any] = Field(description="ComfyUI API-format workflow JSON.")
+    positive_node_id: str = Field(min_length=1, max_length=40)
+    negative_node_id: str | None = Field(default=None, max_length=40)
+    positive_input: str = Field(default="text", min_length=1, max_length=40)
+    negative_input: str = Field(default="text", min_length=1, max_length=40)
+    server_url: str = Field(default="http://127.0.0.1:8188", max_length=300)
+    image_timeout_seconds: int = Field(default=240, ge=15, le=600)
+    narrator_voice_id: str = Field(min_length=1, max_length=120)
+    voice_assignments: dict[str, str] = Field(default_factory=dict)
+    max_effects: int = Field(default=60, ge=1, le=100)
+    prompt_influence: float = Field(default=0.5, ge=0, le=1)
+    fps: int = Field(default=24, ge=12, le=30)
+    width: int = Field(default=1280, ge=640, le=1920)
+    height: int = Field(default=720, ge=360, le=1080)
+
+    @model_validator(mode="after")
+    def validate_dimensions(self):
+        if self.width % 2 or self.height % 2:
+            raise ValueError("Video width and height must be even.")
+        return self
+
+
+class FullEpisodeProductionResponse(BaseModel):
+    title: str
+    plan: dict
+    assets_generated: int
+    character_cutouts: int
+    shots_rendered: int
+    audio_url: str
+    voice_track_count: int
+    sound_effect_count: int
+    video_url: str
+    subtitle_url: str
+    duration_seconds: float
+    resolution: str
+    notes: list[str] = Field(default_factory=list)

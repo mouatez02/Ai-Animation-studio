@@ -124,7 +124,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         calls.append("assemble")
         return {
             "video_url": "/media/renders/final.mp4",
-            "subtitle_url": "/media/renders/final.srt",
+            "subtitle_url": "/media/captions/final.srt",
             "duration_seconds": 15,
             "resolution": "1280x720",
         }
@@ -157,7 +157,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         "final_qc",
     ]
     assert result["video_url"] == "/media/renders/final.mp4"
-    assert result["subtitle_url"] == "/media/renders/final.srt"
+    assert result["subtitle_url"] == "/media/captions/final.srt"
     assert result["shots_rendered"] == 1
     assert result["sound_effect_count"] == 3
 

@@ -64,7 +64,7 @@ def get_capability_report() -> CapabilityReport:
                       "LLM credentials and model are configured." if has_llm else "No LLM endpoint is configured; the planner uses its minimal fallback."),
         image_generation=_cap("Google Gemini", "ready" if gemini_image_ready else "not_configured", "Gemini image generation is configured." if gemini_image_ready else "Set GEMINI_API_KEY and GEMINI_IMAGE_MODEL to enable image generation."),
         speech_generation=speech_provider,
-        audio_generation=_cap("Not selected", "not_configured", "No music or sound-effect generation adapter is connected yet."),
+        audio_generation=_cap("ElevenLabs Sound Effects", "ready" if elevenlabs_ready else "not_configured", "Story-specific SFX generation is configured; music is intentionally excluded." if elevenlabs_ready else "Set ELEVENLABS_API_KEY to enable story-specific sound effects."),
         animation_rendering=_cap("2D shot renderer", "not_configured", "The current prototype renderer is not yet connected to the episode shot-plan pipeline."),
         final_video=_cap("FFmpeg", "ready" if ffmpeg_ready else "missing_dependency",
                          "FFmpeg is available for media assembly." if ffmpeg_ready else "FFmpeg was not found on PATH."),

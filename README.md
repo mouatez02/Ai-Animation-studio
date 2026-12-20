@@ -805,3 +805,24 @@ Example:
 ~~~
 
 Crossfades are rendered with FFmpeg's 2D video fade transition after normalizing the shot frame rate and dimensions. The episode soundtrack remains on its own timeline and is attached as before; this feature does not crossfade audio between separate shot files.
+
+
+### Speech-aware music ducking
+
+Audio mix requests may set `duck_music_under_speech: true` and classify background beds with `track_type: "music"`. Narration and dialogue tracks become the sidechain key, automatically reducing music while speech is present and allowing it to recover between lines. Sound effects remain an independent layer. The default is false, preserving the existing static-volume mix behavior.
+
+Example:
+
+~~~json
+{
+  "duration_seconds": 30,
+  "duck_music_under_speech": true,
+  "tracks": [
+    {"audio_url": "/media/audio/voice.mp3", "track_type": "dialogue"},
+    {"audio_url": "/media/audio/score.mp3", "track_type": "music", "volume": 0.8},
+    {"audio_url": "/media/audio/door.mp3", "track_type": "sfx", "start_seconds": 12}
+  ]
+}
+~~~
+
+The mixer uses FFmpeg sidechain compression with a fixed speech-keyed attack/release profile. It is an automatic mix utility rather than a per-word or manually keyframed volume envelope.

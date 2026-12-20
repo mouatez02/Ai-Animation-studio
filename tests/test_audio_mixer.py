@@ -76,3 +76,47 @@ def test_mixer_builds_fade_filters_and_trims_track_timeline(tmp_path, monkeypatc
     assert "adelay=2000|2000" in filter_graph
     assert result["duration_seconds"] == 12
     assert result["track_count"] == 1
+
+
+def test_audio_mix_can_duck_music_under_dialogue(tmp_path, monkeypatch):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    (audio_dir / "dialogue.mp3").write_bytes(b"voice")
+    (audio_dir / "music.mp3").write_bytes(b"music")
+    monkeypatch.setattr(audio_mixer, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(audio_mixer.subprocess, "run", fake_run)
+    request = AudioMixRequest(
+        duration_seconds=10,
+        normalize=False,
+        duck_music_under_speech=True,
+        tracks=[
+            {"audio_url": "/media/audio/dialogue.mp3", "track_type": "dialogue"},
+            {"audio_url": "/media/audio/music.mp3", "track_type": "music", "volume": 0.8},
+        ],
+    )
+
+    audio_mixer.mix_episode_audio(request)
+
+    graph = captured["command"][captured["command"].index("-filter_complex") + 1]
+    assert "sidechaincompress=threshold=0.03:ratio=8:attack=20:release=350" in graph
+    assert "asplit=2[voicekey][voiceout]" in graph
+    assert "[duckedmusic]" in graph
+    assert "[voiceout]" in graph
+
+
+def test_audio_mix_keeps_music_at_authored_volume_when_ducking_disabled():
+    request = AudioMixRequest(
+        duration_seconds=10,
+        tracks=[
+            {"audio_url": "/media/audio/dialogue.mp3", "track_type": "dialogue"},
+            {"audio_url": "/media/audio/music.mp3", "track_type": "music"},
+        ],
+    )
+    assert request.duck_music_under_speech is False

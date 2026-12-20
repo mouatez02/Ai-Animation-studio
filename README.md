@@ -862,3 +862,8 @@ The pre-render shot composition QC verifies that every staged character has a sa
 
 
 Subtitle QC also reports overlapping cues and cues whose start times are out of sequence. Overlaps are surfaced for editorial review because simultaneous captions can be intentional; out-of-order cue timing fails the subtitle timing gate.
+
+
+### Episode plan integrity preflight
+
+The `inspect_episode_plan_integrity` service provides a non-mutating structural preflight report for an `EpisodePlan`. It detects duplicate character/shot identifiers, undefined or duplicate staged characters, acting cues without a staged character, dialogue speakers that are not staged, and dialogue, narration or caption timing outside the authored shot. Sound-effect cues extending beyond a shot are reported as warnings because an effect tail may intentionally bridge a cut. The report separates errors from warnings and does not reject or rewrite the plan; it does not assess story quality, artistic quality or visual identity.

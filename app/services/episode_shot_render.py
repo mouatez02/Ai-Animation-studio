@@ -37,9 +37,7 @@ def _camera_for(text: str) -> str:
 
 
 def _shot_durations(plan):
-    raw = [shot.duration_hint_seconds for shot in plan.shots]
-    total = sum(raw) or len(raw)
-    return [plan.target_duration_seconds * value / total for value in raw]
+    return normalized_shot_durations(plan)
 
 
 def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRenderResponse:

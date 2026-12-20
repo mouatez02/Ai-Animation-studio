@@ -19,16 +19,22 @@ def inspect_shot_composition(plan, character_cutouts, width=1280, height=720):
                 char.lower() if char.isalnum() else "-" for char in character_id
             ).strip("-")
             filename = character_cutouts.get(asset_id)
-            if not filename or "/" in filename or "\\" in filename:
+            if not filename:
+                failures.append(f"{shot.id}/{character_id}: character cutout is missing")
+                continue
+            if "/" in filename or "\\\\" in filename:
+                failures.append(f"{shot.id}/{character_id}: unsafe character cutout filename")
                 continue
             path = (asset_dir / filename).resolve()
             if path.parent != asset_dir or not path.is_file():
+                failures.append(f"{shot.id}/{character_id}: character cutout file is missing or unsafe")
                 continue
             try:
                 with Image.open(path) as source:
                     image = source.convert("RGBA")
                     bbox = image.getchannel("A").getbbox()
                     if bbox is None:
+                        failures.append(f"{shot.id}/{character_id}: character cutout is fully transparent")
                         continue
                     cue = acting.get(character_id)
                     if cue is None:
@@ -59,7 +65,7 @@ def inspect_shot_composition(plan, character_cutouts, width=1280, height=720):
                         )
                     boxes.append((character_id, left, top, right, bottom))
             except (OSError, ValueError):
-                continue
+                failures.append(f"{shot.id}/{character_id}: character cutout is not a readable image")
 
         for i, first in enumerate(boxes):
             for second in boxes[i + 1:]:
@@ -78,5 +84,5 @@ def inspect_shot_composition(plan, character_cutouts, width=1280, height=720):
         "checked_placements": checked,
         "failures": failures,
         "warnings": warnings,
-        "scope": "Estimates alpha-bounds after staging and scale; overlap is advisory because intentional interaction may overlap.",
+        "scope": "Checks required cutout availability and estimates alpha-bounds after staging and scale; overlap is advisory because intentional interaction may overlap.",
     }

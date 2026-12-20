@@ -856,4 +856,9 @@ When FFprobe reports durations for both the video and audio streams, final rende
 When an SRT subtitle file is supplied to final render QC, cue timestamp lines are validated. The report includes valid cue count, malformed blocks and cues extending beyond media duration. The subtitle timing check fails for an empty/invalid subtitle file or cues outside the media timeline; the configured duration tolerance applies at the media end boundary.
 
 
+### Shot composition integrity checks
+
+The pre-render shot composition QC verifies that every staged character has a safe, readable, non-empty transparent cutout before estimating its visible alpha bounds in frame. Missing, unsafe, unreadable and fully transparent cutouts now fail the check instead of being silently skipped. Severe frame clipping fails QC; moderate clipping and heavy character overlap remain warnings because overlap may be intentional in acted scenes.
+
+
 Subtitle QC also reports overlapping cues and cues whose start times are out of sequence. Overlaps are surfaced for editorial review because simultaneous captions can be intentional; out-of-order cue timing fails the subtitle timing gate.

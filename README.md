@@ -13,15 +13,18 @@ The user provides a story, script or episode brief. The agent is responsible for
 - Normalized shot, dialogue, subtitle and sound-design output; shot timing is scaled to the requested runtime.
 - `POST /api/v1/episodes/assets` builds reusable character, location and shot asset prompts. This is planning, not image generation.
 - `POST /api/v1/episodes/assets/upload` validates and normalizes PNG, JPEG and WEBP uploads into PNG assets.
-- `POST /api/v1/episodes/speech` sends text to ElevenLabs and saves the returned MP3 under `media/audio`. Supply a stable ElevenLabs voice ID for each character. Default model is `eleven_multilingual_v2`; voice and language availability depend on the ElevenLabs account and selected voice.
+- `POST /api/v1/episodes/speech` sends one text line to ElevenLabs and saves the returned MP3 under `media/audio`.
+- `POST /api/v1/episodes/speech/batch` synthesizes every dialogue line in an EpisodePlan using a stable voice ID mapped to each character ID. It preserves shot/dialogue order and timing hints in the response, with up to three concurrent synthesis requests.
+- Batch speech returns separate audio tracks; it does not yet mix them into a single episode soundtrack or automatically align mouth shapes to audio.
 - Configure `ELEVENLABS_API_KEY` in local `.env`. Never commit or share the key. The endpoint uses the key only on the server.
+- Default speech model is `eleven_multilingual_v2`; voice and language availability depend on the ElevenLabs account and selected voice.
 - `POST /api/v1/episodes/animate-still` creates camera motion from still images (`slow_zoom`, `pan_left`, `pan_right`, `ken_burns`).
 - `POST /api/v1/episodes/animate-character` animates independently supplied transparent PNG layers using keyframes and `wave`, `walk`, `idle` presets.
 - Character animation accepts timed transparent expression and mouth overlays through `face_cues`. Cues are manually authored; automatic phoneme extraction and audio-driven lip-sync are not yet implemented.
 - Character/still render outputs are silent MP4 files. FFmpeg must be installed and available on PATH.
 - `GET /api/v1/capabilities` reports configured provider integrations.
 
-## Generate a voice line
+## Generate one voice line
 
 Send `POST /api/v1/episodes/speech`:
 
@@ -34,7 +37,55 @@ Send `POST /api/v1/episodes/speech`:
 }
 ```
 
-The response contains an `audio_url` such as `/media/audio/voice-....mp3`. The API key is read from server settings, never from the request body.
+## Generate all dialogue in an episode
+
+Send `POST /api/v1/episodes/speech/batch` with the complete `EpisodePlan` returned by `/episodes/plan`, plus a mapping from every speaking character ID to an ElevenLabs voice ID:
+
+```json
+{
+  "plan": {
+    "title": "The First Meeting",
+    "target_duration_seconds": 30,
+    "visual_style": "stylized 2D cartoon",
+    "characters": [
+      {
+        "id": "lina",
+        "name": "Lina",
+        "appearance_prompt": "A curious girl with a red jacket."
+      },
+      {
+        "id": "pip",
+        "name": "Pip",
+        "appearance_prompt": "A small orange fox with a blue scarf."
+      }
+    ],
+    "shots": [
+      {
+        "id": "shot-01",
+        "visual_prompt": "Lina meets Pip in a forest clearing.",
+        "dialogue": [
+          {
+            "character_id": "lina",
+            "text": "Hello. Who are you?",
+            "start_hint_seconds": 1.0
+          },
+          {
+            "character_id": "pip",
+            "text": "I'm Pip!",
+            "start_hint_seconds": 3.0
+          }
+        ]
+      }
+    ]
+  },
+  "voice_assignments": {
+    "lina": "ELEVENLABS_VOICE_ID_FOR_LINA",
+    "pip": "ELEVENLABS_VOICE_ID_FOR_PIP"
+  }
+}
+```
+
+The response contains one audio track per dialogue line, including its character ID, shot ID, original order, timing hint and media URL. Assignments are required for every character who speaks in the plan.
 
 ## Requirements and run
 

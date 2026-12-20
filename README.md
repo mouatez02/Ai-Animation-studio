@@ -137,3 +137,18 @@ After generating the narration and dialogue with `/episodes/speech/batch`, send 
 ```
 
 The endpoint returns one MP3 soundtrack with the requested duration. Input audio files must already exist in the server's `media/audio` directory. This stage mixes supplied audio; automatic music/SFX generation and full video-plus-audio episode assembly remain separate upcoming stages.
+
+
+## Attach the soundtrack to the rendered video
+
+After creating a silent MP4 with an animation endpoint and mixing the soundtrack, call `POST /api/v1/episodes/audio/mux`:
+
+```json
+{
+  "video_url": "/media/renders/character-scene.mp4",
+  "audio_url": "/media/audio/mix-the-first-meeting.mp3",
+  "title": "the-first-meeting-final"
+}
+```
+
+The endpoint copies the video stream, encodes the soundtrack as AAC, and produces a final MP4 under `media/renders`. The input video and soundtrack must already exist in the corresponding media directories.

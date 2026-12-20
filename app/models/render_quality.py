@@ -3,8 +3,8 @@ from pydantic import BaseModel, Field
 
 
 class RenderQualityRequest(BaseModel):
-    video_url: str = Field(pattern=r"^/media/renders/[A-Za-z0-9_.-]+\\.mp4$")
-    subtitle_url: str | None = Field(default=None, pattern=r"^/media/captions/[A-Za-z0-9_.-]+\\.srt$")
+    video_url: str = Field(pattern=r"^/media/renders/[A-Za-z0-9_.-]+\.mp4$")
+    subtitle_url: str | None = Field(default=None, pattern=r"^/media/captions/[A-Za-z0-9_.-]+\.srt$")
     expected_duration_seconds: float | None = Field(default=None, gt=0, le=7200)
     expected_width: int | None = Field(default=None, ge=320, le=3840)
     expected_height: int | None = Field(default=None, ge=320, le=2160)

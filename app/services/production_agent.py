@@ -16,7 +16,7 @@ OUTPUT CONTRACT
 Return one valid JSON object and no Markdown. The object must contain:
 title, logline, characters, shots, production_notes.
 Each character: id, name, role, appearance_prompt, voice_profile, personality.
-Each shot: id, location, visual_prompt, action, camera, character_ids, dialogue, captions, audio_cues, duration_hint_seconds.
+Each shot: id, location, visual_prompt, action, camera, character_ids, narration, narration_start_hint_seconds, dialogue, captions, audio_cues, duration_hint_seconds.
 Each dialogue item: character_id, text, delivery, start_hint_seconds.
 Each caption item: text, start_hint_seconds, end_hint_seconds.
 Each audio cue: kind (exactly "sfx", "music", or "ambience"), description, start_hint_seconds, duration_hint_seconds.
@@ -26,6 +26,7 @@ STORY AND PACING
 - For a 60-second episode create about 8-12 distinct shots; scale shot count to duration (roughly one shot every 4-8 seconds).
 - Allocate shot durations so their sum is close to the requested episode duration. Never make every shot the same duration by default.
 - Every shot must advance the story or reveal character. Avoid repeating the same action or location description.
+- Write concise narrator narration for each shot to connect the story. Keep the narrator off-screen and do not put narrator lines in character dialogue.
 - Include dialogue in natural, speakable lines when the story benefits from it. Give each line to a character id that exists.
 - Include meaningful facial expressions, gestures, body movement, reactions, staging and camera changes.
 - Add concise captions only when useful; do not use captions as a substitute for dialogue.
@@ -178,6 +179,8 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
             "action": _text(_first(item, "action", "movement", "performance"), visual)[:1000],
             "camera": _text(_first(item, "camera", "camera_direction", "framing"), "Medium shot with motivated camera movement"),
             "character_ids": character_ids or [default_character_id],
+            "narration": _text(_first(item, "narration", "voiceover", "voice_over", "narrator_text"))[:1600],
+            "narration_start_hint_seconds": _first(item, "narration_start_hint_seconds", "voiceover_start_seconds", default=0),
             "dialogue": dialogue[:30],
             "captions": captions[:40],
             "audio_cues": audio_cues[:30],
@@ -192,6 +195,8 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
             "action": "Introduce the story and protagonist.",
             "camera": "Wide establishing shot followed by a gentle push-in.",
             "character_ids": [default_character_id],
+            "narration": "A brief opening narration introduces the story and its setting.",
+            "narration_start_hint_seconds": 0,
             "dialogue": [],
             "captions": [],
             "audio_cues": [{"kind": "ambience", "description": "Environmental ambience matching the opening location."}],

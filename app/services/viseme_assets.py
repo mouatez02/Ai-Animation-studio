@@ -18,7 +18,7 @@ def _mouth_art(request: VisemeAssetRequest, viseme: str) -> Image.Image:
     draw = ImageDraw.Draw(image)
     cx, cy = width // 2, height // 2
     scale = min(width / 256, height / 128)
-    line = max(1, round(request.outline_width * scale))
+    line = max(1, round(request.outline_width * scale * (0.55 if request.style == "simple_cartoon" else 1.0)))
     outline = _hex(request.outline_color)
     dark = _hex(request.mouth_color)
     teeth = _hex(request.teeth_color)
@@ -50,9 +50,6 @@ def _mouth_art(request: VisemeAssetRequest, viseme: str) -> Image.Image:
         ellipse((62, 18, 194, 110), dark)
         ellipse((83, 70, 173, 101), tongue, stroke=None, stroke_width=0)
 
-    if request.style == "simple_cartoon":
-        # Keep the same silhouettes while reducing heavy outline weight.
-        pass
     return image
 
 

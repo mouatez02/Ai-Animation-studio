@@ -57,11 +57,16 @@ class FaceOverlayCue(BaseModel):
     x: float = Field(default=0, ge=-640, le=640, description="Overlay center relative to frame center.")
     y: float = Field(default=0, ge=-360, le=360, description="Overlay center relative to frame center.")
     z_index: int = Field(default=50, ge=-100, le=100)
+    opacity: float = Field(default=1, ge=0, le=1)
+    fade_in_seconds: float = Field(default=0, ge=0, le=10)
+    fade_out_seconds: float = Field(default=0, ge=0, le=10)
 
     @model_validator(mode="after")
     def validate_interval(self):
         if self.end_time <= self.start_time:
             raise ValueError("Face overlay end_time must be greater than start_time.")
+        if self.fade_in_seconds + self.fade_out_seconds > self.end_time - self.start_time:
+            raise ValueError("Face overlay fade durations cannot exceed the cue interval.")
         if "/" in self.image_name or "\\" in self.image_name or self.image_name in {".", ".."}:
             raise ValueError("image_name must be a filename inside the assets directory.")
         return self

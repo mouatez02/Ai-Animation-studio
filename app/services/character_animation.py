@@ -190,6 +190,18 @@ def _apply_eye_gaze_cues(transforms, request, time_value):
     return adjusted
 
 
+
+def _face_cue_opacity(cue, time_value):
+    """Return the cue opacity after applying linear fade-in and fade-out envelopes."""
+    duration = cue.end_time - cue.start_time
+    opacity = cue.opacity
+    if cue.fade_in_seconds > 0:
+        opacity *= min(1.0, max(0.0, (time_value - cue.start_time) / cue.fade_in_seconds))
+    if cue.fade_out_seconds > 0:
+        opacity *= min(1.0, max(0.0, (cue.end_time - time_value) / cue.fade_out_seconds))
+    return opacity
+
+
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
@@ -224,9 +236,16 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
 
     active = [(cue, image) for cue, image in face_images if cue.start_time <= time_value < cue.end_time]
     for cue, image in sorted(active, key=lambda item: item[0].z_index):
+        opacity = _face_cue_opacity(cue, time_value)
+        if opacity <= 0:
+            continue
+        overlay = image
+        if opacity < 1:
+            overlay = image.copy()
+            overlay.putalpha(image.getchannel("A").point(lambda alpha: round(alpha * opacity)))
         px = round(WIDTH / 2 + cue.x - image.width / 2)
         py = round(HEIGHT / 2 + cue.y - image.height / 2)
-        canvas.paste(image, (px, py), image)
+        canvas.paste(overlay, (px, py), overlay)
     return canvas.convert("RGB")
 
 

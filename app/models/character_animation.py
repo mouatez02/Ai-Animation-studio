@@ -66,12 +66,31 @@ class FaceOverlayCue(BaseModel):
         return self
 
 
+class CharacterInteractionCue(BaseModel):
+    """A synchronized horizontal staging cue for two root character layers."""
+    participants: tuple[str, str]
+    action: Literal["approach", "separate"]
+    start_time: float = Field(ge=0, le=30)
+    end_time: float = Field(gt=0, le=30)
+    distance: float = Field(default=80, ge=0, le=300)
+    easing: Literal["linear", "ease_in_out"] = "ease_in_out"
+
+    @model_validator(mode="after")
+    def validate_interaction(self):
+        if self.participants[0] == self.participants[1]:
+            raise ValueError("Interaction participants must be distinct.")
+        if self.end_time <= self.start_time:
+            raise ValueError("Interaction end_time must be greater than start_time.")
+        return self
+
+
 class LayeredCharacterRequest(BaseModel):
     duration_seconds: float = Field(default=5, ge=1, le=30)
     fps: int = Field(default=24, ge=12, le=30)
     background: Literal["transparent", "white"] = "transparent"
     layers: list[CharacterLayer] = Field(min_length=1, max_length=20)
     face_cues: list[FaceOverlayCue] = Field(default_factory=list, max_length=300)
+    interaction_cues: list[CharacterInteractionCue] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
     def validate_timeline(self):
@@ -98,6 +117,18 @@ class LayeredCharacterRequest(BaseModel):
                 raise ValueError("Pose keyframe time cannot exceed duration_seconds.")
             if "/" in layer.image_name or "\\" in layer.image_name or layer.image_name in {".", ".."}:
                 raise ValueError("image_name must be a filename inside the assets directory.")
+        for cue in self.interaction_cues:
+            if cue.end_time > self.duration_seconds:
+                raise ValueError("Character interaction cue cannot exceed duration_seconds.")
+            for name in cue.participants:
+                if name not in by_name:
+                    raise ValueError(f"Unknown interaction participant: {name}")
+                if by_name[name].parent_layer is not None:
+                    raise ValueError("Interaction participants must be root character layers.")
+        for index, cue in enumerate(self.interaction_cues):
+            for other in self.interaction_cues[index + 1:]:
+                if set(cue.participants) & set(other.participants) and max(cue.start_time, other.start_time) < min(cue.end_time, other.end_time):
+                    raise ValueError("Interaction cues for the same participant cannot overlap.")
         for cue in self.face_cues:
             if cue.end_time > self.duration_seconds:
                 raise ValueError("Face overlay cue cannot exceed duration_seconds.")

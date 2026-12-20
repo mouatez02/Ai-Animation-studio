@@ -198,16 +198,28 @@ def _blink_vertical_scale(cues, layer_name, time_value):
         if cue.layer != layer_name or not cue.start_time <= time_value < cue.end_time:
             continue
         progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
-        if cue.easing == "ease_in_out":
-            progress = progress * progress * (3 - 2 * progress)
-        closure = 1.0 - abs(2.0 * progress - 1.0)
+        if cue.hold_closed_fraction == 0:
+            closure = 1.0 - abs(2.0 * progress - 1.0)
+            if cue.easing == "ease_in_out":
+                eased = progress * progress * (3 - 2 * progress)
+                closure = 1.0 - abs(2.0 * eased - 1.0)
+        else:
+            rise_fraction = (1.0 - cue.hold_closed_fraction) / 2.0
+            if progress < rise_fraction:
+                closure = progress / rise_fraction
+            elif progress <= 1.0 - rise_fraction:
+                closure = 1.0
+            else:
+                closure = (1.0 - progress) / rise_fraction
+            if cue.easing == "ease_in_out" and closure < 1.0:
+                closure = closure * closure * (3 - 2 * closure)
+        closure = min(1.0, max(0.0, closure))
         scale = min(scale, 1.0 - closure * (1.0 - cue.closed_scale))
     return scale
 
 
 def _face_cue_opacity(cue, time_value):
     """Return the cue opacity after applying linear fade-in and fade-out envelopes."""
-    duration = cue.end_time - cue.start_time
     opacity = cue.opacity
     if cue.fade_in_seconds > 0:
         opacity *= min(1.0, max(0.0, (time_value - cue.start_time) / cue.fade_in_seconds))

@@ -33,6 +33,14 @@ def _sample_black_frames(ffmpeg: str, video_path, sample_fps: float, threshold: 
     return frame_count, black_count
 
 
+def _verify_full_decode(ffmpeg: str, video_path) -> tuple[bool, str]:
+    command = [ffmpeg, "-v", "error", "-i", str(video_path), "-map", "0:v:0", "-map", "0:a?", "-f", "null", "-"]
+    result = subprocess.run(command, capture_output=True, check=False)
+    details = result.stderr.decode(errors="replace")[-2000:]
+    if result.returncode == 0:
+        return True, "Full video/audio decode completed without FFmpeg errors."
+    return False, details or "FFmpeg reported a decode failure."
+
 def inspect_render(request: RenderQualityRequest) -> dict:
     media_dir = get_settings().media_dir.resolve()
     render_dir = (media_dir / "renders").resolve()
@@ -83,6 +91,7 @@ def inspect_render(request: RenderQualityRequest) -> dict:
     except (ValueError, ZeroDivisionError):
         fps = 0.0
 
+    decode_valid, decode_details = _verify_full_decode(ffmpeg, video_path) if has_video else (False, "No video stream to decode.")
     sampled_frames, black_frames = (0, 0)
     if has_video:
         sampled_frames, black_frames = _sample_black_frames(
@@ -93,6 +102,7 @@ def inspect_render(request: RenderQualityRequest) -> dict:
     checks = [
         {"name": "video_stream", "passed": has_video, "details": "Video stream detected." if has_video else "No video stream found."},
         {"name": "audio_stream", "passed": has_audio, "details": "Audio stream detected." if has_audio else "No audio stream found."},
+        {"name": "full_decode", "passed": decode_valid, "details": decode_details},
         {
             "name": "black_frames",
             "passed": sampled_frames > 0 and black_ratio <= request.max_black_frame_ratio,
@@ -133,5 +143,6 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         "sampled_frames": sampled_frames,
         "black_frames": black_frames,
         "black_frame_ratio": round(black_ratio, 4),
+        "decode_valid": decode_valid,
         "checks": checks,
     }

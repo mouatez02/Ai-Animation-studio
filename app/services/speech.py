@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 
 from app.core.config import get_settings
-from app.models.production import EpisodePlan
+from app.models.production import EpisodePlan, normalized_shot_durations
 
 
 async def synthesize_with_elevenlabs(
@@ -69,6 +69,7 @@ async def synthesize_episode_dialogue(
 
     dialogue_items = []
     shot_offset = 0.0
+    normalized_durations = normalized_shot_durations(plan)
     for shot_index, shot in enumerate(plan.shots):
         if shot.narration.strip():
             if not narrator_voice_id:
@@ -103,7 +104,7 @@ async def synthesize_episode_dialogue(
                 "start_hint_seconds": round(shot_offset + line.start_hint_seconds, 3),
                 "voice_id": voice_id,
             })
-        shot_offset += shot.duration_hint_seconds
+        shot_offset += normalized_durations[shot_index]
 
     if not dialogue_items:
         raise ValueError("The episode plan contains no narration or dialogue lines.")

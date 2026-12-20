@@ -200,3 +200,23 @@ def test_ai_expression_cue_becomes_timed_face_overlay(monkeypatch):
     assert cues[0].x == 12
     assert cues[0].y == -145
     assert cues[0].z_index == 50
+
+
+
+def test_face_overlay_inherits_staged_character_scale():
+    from app.models.shot_composition import ShotFaceOverlayCue
+    from app.services.episode_shot_render import _position_face_cues
+    from app.models.production import CharacterActingCue
+
+    plan = _plan()
+    plan.shots[0].acting_cues = [
+        CharacterActingCue(character_id="lina", scale=1.6)
+    ]
+    cue = ShotFaceOverlayCue(
+        image_name="lina-mouth-open.png",
+        start_time=0,
+        end_time=1,
+        scale=1,
+    )
+    positioned = _position_face_cues(None, plan.shots[0], 1280, 720, [cue])
+    assert positioned[0].scale == 1.6

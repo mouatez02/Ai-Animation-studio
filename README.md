@@ -627,3 +627,30 @@ Overlay coordinates are frame-relative, not automatically attached to the charac
 `EpisodeShotRenderRequest` now accepts `face_cues_by_shot`, a dictionary keyed by shot ID. Each value is a list of timed transparent overlay cues. The renderer validates that cue end times fit within the normalized shot duration, then forwards them to the compositor. This lets a speech-alignment stage supply mouth-shape cues without manually rebuilding each shot request.
 
 Cue times are relative to the beginning of the named shot. Overlay positions are relative to the video frame center and must be calibrated to the character's face. The interface is connected from the episode shot renderer to the compositor; automatic extraction of exact face coordinates and generation of cues from every dialogue track remain future integration work.
+
+
+### Automatic shot-timeline mapping for character lip-sync
+
+The episode shot-render request also accepts `character_lip_sync_cues`, keyed by character ID. These cues use absolute episode times, such as those returned by aligned speech synthesis. The renderer clips each cue to the shots where that character is visible and converts the times to shot-relative intervals before compositing. A cue crossing a shot boundary is split so its timing remains correct in both clips.
+
+Example request fragment:
+
+~~~json
+{
+  "character_lip_sync_cues": {
+    "lina": [
+      {
+        "kind": "mouth",
+        "image_name": "lina-mouth-open.png",
+        "start_time": 9.5,
+        "end_time": 10.5,
+        "x": -120,
+        "y": -90,
+        "z_index": 60
+      }
+    ]
+  }
+}
+~~~
+
+The cue artwork and frame-relative x/y position must already exist and be calibrated. This mapping stage does not synthesize speech or infer the face location; it connects externally generated character cues to the correct shot timelines.

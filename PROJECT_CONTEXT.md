@@ -136,3 +136,9 @@ This file is the persistent project handoff. Treat live repository state and CI 
 
 - Current active work validates SRT timestamp lines, counts valid and malformed cues, and flags cues extending beyond media duration plus configured tolerance.
 - Subtitle validation remains opt-in when a subtitle URL is supplied; do not require subtitles for every render.
+
+
+## 13. Subtitle continuity QC
+
+- Active work adds reporting for overlapping subtitle cues and subtitle cues whose start timestamps move backwards relative to the preceding cue.
+- Overlaps are informational because simultaneous captions may be intentional. Out-of-order cues fail subtitle timing QC to catch timeline ordering mistakes.

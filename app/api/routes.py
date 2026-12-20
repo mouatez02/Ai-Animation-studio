@@ -31,6 +31,8 @@ from app.models.background_removal import BackgroundRemovalRequest, BackgroundRe
 from app.services.background_removal import remove_image_background
 from app.models.shot_composition import ShotCompositionRequest, ShotCompositionResponse
 from app.services.shot_compositor import render_composed_shot
+from app.models.episode_shot_render import EpisodeShotRenderRequest, EpisodeShotRenderResponse
+from app.services.episode_shot_render import render_episode_shots
 
 router = APIRouter()
 
@@ -273,6 +275,17 @@ def remove_asset_background(request: BackgroundRemovalRequest):
 def compose_episode_shot(request: ShotCompositionRequest):
     try:
         return render_composed_shot(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+
+@router.post("/episodes/shots/render-all", response_model=EpisodeShotRenderResponse)
+def render_all_episode_shots(request: EpisodeShotRenderRequest):
+    try:
+        return render_episode_shots(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:

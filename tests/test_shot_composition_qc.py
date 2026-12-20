@@ -3,7 +3,6 @@ from types import SimpleNamespace
 from PIL import Image
 
 from app.models.production import EpisodePlan
-from app.models.character_animation import CharacterActingCue
 from app.services import shot_composition_qc
 
 

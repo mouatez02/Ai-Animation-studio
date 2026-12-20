@@ -1,0 +1,73 @@
+import pytest
+from PIL import Image
+
+from app.models.character_animation import LayeredCharacterRequest
+from app.services.character_animation import (
+    _compose_character_frame,
+    _sample_keyframes,
+)
+
+
+def test_keyframes_are_interpolated_linearly():
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [{
+            "name": "arm",
+            "image_name": "arm.png",
+            "keyframes": [
+                {"time": 0, "x": 0, "rotation": 0, "scale": 1},
+                {"time": 2, "x": 100, "rotation": 40, "scale": 2},
+            ],
+        }],
+    })
+    values = _sample_keyframes(request.layers[0].keyframes, 1)
+    assert values == (50, 0, 20, 1.5)
+
+
+def test_keyframes_must_be_ascending_and_unique():
+    with pytest.raises(ValueError, match="unique and ascending"):
+        LayeredCharacterRequest.model_validate({
+            "duration_seconds": 2,
+            "layers": [{
+                "name": "body",
+                "image_name": "body.png",
+                "keyframes": [{"time": 1}, {"time": 1}],
+            }],
+        })
+
+
+def test_keyframe_cannot_exceed_episode_duration():
+    with pytest.raises(ValueError, match="cannot exceed"):
+        LayeredCharacterRequest.model_validate({
+            "duration_seconds": 2,
+            "layers": [{
+                "name": "body",
+                "image_name": "body.png",
+                "keyframes": [{"time": 3}],
+            }],
+        })
+
+
+def test_layer_filename_cannot_escape_assets_directory():
+    with pytest.raises(ValueError, match="filename inside"):
+        LayeredCharacterRequest.model_validate({
+            "layers": [{
+                "name": "body",
+                "image_name": "../body.png",
+                "keyframes": [{"time": 0}],
+            }],
+        })
+
+
+def test_frame_composition_returns_hd_rgb_frame():
+    request = LayeredCharacterRequest.model_validate({
+        "layers": [{
+            "name": "body",
+            "image_name": "body.png",
+            "keyframes": [{"time": 0}],
+        }],
+    })
+    layer = Image.new("RGBA", (100, 100), (255, 0, 0, 255))
+    frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
+    assert frame.size == (1280, 720)
+    assert frame.mode == "RGB"

@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class LipSyncRequest(BaseModel):
-    audio_url: str = Field(pattern=r"^/media/audio/[A-Za-z0-9_.-]+\\.mp3$")
+    audio_url: str = Field(pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$")
     open_mouth_image: str = Field(min_length=1, max_length=180)
     closed_mouth_image: str = Field(min_length=1, max_length=180)
     x: float = Field(default=0, ge=-640, le=640)
@@ -16,7 +16,7 @@ class LipSyncRequest(BaseModel):
     @model_validator(mode="after")
     def validate_filenames(self):
         for name in (self.open_mouth_image, self.closed_mouth_image):
-            if "/" in name or "\\\\" in name or name in {".", ".."}:
+            if "/" in name or "\\" in name or name in {".", ".."}:
                 raise ValueError("Mouth overlay names must be filenames inside media/assets.")
         return self
 

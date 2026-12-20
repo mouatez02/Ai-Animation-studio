@@ -732,3 +732,8 @@ Each layered-character request may include `head_orientation_cues`. A cue names 
 ### Independent timed 2D eye-gaze cues
 
 The layered character request accepts `eye_gaze_cues` targeting a separated rig layer explicitly marked with `pose_role: "eyes"`. Each cue supplies a layer name, `start_time`, `end_time`, horizontal `x` offset (−30 to 30 pixels), vertical `y` offset (−20 to 20 pixels), and optional `easing` (`linear` or `ease_in_out`). The renderer offsets only that eye-art layer; head and body transforms are not modified. Eye layers can be parented to the head for normal rig attachment, but cue offsets are applied in frame/screen space after hierarchy resolution. Cues for the same eye layer cannot overlap and must fit within the animation duration. This is a deterministic 2D artwork translation, not pupil detection, eye segmentation, 3D gaze estimation or automatic target tracking. Supply a separated eye/iris asset and calibrate its pivot and offsets.
+
+
+### Timed facial-overlay opacity and transitions
+
+Each layered-character `face_cues` item now supports `opacity` (0–1, default 1), `fade_in_seconds` and `fade_out_seconds` (both default 0). The compositor scales the transparent PNG alpha channel per frame, applying linear fades at the cue boundaries while preserving the supplied artwork and z-order. Fade durations cannot exceed the cue interval. This provides smooth visual entrances and exits for expression and mouth overlays; it does not generate expression artwork or infer facial motion.

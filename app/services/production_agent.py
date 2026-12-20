@@ -36,7 +36,13 @@ class EpisodeProductionAgent:
                         ],
                     },
                 )
-                response.raise_for_status()
+                if response.is_error:
+                    # Preserve Google's diagnostic message so configuration/model errors
+                    # are visible in the API response instead of only "404 Not Found".
+                    detail = response.text[:1200].replace(api_key, "[REDACTED]")
+                    raise RuntimeError(
+                        f"Gemini API returned HTTP {response.status_code}: {detail}"
+                    )
                 raw = response.json()["choices"][0]["message"]["content"]
                 data = json.loads(raw)
                 data["target_duration_seconds"] = request.target_duration_seconds

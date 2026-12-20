@@ -40,4 +40,5 @@ class EpisodeAssetGenerationResponse(BaseModel):
     generated_assets: list[GeneratedEpisodeAsset]
     shot_assets: list[GeneratedShotAssetLinks]
     generated_count: int
+    failures: list[str] = Field(default_factory=list)
     provider: str = "ComfyUI"

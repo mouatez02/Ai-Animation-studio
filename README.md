@@ -668,3 +668,22 @@ The full-production request accepts optional `mouth_positions` keyed by characte
 The shot renderer now turns non-neutral AI acting expressions (happy, sad, angry, surprised, afraid and curious) into transparent eye/eyebrow overlays. Each expression asset is generated once per character/expression and displayed for that character's shot. The eye/brow overlay sits behind the timed mouth/viseme overlay, so the mouth can continue changing while the expression remains stable for the shot.
 
 The existing `mouth_positions` map is also used as a calibration map for the facial overlays: `x` and `y` offset the face relative to the staged character center, and `z_index` controls overlay order. The eye/brow artwork is a procedural approximation and does not replace or edit the underlying face pixels; inspect its alignment and visual fit on each character. Expressions currently change between shots, not continuously within a shot.
+
+
+### Final render quality gate
+
+After MP4 assembly, the one-call production pipeline runs FFprobe checks before returning success. It verifies that the output contains a video stream and an audio stream, that duration is within the expected tolerance, that the rendered resolution matches the requested dimensions, and that the generated SRT file exists. If a required check fails, the pipeline returns an error instead of reporting the episode as complete. The report is included as `quality_check` in the production response.
+
+The standalone `POST /api/v1/episodes/qc` endpoint can inspect an existing render. Example:
+
+~~~json
+{
+  "video_url": "/media/renders/episode-final.mp4",
+  "subtitle_url": "/media/captions/episode-final.srt",
+  "expected_duration_seconds": 60,
+  "expected_width": 1280,
+  "expected_height": 720
+}
+~~~
+
+This gate validates media structure and delivery metadata; it does not yet score visual storytelling, detect character identity drift, inspect lip-sync accuracy, or measure silence/black-frame defects.

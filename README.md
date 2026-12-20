@@ -839,3 +839,8 @@ Sound-effect cue offsets are authored relative to their shot's duration hint. Wh
 ### Audio quality inspection
 
 The final render QC endpoint analyzes embedded audio with FFmpeg. It reports measured mean and peak levels, fails the quality gate when peak level reaches the clipping threshold (-0.10 dBFS), and reports silence intervals lasting at least two seconds below -50 dBFS for human review. Silence is informational rather than an automatic failure because pauses may be intentional. The check covers narrator, character dialogue and SFX; no background music is added.
+
+
+### Audio QC: trailing silence
+
+A final silence interval that continues to the end of the media is closed using the duration reported by FFprobe. The QC report therefore includes its measured duration instead of leaving the interval incomplete.

@@ -131,3 +131,20 @@ def test_audio_peak_clipping_and_silence_are_reported(monkeypatch, tmp_path):
     assert report["silence_segments"][0]["duration_seconds"] == 2.5
     assert report["passed"] is False
     assert next(item for item in report["checks"] if item["name"] == "audio_peak")["passed"] is False
+
+
+def test_audio_trailing_silence_is_closed_at_end_of_render(monkeypatch):
+    audio_output = b"mean_volume: -24.0 dB\nmax_volume: -1.0 dB\nsilence_start: 8.0\n"
+
+    def fake_run(command, **kwargs):
+        return type("AudioResult", (), {
+            "returncode": 0, "stderr": audio_output, "stdout": b""
+        })()
+
+    monkeypatch.setattr(render_quality.subprocess, "run", fake_run)
+    _, _, segments, _ = render_quality._inspect_audio_levels("ffmpeg", "episode.mp4", 10.0)
+    assert segments == [{
+        "start_seconds": 8.0,
+        "end_seconds": 10.0,
+        "duration_seconds": 2.0,
+    }]

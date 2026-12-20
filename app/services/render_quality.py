@@ -42,7 +42,7 @@ def _verify_full_decode(ffmpeg: str, video_path) -> tuple[bool, str]:
         return True, "Full video/audio decode completed without FFmpeg errors."
     return False, details or "FFmpeg reported a decode failure."
 
-def _inspect_audio_levels(ffmpeg: str, video_path) -> tuple[float | None, float | None, list[dict], str]:
+def _inspect_audio_levels(ffmpeg: str, video_path, duration_seconds: float) -> tuple[float | None, float | None, list[dict], str]:
     command = [ffmpeg, "-hide_banner", "-i", str(video_path), "-map", "0:a:0", "-af", "volumedetect,silencedetect=noise=-50dB:d=2", "-f", "null", "-"]
     result = subprocess.run(command, capture_output=True, check=False)
     output = result.stderr.decode(errors="replace")
@@ -52,13 +52,28 @@ def _inspect_audio_levels(ffmpeg: str, video_path) -> tuple[float | None, float 
     mean_match = re.search(r"mean_volume:\s*(-?inf|-?\d+(?:\.\d+)?)\s*dB", output)
     peak = float(peak_match.group(1)) if peak_match and peak_match.group(1) != "-inf" else None
     mean = float(mean_match.group(1)) if mean_match and mean_match.group(1) != "-inf" else None
-    starts = list(re.finditer(r"silence_start:\s*([\d.]+)", output))
-    ends = list(re.finditer(r"silence_end:\s*([\d.]+)", output))
     segments = []
-    for index, start in enumerate(starts):
-        begin = float(start.group(1))
-        end = float(ends[index].group(1)) if index < len(ends) else None
-        segments.append({"start_seconds": round(begin, 3), "end_seconds": round(end, 3) if end is not None else None, "duration_seconds": round(end - begin, 3) if end is not None else None})
+    active_silence = None
+    events = re.finditer(r"silence_(start|end):\s*([\d.]+)", output)
+    for event in events:
+        event_type, timestamp = event.groups()
+        point = float(timestamp)
+        if event_type == "start":
+            active_silence = point
+        elif active_silence is not None:
+            if point >= active_silence:
+                segments.append({
+                    "start_seconds": round(active_silence, 3),
+                    "end_seconds": round(point, 3),
+                    "duration_seconds": round(point - active_silence, 3),
+                })
+            active_silence = None
+    if active_silence is not None and duration_seconds >= active_silence:
+        segments.append({
+            "start_seconds": round(active_silence, 3),
+            "end_seconds": round(duration_seconds, 3),
+            "duration_seconds": round(duration_seconds - active_silence, 3),
+        })
     return peak, mean, segments, output[-1200:]
 
 def inspect_render(request: RenderQualityRequest) -> dict:
@@ -115,7 +130,7 @@ def inspect_render(request: RenderQualityRequest) -> dict:
     audio_peak, audio_mean, silence_segments = (None, None, [])
     audio_analysis_details = "No audio stream to analyze."
     if has_audio:
-        audio_peak, audio_mean, silence_segments, audio_analysis_details = _inspect_audio_levels(ffmpeg, video_path)
+        audio_peak, audio_mean, silence_segments, audio_analysis_details = _inspect_audio_levels(ffmpeg, video_path, duration)
     sampled_frames, black_frames = (0, 0)
     if has_video:
         sampled_frames, black_frames = _sample_black_frames(

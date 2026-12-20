@@ -97,10 +97,11 @@ The following is a handoff summary of notable merged work. Confirm exact state o
 - PR #23: optional full-episode music bed, closed without merging by explicit user direction.
 - PR #24: per-effect gain and fade controls, merged. Merge commit: `0b778a00ce3941fb87338f65ab576968a59d022f`.
 - PR #25: align SFX cue offsets to normalized shot timing, merged after Python CI and tests passed.
+- PR #26: final render audio peak/mean analysis and silence detection, merged on 2026-12-20. Merge commit: `f92e24a2585c17067b2e3bd3b14330c6adb018ce`. Python CI and tests passed.
 
 ## 7. Active work at last handoff
 
-### PR #26 — Add audio peak and silence checks to final render QC
+### PR #26 — Add audio peak and silence checks to final render QC (MERGED)
 
 - PR: https://github.com/mouatez02/Ai-Animation-studio/pull/26
 - Branch: `feat/final-audio-quality-qc`
@@ -115,7 +116,7 @@ The following is a handoff summary of notable merged work. Confirm exact state o
 
 1. Read this file first, then inspect the current repository state on GitHub.
 2. Fetch the current `main` head and list/fetch all open PRs; do not assume the status in this handoff is still current.
-3. Re-check PR #26 and its exact head SHA, source files, test fixture and CI results. Fix verified issues before merging.
+3. PR #26 is merged; continue with the next high-value QC and production improvements.
 4. Respect the no-music audio policy in all final episode paths.
 5. Once the active PR is safely merged, continue the roadmap with the next high-value production capability. Make multiple coherent improvements before asking the user to review.
 6. Keep this file updated whenever a significant milestone is merged, a policy changes, or active PR status changes. Include the date and exact verified PR/commit details.
@@ -123,3 +124,9 @@ The following is a handoff summary of notable merged work. Confirm exact state o
 
 ---
 This file is the persistent project handoff. Treat live repository state and CI results as authoritative whenever they differ from this document.
+
+
+## 9. Follow-up after PR #26
+
+- Follow-up improvement: close trailing silence intervals at the FFprobe media duration. FFmpeg emits a final `silence_start` without a matching `silence_end` when silence continues to EOF; the QC report should calculate the final interval duration.
+- Keep final soundtrack limited to narration, character dialogue and SFX.

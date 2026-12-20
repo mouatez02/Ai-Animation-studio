@@ -45,7 +45,7 @@ async def generate_episode_asset_pack(
     generated: dict[str, GeneratedEpisodeAsset] = {}
     failures: list[str] = []
     for asset, result in zip(assets, results):
-        if isinstance(result, BaseException):
+        if isinstance(result, Exception):
             failures.append(f"{asset.id}: {str(result)}")
             continue
         _, image = result

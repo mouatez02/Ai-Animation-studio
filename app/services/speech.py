@@ -57,6 +57,7 @@ async def synthesize_episode_dialogue(
     plan: EpisodePlan,
     voice_assignments: dict[str, str],
     *,
+    narrator_voice_id: str | None = None,
     model_id: str = "eleven_multilingual_v2",
     output_format: str = "mp3_44100_128",
 ) -> list[dict]:
@@ -68,12 +69,28 @@ async def synthesize_episode_dialogue(
 
     dialogue_items = []
     for shot_index, shot in enumerate(plan.shots):
+        if shot.narration.strip():
+            if not narrator_voice_id:
+                raise ValueError("A narrator voice ID is required because the episode contains narration.")
+            dialogue_items.append({
+                "order": len(dialogue_items),
+                "track_type": "narration",
+                "shot_id": shot.id,
+                "shot_index": shot_index,
+                "line_index": -1,
+                "character_id": None,
+                "text": shot.narration,
+                "delivery": "storyteller",
+                "start_hint_seconds": shot.narration_start_hint_seconds,
+                "voice_id": narrator_voice_id,
+            })
         for line_index, line in enumerate(shot.dialogue):
             voice_id = voice_assignments.get(line.character_id)
             if not voice_id:
                 raise ValueError(f"Missing voice assignment for character '{line.character_id}'.")
             dialogue_items.append({
                 "order": len(dialogue_items),
+                "track_type": "character_dialogue",
                 "shot_id": shot.id,
                 "shot_index": shot_index,
                 "line_index": line_index,
@@ -85,7 +102,7 @@ async def synthesize_episode_dialogue(
             })
 
     if not dialogue_items:
-        raise ValueError("The episode plan contains no dialogue lines.")
+        raise ValueError("The episode plan contains no narration or dialogue lines.")
 
     semaphore = asyncio.Semaphore(3)
 

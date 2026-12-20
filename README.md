@@ -690,3 +690,6 @@ This gate validates media structure and delivery metadata; it does not yet score
 
 
 The final render quality gate also samples the rendered video at a configurable low rate (default 1 frame/second, capped at 120 samples) and measures near-black frames. The default threshold flags a sampled frame when its average grayscale luminance is at or below 8; the default allowed near-black ratio is 15%. These thresholds are configurable on the standalone QC request. This is a heuristic for detecting blank/black output, not a semantic visual-quality or character-consistency model.
+
+
+The quality gate also performs a full FFmpeg decode pass over the final video and optional audio streams. Any decode error causes the `full_decode` check to fail, catching damaged packets or truncated media that metadata probing alone may not reveal.

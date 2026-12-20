@@ -52,7 +52,6 @@ def test_lip_sync_request_accepts_absolute_episode_offset():
     assert request.start_offset_seconds == 12.5
 
 
-from app.services.lip_sync import _viseme_for_character
 
 
 @pytest.mark.parametrize(

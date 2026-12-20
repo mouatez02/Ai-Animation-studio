@@ -508,3 +508,27 @@ The new POST /api/v1/episodes/lip-sync/generate-aligned endpoint requests speech
 The response returns audio_url and timed cues. Use those cues as face_cues in the layered character animation request and use the returned audio file in the episode audio mix. Keep the same six artwork assets and placement for each character to preserve visual identity.
 
 Accuracy note: provider character timestamps are used for timing, but the current six-shape assignment is a lightweight written-character heuristic, not a language-aware phoneme recognizer. It is an improvement over amplitude-only mouth opening, but should not be described as phoneme-perfect lip-sync. For best results, use a phoneme/viseme aligner in a future upgrade, especially for Arabic speech.
+
+
+## Automatic procedural viseme artwork
+
+Use POST /api/v1/episodes/lip-sync/viseme-assets to create six transparent PNG mouth overlays for a character without manually drawing each mouth. The generator writes the assets into media/assets and returns their filenames and URLs.
+
+Example request:
+
+~~~json
+{
+  "character_id": "lina",
+  "style": "outlined_cartoon",
+  "width": 256,
+  "height": 128,
+  "mouth_color": "#35191B",
+  "outline_color": "#241719",
+  "teeth_color": "#FFF8E8",
+  "tongue_color": "#D96878"
+}
+~~~
+
+The six generated names are lina-mouth-rest.png, lina-mouth-open.png, lina-mouth-wide.png, lina-mouth-round.png, lina-mouth-closed.png and lina-mouth-teeth.png. Use them as the viseme_images values in /episodes/lip-sync/generate-aligned.
+
+These are generic procedural mouth shapes, not a full face generator. Their scale, position, outline and palette may need adjustment to match the character illustration. The generator does not alter the character's base image.

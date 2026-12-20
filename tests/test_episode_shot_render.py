@@ -1,5 +1,3 @@
-from types import SimpleNamespace
-
 from app.models.production import EpisodePlan
 from app.services.episode_shot_render import _camera_for, _motion_for, _shot_durations
 

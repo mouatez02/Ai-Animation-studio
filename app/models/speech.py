@@ -1,5 +1,7 @@
 """Request and response models for speech generation."""
-from typing import Literal\n\nfrom pydantic import BaseModel, Field, model_validator
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.production import EpisodePlan
 

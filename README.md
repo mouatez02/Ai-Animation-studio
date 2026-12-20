@@ -826,3 +826,17 @@ Example:
 ~~~
 
 The mixer uses FFmpeg sidechain compression with a fixed speech-keyed attack/release profile. It is an automatic mix utility rather than a per-word or manually keyframed volume envelope.
+
+
+### Background music in one-call episode production
+
+`POST /api/v1/episodes/produce` accepts an optional `background_music_url` pointing to an MP3 already stored under `/media/audio/`. The complete production pipeline adds it as a dedicated music bed at a conservative default gain and, when `duck_music_under_speech` is enabled (the default), uses narration and dialogue as the sidechain key so the score lowers under speech. Omit the URL to retain the existing narration/dialogue/SFX-only behavior. This input does not generate music; it mixes a supplied audio asset.
+
+Example request fields:
+
+~~~json
+{
+  "background_music_url": "/media/audio/episode-score.mp3",
+  "duck_music_under_speech": true
+}
+~~~

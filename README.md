@@ -24,7 +24,8 @@ The agent should make sensible creative decisions itself. The user should not ha
 
 - FastAPI service and configuration.
 - LLM-backed episode planning endpoint: `POST /api/v1/episodes/plan`, with a showrunner prompt for story structure, pacing, dialogue, camera direction and audio cues.
-- Output normalization that maps common model variations (scene/shot naming, dialogue, subtitles and sound design) into the validated production schema.\n- Shot timing is scaled to cover the requested episode runtime while preserving relative pacing.\n- The legacy prototype agent now reads the same Gemini API key setting.\n- GitHub Actions CI runs the Python test suite and Ruff checks on pushes and pull requests.
+- Output normalization that maps common model variations (scene/shot naming, dialogue, subtitles and sound design) into the validated production schema.\n- Shot timing is scaled to cover the requested episode runtime while preserving relative pacing.
+- `POST /api/v1/episodes/assets` converts a validated episode plan into a reusable visual asset bible: canonical character model-sheet prompts, deduplicated location background prompts, and per-shot composition/motion briefs with stable asset references. This is prompt/asset planning, not image generation.\n- The legacy prototype agent now reads the same Gemini API key setting.\n- GitHub Actions CI runs the Python test suite and Ruff checks on pushes and pull requests.
 - Planning errors preserve the upstream provider diagnostic while redacting the API key.
 - Runtime capability report: `GET /api/v1/capabilities`, which distinguishes configured services from missing integrations.
 - Provider-neutral contracts for image generation, speech synthesis, audio generation and shot rendering.

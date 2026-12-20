@@ -98,7 +98,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         "notes": [
             "This pipeline requires ComfyUI, ElevenLabs, FFmpeg and the optional rembg[cpu] package.",
             "Character cutouts are automatically extracted from generated character reference images; inspect cutout quality.",
-            "Character dialogue uses aligned speech cues and generated six-shape mouth overlays; inspect mouth placement per character because default offsets are centered and may need calibration.",
+            "Character dialogue uses aligned speech cues and generated six-shape mouth overlays; non-neutral AI expressions add procedural eye/brow overlays. Inspect facial placement per character because default offsets may need calibration.",
             "No music is generated or mixed; the audio contains narration, character dialogue and story-specific SFX only.",
         ],
     }

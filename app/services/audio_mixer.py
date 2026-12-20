@@ -66,3 +66,38 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
         "track_count": len(request.tracks),
         "format": "mp3",
     }
+
+
+
+def mux_video_with_audio(video_url: str, audio_url: str, title: str) -> dict:
+    """Attach a finished soundtrack to a silent rendered MP4."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("FFmpeg was not found. Install FFmpeg and add it to PATH.")
+
+    media_dir = get_settings().media_dir.resolve()
+    video_name = video_url.rsplit("/", 1)[-1]
+    audio_name = audio_url.rsplit("/", 1)[-1]
+    video_path = (media_dir / "renders" / video_name).resolve()
+    audio_path = (media_dir / "audio" / audio_name).resolve()
+    if video_path.parent != (media_dir / "renders").resolve() or not video_path.is_file():
+        raise ValueError("The requested rendered video does not exist.")
+    if audio_path.parent != (media_dir / "audio").resolve() or not audio_path.is_file():
+        raise ValueError("The requested soundtrack does not exist.")
+
+    output_dir = media_dir / "renders"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    safe_title = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in title).strip("-_")[:48] or "episode-final"
+    output_name = f"{safe_title}-{uuid.uuid4().hex[:10]}.mp4"
+    output_path = output_dir / output_name
+    command = [
+        ffmpeg, "-y", "-loglevel", "error",
+        "-i", str(video_path), "-i", str(audio_path),
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+        "-shortest", "-movflags", "+faststart", str(output_path),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"FFmpeg audio/video mux failed: {result.stderr[-1600:]}")
+    return {"video_url": f"/media/renders/{output_name}", "format": "mp4", "audio_included": True}

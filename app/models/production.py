@@ -78,3 +78,10 @@ class EpisodePlan(BaseModel):
     characters: list[CharacterBible] = Field(min_length=1, max_length=20)
     shots: list[ShotPlan] = Field(min_length=1, max_length=100)
     production_notes: list[str] = Field(default_factory=list, max_length=30)
+
+
+def normalized_shot_durations(plan: EpisodePlan) -> list[float]:
+    """Scale shot hints onto the exact episode timeline used by the renderer."""
+    raw = [shot.duration_hint_seconds for shot in plan.shots]
+    total = sum(raw) or float(len(raw))
+    return [plan.target_duration_seconds * value / total for value in raw]

@@ -598,3 +598,25 @@ Example request shape:
 Replace the empty workflow with an exported ComfyUI API-format workflow and use the actual prompt node IDs from that workflow. The API returns the final MP4 URL, subtitle URL, production counts and the generated plan.
 
 Current limitations: the generated character model sheet is used as the source for automatic background removal, so cutout quality can vary and may require review. The current compositor animates whole-character cutouts with simple procedural body motion; it does not yet automatically rig limbs or composite per-character viseme/expression overlays into every shot. This is an integrated first-pass pipeline, not yet a fully polished autonomous animation studio. No music is added.
+
+
+### Timed facial overlays in shot composition
+
+The shot compositor accepts an optional `face_cues` array. Each cue references a transparent PNG in `media/assets`, with a shot-relative start/end time and a position relative to the frame center. During rendering, the compositor places the overlay only on frames inside that interval, after character layers and before camera movement. This supports mouth/viseme swaps and other timed facial overlays when matching artwork and coordinates are supplied.
+
+Example:
+
+~~~json
+{
+  "background_image": "workshop.png",
+  "duration_seconds": 4,
+  "characters": [{"image_name": "hero-cutout.png", "x": -80, "y": 70, "scale": 0.9}],
+  "face_cues": [
+    {"image_name": "hero-mouth-open.png", "start_time": 0.0, "end_time": 0.18, "x": -80, "y": -80},
+    {"image_name": "hero-mouth-wide.png", "start_time": 0.18, "end_time": 0.34, "x": -80, "y": -80},
+    {"image_name": "hero-mouth-rest.png", "start_time": 0.34, "end_time": 0.8, "x": -80, "y": -80}
+  ]
+}
+~~~
+
+Overlay coordinates are frame-relative, not automatically attached to the character's face. Align them manually to the generated character cutout. The one-call episode pipeline does not yet create and attach these cues automatically; this is a renderer capability for the next integration stage.

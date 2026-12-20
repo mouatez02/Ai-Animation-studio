@@ -51,6 +51,7 @@ class AlignedSpeechLipSyncRequest(BaseModel):
     y: float = Field(default=0, ge=-360, le=360)
     z_index: int = Field(default=60, ge=-100, le=100)
     start_offset_seconds: float = Field(default=0, ge=0, le=600)
+    min_viseme_duration_ms: int = Field(default=45, ge=20, le=150, description="Merge very short aligned viseme runs into an adjacent mouth shape to reduce flicker.")
 
     @model_validator(mode="after")
     def validate_viseme_assets(self):

@@ -9,8 +9,12 @@ from app.services import asset_processor
 
 def _png_bytes():
     image = Image.new("RGBA", (100, 80), (255, 0, 0, 255))
-    image.putpixel((0, 0), (255, 0, 0, 0))
-    image.putpixel((99, 79), (255, 0, 0, 0))
+    for x in range(100):
+        image.putpixel((x, 0), (255, 0, 0, 0))
+        image.putpixel((x, 79), (255, 0, 0, 0))
+    for y in range(80):
+        image.putpixel((0, y), (255, 0, 0, 0))
+        image.putpixel((99, y), (255, 0, 0, 0))
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     return buffer.getvalue()

@@ -17,7 +17,7 @@ def _mouth_art(request: VisemeAssetRequest, viseme: str) -> Image.Image:
     width, height = request.width, request.height
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    cx, cy = width // 2, height // 2
+    cy = height // 2
     scale = min(width / 256, height / 128)
     line = max(1, round(request.outline_width * scale * (0.55 if request.style == "simple_cartoon" else 1.0)))
     outline = _hex(request.outline_color)

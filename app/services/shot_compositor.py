@@ -59,6 +59,8 @@ def _compose_frame(background, character_images, request, t):
         x, y, rotation = _character_motion(item, t)
         new_size = (max(1, round(image.width * item.scale)), max(1, round(image.height * item.scale)))
         character = image.resize(new_size, Image.Resampling.LANCZOS)
+        if item.facing == "left":
+            character = character.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         if rotation:
             character = character.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
         px = round(width / 2 + x - character.width / 2)

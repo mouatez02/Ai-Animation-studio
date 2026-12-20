@@ -161,6 +161,7 @@ async def produce_episode_audio_with_lipsync(
         duration_seconds=float(plan.target_duration_seconds),
         tracks=mix_tracks,
         normalize=normalize,
+        duck_music_under_speech=duck_music_under_speech and background_music_url is not None,
     ))
     return {
         "title": plan.title,

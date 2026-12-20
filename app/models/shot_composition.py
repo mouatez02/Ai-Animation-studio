@@ -1,0 +1,51 @@
+"""Models for compositing a generated background and transparent character cutouts."""
+from typing import Literal
+from pydantic import BaseModel, Field, model_validator
+
+
+class ShotCharacterPlacement(BaseModel):
+    image_name: str = Field(min_length=1, max_length=180)
+    x: float = Field(default=0, ge=-1280, le=1280, description="Character center relative to frame center.")
+    y: float = Field(default=0, ge=-720, le=720, description="Character center relative to frame center.")
+    scale: float = Field(default=1, ge=0.05, le=4)
+    z_index: int = Field(default=0, ge=-100, le=100)
+    motion: Literal["none", "idle", "walk", "wave"] = "none"
+    motion_strength: float = Field(default=1, ge=0, le=2)
+
+    @model_validator(mode="after")
+    def validate_filename(self):
+        if "/" in self.image_name or "\\" in self.image_name or self.image_name in {".", ".."}:
+            raise ValueError("Character image must be a filename inside media/assets.")
+        return self
+
+
+class ShotCompositionRequest(BaseModel):
+    title: str = Field(default="shot", min_length=1, max_length=120)
+    background_image: str = Field(min_length=1, max_length=180)
+    characters: list[ShotCharacterPlacement] = Field(default_factory=list, max_length=12)
+    duration_seconds: float = Field(default=5, ge=1, le=30)
+    fps: int = Field(default=24, ge=12, le=30)
+    width: int = Field(default=1280, ge=640, le=1920)
+    height: int = Field(default=720, ge=360, le=1080)
+    camera_motion: Literal["none", "slow_zoom", "pan_left", "pan_right"] = "none"
+
+    @model_validator(mode="after")
+    def validate_assets_and_dimensions(self):
+        for name in (self.background_image, *(item.image_name for item in self.characters)):
+            if "/" in name or "\\" in name or name in {".", ".."}:
+                raise ValueError("Asset names must be filenames inside media/assets.")
+        if self.width % 2 or self.height % 2:
+            raise ValueError("Video width and height must be even numbers.")
+        return self
+
+
+class ShotCompositionResponse(BaseModel):
+    title: str
+    video_url: str
+    duration_seconds: float
+    fps: int
+    frame_count: int
+    resolution: str
+    character_count: int
+    camera_motion: str
+    audio_included: bool = False

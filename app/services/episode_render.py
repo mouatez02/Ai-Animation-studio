@@ -16,20 +16,26 @@ def _srt_time(seconds: float) -> str:
     return f"{hours:02}:{minutes:02}:{whole_seconds:02},{millis:03}"
 
 
+def _shot_offsets(request: EpisodeRenderRequest) -> list[float]:
+    offsets = []
+    offset = 0.0
+    for shot in request.shots:
+        offsets.append(offset)
+        offset += shot.duration_seconds - shot.transition_after_seconds
+    return offsets
+
+
 def _write_srt(request: EpisodeRenderRequest, path: Path) -> None:
     blocks: list[str] = []
-    offset = 0.0
     index = 1
-    for shot in request.shots:
+    for shot, offset in zip(request.shots, _shot_offsets(request)):
         for cue in shot.captions:
             start = offset + cue.start_hint_seconds
             end = offset + cue.end_hint_seconds
-            # SRT is plain text; remove line breaks that could corrupt cue boundaries.
-            caption = " ".join(cue.text.replace("\r", " ").replace("\n", " ").split())
-            blocks.append(f"{index}\n{_srt_time(start)} --> {_srt_time(end)}\n{caption}")
+            caption = " ".join(cue.text.replace("\\r", " ").replace("\\n", " ").split())
+            blocks.append(f"{index}\\n{_srt_time(start)} --> {_srt_time(end)}\\n{caption}")
             index += 1
-        offset += shot.duration_seconds
-    path.write_text("\n\n".join(blocks) + ("\n" if blocks else ""), encoding="utf-8")
+    path.write_text("\\n\\n".join(blocks) + ("\\n" if blocks else ""), encoding="utf-8")
 
 
 def render_episode(request: EpisodeRenderRequest) -> dict:
@@ -64,36 +70,76 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
     subtitle_dir.mkdir(parents=True, exist_ok=True)
     subtitle_name = f"episode-{safe_title}-{token}.srt"
     subtitle_path = subtitle_dir / subtitle_name
-    concat_path = render_dir / f".concat-{token}.txt"
+    duration = sum(shot.duration_seconds - shot.transition_after_seconds for shot in request.shots)
 
-    # The concat demuxer joins clips in order; the output filter normalizes
-    # frame size, frame rate and pixel format for broad MP4 compatibility.
-    def concat_quote(path: Path) -> str:
-        return str(path).replace("\\", "/").replace("'", "'\\''")
-
-    concat_path.write_text(
-        "".join(f"file '{concat_quote(path)}'\n" for path in shot_paths),
-        encoding="utf-8",
-    )
-    duration = sum(shot.duration_seconds for shot in request.shots)
-    command = [
-        ffmpeg, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-        "-i", str(concat_path),
-    ]
+    command = [ffmpeg, "-y", "-loglevel", "error"]
+    for path in shot_paths:
+        command.extend(["-i", str(path)])
     if audio_path:
         command.extend(["-i", str(audio_path)])
+
+    if any(shot.transition_after_seconds for shot in request.shots):
+        filters = []
+        for index in range(len(shot_paths)):
+            filters.append(
+                f"[{index}:v:0]settb=AVTB,setpts=PTS-STARTPTS,"
+                f"fps={request.fps},scale={request.width}:{request.height}:force_original_aspect_ratio=decrease,"
+                f"pad={request.width}:{request.height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p[v{index}]"
+            )
+        current_label = "v0"
+        accumulated_duration = request.shots[0].duration_seconds
+        for index, shot in enumerate(request.shots[:-1]):
+            next_label = f"v{index + 1}"
+            output_label = f"x{index}"
+            overlap = shot.transition_after_seconds
+            if overlap:
+                offset = accumulated_duration - overlap
+                filters.append(
+                    f"[{current_label}][{next_label}]xfade=transition=fade:"
+                    f"duration={overlap:.3f}:offset={offset:.3f}[{output_label}]"
+                )
+                current_label = output_label
+                accumulated_duration += request.shots[index + 1].duration_seconds - overlap
+            else:
+                filters.append(
+                    f"[{current_label}][{next_label}]concat=n=2:v=1:a=0[{output_label}]"
+                )
+                current_label = output_label
+                accumulated_duration += request.shots[index + 1].duration_seconds
+        final_label = current_label
+        command.extend(["-filter_complex", ";".join(filters), "-map", f"[{final_label}]"])
+    else:
+        concat_path = render_dir / f".concat-{token}.txt"
+
+        def concat_quote(path: Path) -> str:
+            return str(path).replace("\\", "/").replace("'", "'\\''")
+
+        concat_path.write_text(
+            "".join(f"file '{concat_quote(path)}'\\n" for path in shot_paths),
+            encoding="utf-8",
+        )
+        command = [
+            ffmpeg, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+            "-i", str(concat_path),
+        ]
+        if audio_path:
+            command.extend(["-i", str(audio_path)])
+        command.extend(["-map", "0:v:0"])
+
     command.extend([
-        "-map", "0:v:0",
         "-vf", f"scale={request.width}:{request.height}:force_original_aspect_ratio=decrease,"
                f"pad={request.width}:{request.height}:(ow-iw)/2:(oh-ih)/2,fps={request.fps},format=yuv420p",
         "-c:v", "libx264", "-preset", "medium", "-crf", "20",
         "-t", f"{duration:.3f}",
     ])
     if audio_path:
-        command.extend(["-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"])
+        audio_input_index = len(shot_paths) if any(shot.transition_after_seconds for shot in request.shots) else 1
+        command.extend(["-map", f"{audio_input_index}:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"])
     else:
         command.append("-an")
     command.extend(["-movflags", "+faststart", str(output_path)])
+
+    concat_path = render_dir / f".concat-{token}.txt"
     try:
         result = subprocess.run(command, capture_output=True, text=True, check=False)
     finally:

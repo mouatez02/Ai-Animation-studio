@@ -297,6 +297,8 @@ class EpisodeProductionAgent:
                 "action": "Establish the setting and introduce the protagonist.",
                 "camera": "Wide establishing shot, then gentle push-in.",
                 "character_ids": ["protagonist"],
+                "narration": "A brief opening narration introduces the protagonist and the world of the story.",
+                "narration_start_hint_seconds": 0,
                 "dialogue": [],
                 "captions": [],
                 "audio_cues": [

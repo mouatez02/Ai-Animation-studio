@@ -1,0 +1,90 @@
+"""Generate timed scene-specific sound effects with ElevenLabs."""
+import asyncio
+import uuid
+from pathlib import Path
+
+import httpx
+
+from app.core.config import get_settings
+from app.models.production import EpisodePlan
+
+
+async def generate_sound_effect(
+    description: str,
+    *,
+    duration_seconds: float,
+    prompt_influence: float = 0.5,
+) -> Path:
+    cfg = get_settings()
+    if not cfg.elevenlabs_api_key:
+        raise RuntimeError("ElevenLabs is not configured. Set ELEVENLABS_API_KEY in .env.")
+
+    url = "https://api.elevenlabs.io/v1/sound-generation"
+    headers = {
+        "xi-api-key": cfg.elevenlabs_api_key,
+        "Accept": "audio/mpeg",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "text": description,
+        "duration_seconds": max(0.5, min(22.0, duration_seconds)),
+        "prompt_influence": prompt_influence,
+    }
+    timeout = httpx.Timeout(120.0, connect=15.0)
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(url, headers=headers, json=payload)
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"ElevenLabs sound-generation request failed: {type(exc).__name__}") from exc
+
+    if response.status_code >= 400:
+        detail = response.text[:600].replace(cfg.elevenlabs_api_key, "[REDACTED]")
+        raise RuntimeError(f"ElevenLabs sound-generation failed ({response.status_code}): {detail}")
+    if not response.content:
+        raise RuntimeError("ElevenLabs returned an empty sound-effect response.")
+
+    output_dir = cfg.media_dir / "audio"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / f"sfx-{uuid.uuid4().hex[:12]}.mp3"
+    output_path.write_bytes(response.content)
+    return output_path
+
+
+async def generate_episode_sound_effects(
+    plan: EpisodePlan,
+    *,
+    max_effects: int = 60,
+    prompt_influence: float = 0.5,
+) -> list[dict]:
+    """Generate each planned SFX cue and place it on the absolute episode timeline."""
+    cues = []
+    shot_offset = 0.0
+    for shot_index, shot in enumerate(plan.shots):
+        for cue_index, cue in enumerate(shot.audio_cues):
+            cues.append({
+                "shot_id": shot.id,
+                "shot_index": shot_index,
+                "cue_index": cue_index,
+                "description": cue.description,
+                "start_seconds": round(shot_offset + cue.start_hint_seconds, 3),
+                "duration_seconds": min(22.0, max(0.5, cue.duration_hint_seconds)),
+            })
+        shot_offset += shot.duration_hint_seconds
+
+    if not cues:
+        return []
+    if len(cues) > max_effects:
+        cues = cues[:max_effects]
+
+    semaphore = asyncio.Semaphore(3)
+
+    async def render_one(item: dict) -> dict:
+        async with semaphore:
+            path = await generate_sound_effect(
+                item["description"],
+                duration_seconds=item["duration_seconds"],
+                prompt_influence=prompt_influence,
+            )
+        return {**item, "audio_url": f"/media/audio/{path.name}", "provider": "ElevenLabs", "status": "generated"}
+
+    return await asyncio.gather(*(render_one(item) for item in cues))

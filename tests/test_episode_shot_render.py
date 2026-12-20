@@ -175,3 +175,28 @@ def test_generated_viseme_cues_are_offset_to_character_staging_position():
     ])
     assert positioned[0].x == -124.4
     assert positioned[0].y == 32.8
+
+
+def test_ai_expression_cue_becomes_timed_face_overlay(monkeypatch):
+    from app.models.production import CharacterActingCue
+    from app.services import episode_shot_render
+
+    plan = _plan()
+    plan.shots[0].acting_cues = [
+        CharacterActingCue(character_id="lina", expression="surprised")
+    ]
+    monkeypatch.setattr(
+        episode_shot_render,
+        "generate_expression_asset",
+        lambda request: {"image_name": f"{request.character_id}-face-{request.expression}.png"},
+    )
+    cues = episode_shot_render._expression_cues_for_shot(
+        plan.shots[0], ["lina"], 10, {"lina": {"x": 12, "y": -90, "z_index": 60}}
+    )
+    assert len(cues) == 1
+    assert cues[0].image_name == "lina-face-surprised.png"
+    assert cues[0].start_time == 0
+    assert cues[0].end_time == 10
+    assert cues[0].x == 12
+    assert cues[0].y == -145
+    assert cues[0].z_index == 50

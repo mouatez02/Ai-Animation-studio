@@ -1,7 +1,7 @@
 """Input and output models for one-call complete episode production."""
 from typing import Any
 from pydantic import BaseModel, Field, model_validator
-from app.models.production import EpisodeRequest
+from app.models.production import EpisodeRequest, EpisodePlan
 
 
 class FullEpisodeProductionRequest(BaseModel):
@@ -30,7 +30,7 @@ class FullEpisodeProductionRequest(BaseModel):
 
 class FullEpisodeProductionResponse(BaseModel):
     title: str
-    plan: dict
+    plan: EpisodePlan
     assets_generated: int
     character_cutouts: int
     shots_rendered: int

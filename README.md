@@ -455,3 +455,25 @@ Example shot fields:
 ~~~
 
 Current renderer limitation: gaze, expression and gesture are preserved as structured direction metadata, but they are not yet visibly animated unless matching face/pose overlay artwork or separated rig layers are supplied. Facing, staging, scale, body-motion presets and camera movement are applied by the current compositor. This avoids claiming facial animation that the renderer cannot yet produce.
+
+
+## Audio-driven mouth animation cues
+
+The new POST /api/v1/episodes/lip-sync/analyze endpoint analyzes an already generated speech MP3 and returns a timeline of alternating open-mouth and closed-mouth PNG overlays. Supply two transparent mouth drawings prepared for the character:
+
+~~~json
+{
+  "audio_url": "/media/audio/voice-lina.mp3",
+  "open_mouth_image": "lina-mouth-open.png",
+  "closed_mouth_image": "lina-mouth-closed.png",
+  "x": 12,
+  "y": -85,
+  "z_index": 60,
+  "sample_window_ms": 80,
+  "sensitivity": 0.035
+}
+~~~
+
+The response contains timed cues. Copy its cues array into the character's face_cues field in POST /api/v1/episodes/animate-character to render the mouth overlays with the character's layered animation. Each audio track should be analyzed separately for the character who speaks it, using that character's own mouth artwork and placement.
+
+Important limitation: this first lip-sync stage estimates mouth-open/closed states from audio amplitude. It does not yet recognize phonemes or visemes, so it cannot accurately distinguish shapes such as A, O, F or M. It requires two transparent mouth assets and a correctly aligned face position. It is a real audio-reactive timing step, not full phoneme-level lip-sync.

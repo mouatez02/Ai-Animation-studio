@@ -96,3 +96,37 @@ def test_idle_motion_is_bounded_and_deterministic():
     first = _apply_motion_preset(request.layers[0], (0, 0, 0, 1), 0.5)
     assert first == _apply_motion_preset(request.layers[0], (0, 0, 0, 1), 0.5)
     assert abs(first[1]) <= 3 and abs(first[2]) <= 2
+
+
+
+def test_walk_motion_supports_alternating_limb_phases():
+    from app.services.character_animation import _apply_motion_preset
+
+    request = base_request(layers=[{
+        "name": "left-leg",
+        "image_name": "left-leg.png",
+        "motion_preset": "walk",
+        "motion_phase": 0,
+        "keyframes": [{"time": 0}],
+    }])
+    opposite = request.layers[0].model_copy(update={"motion_phase": 3.141592653589793})
+    first = _apply_motion_preset(request.layers[0], (0, 0, 0, 1), 0.125)
+    second = _apply_motion_preset(opposite, (0, 0, 0, 1), 0.125)
+    assert first[2] == pytest.approx(-second[2])
+    assert first[0] == pytest.approx(-second[0])
+
+
+def test_motion_speed_changes_gait_frequency():
+    from app.services.character_animation import _apply_motion_preset
+
+    slow = base_request(layers=[{
+        "name": "arm",
+        "image_name": "arm.png",
+        "motion_preset": "wave",
+        "motion_speed": 0.5,
+        "keyframes": [{"time": 0}],
+    }])
+    fast = slow.layers[0].model_copy(update={"motion_speed": 2})
+    slow_rotation = _apply_motion_preset(slow.layers[0], (0, 0, 0, 1), 0.2)[2]
+    fast_rotation = _apply_motion_preset(fast, (0, 0, 0, 1), 0.2)[2]
+    assert slow_rotation != pytest.approx(fast_rotation)

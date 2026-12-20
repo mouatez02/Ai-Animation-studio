@@ -1,6 +1,5 @@
 """Create consistent transparent six-shape mouth assets with Pillow."""
 import re
-from pathlib import Path
 
 from PIL import Image, ImageDraw
 

@@ -1,6 +1,8 @@
 """Input and output models for one-call complete episode production."""
 from typing import Any
+
 from pydantic import BaseModel, Field, model_validator
+
 from app.models.production import EpisodeRequest, EpisodePlan
 
 
@@ -15,7 +17,10 @@ class FullEpisodeProductionRequest(BaseModel):
     image_timeout_seconds: int = Field(default=240, ge=15, le=600)
     narrator_voice_id: str = Field(min_length=1, max_length=120)
     voice_assignments: dict[str, str] = Field(default_factory=dict)
-    mouth_positions: dict[str, dict[str, float | int]] = Field(default_factory=dict, description="Optional per-character mouth overlay offsets: x, y and z_index.")
+    mouth_positions: dict[str, dict[str, float | int]] = Field(
+        default_factory=dict,
+        description="Optional per-character mouth overlay offsets: x, y and z_index.",
+    )
     max_effects: int = Field(default=60, ge=1, le=100)
     prompt_influence: float = Field(default=0.5, ge=0, le=1)
     fps: int = Field(default=24, ge=12, le=30)
@@ -43,4 +48,6 @@ class FullEpisodeProductionResponse(BaseModel):
     duration_seconds: float
     resolution: str
     quality_check: dict[str, Any]
+    visual_asset_check: dict[str, Any]
+    composition_check: dict[str, Any]
     notes: list[str] = Field(default_factory=list)

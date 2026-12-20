@@ -191,6 +191,20 @@ def _apply_eye_gaze_cues(transforms, request, time_value):
 
 
 
+def _blink_vertical_scale(cues, layer_name, time_value):
+    """Return the vertical eye-art scale for active blink cues, otherwise 1."""
+    scale = 1.0
+    for cue in cues:
+        if cue.layer != layer_name or not cue.start_time <= time_value < cue.end_time:
+            continue
+        progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
+        if cue.easing == "ease_in_out":
+            progress = progress * progress * (3 - 2 * progress)
+        closure = 1.0 - abs(2.0 * progress - 1.0)
+        scale = min(scale, 1.0 - closure * (1.0 - cue.closed_scale))
+    return scale
+
+
 def _face_cue_opacity(cue, time_value):
     """Return the cue opacity after applying linear fade-in and fade-out envelopes."""
     duration = cue.end_time - cue.start_time
@@ -212,7 +226,8 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
     facing_overrides = _resolve_facing_overrides(layer_images, transforms, request, time_value)
     for layer, image in layer_images:
         x, y, rotation, scale = transforms[layer.name]
-        new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+        blink_scale = _blink_vertical_scale(request.blink_cues, layer.name, time_value) if layer.pose_role == "eyes" else 1.0
+        new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale * blink_scale)))
         transformed = image.resize(new_size, Image.Resampling.LANCZOS)
         facing = facing_overrides.get(layer.name, layer.facing)
         if facing == "left":

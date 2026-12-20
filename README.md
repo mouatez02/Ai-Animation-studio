@@ -752,3 +752,8 @@ A layered-character `blink_cues` item also accepts `hold_closed_fraction` (0–0
 ### Target-aware timed eye gaze
 
 The layered-character request accepts `eye_target_cues` to make a separated eye-art layer track another named layer as their positions change. Each cue specifies the eye `layer`, a `target` layer, `start_time` and `end_time`, optional maximum horizontal/vertical offsets (`max_x` up to 30 px and `max_y` up to 20 px), a `reference_distance` (20–1000 px, default 160), and optional easing. The renderer derives a bounded screen-space offset from the live target-to-eye vector on each frame, so moving targets remain trackable. The eye layer must have `pose_role: "eyes"`; target names must exist; overlapping gaze tracks on the same eye layer are rejected. This is 2D layer-position tracking, not pupil segmentation, 3D gaze estimation or anatomical eye rotation.
+
+
+### Timed virtual-camera moves
+
+Shot compositions accept `camera_cues` for authored camera moves on the shot timeline. Each cue defines `start_time`, `end_time`, a target `zoom` (1.0–1.5), normalized `pan_x`/`pan_y` crop offsets (−1 to 1), and optional `linear` or `ease_in_out` easing. The camera interpolates from the previous framing, holds the last framing between cues and after the final cue, and keeps the output resolution unchanged. Camera cues must fit within the shot duration and cannot overlap. When `camera_cues` is supplied it takes precedence over the legacy `camera_motion` preset; omit it to retain existing preset behavior. This is a 2D virtual-camera crop, not a 3D camera or parallax system.

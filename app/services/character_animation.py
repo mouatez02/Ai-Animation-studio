@@ -56,12 +56,7 @@ def _apply_motion_preset(layer, values, time_value):
     return x, y, rotation, scale
 
 
-def _apply_pose_preset(layer, values):
-    """Apply a static, role-aware body pose before parent transforms."""
-    x, y, rotation, scale = values
-    strength = layer.pose_strength
-    if strength == 0 or layer.pose_preset == "none" or layer.pose_role == "other":
-        return values
+def _pose_offsets(preset, role):
     poses = {
         "standing": {"torso": (0, 0, 0), "head": (0, 0, 0), "left_arm": (0, 0, 0), "right_arm": (0, 0, 0), "left_leg": (0, 0, 0), "right_leg": (0, 0, 0)},
         "sitting": {"torso": (0, 18, -5), "head": (0, 12, -4), "left_arm": (-4, 8, -18), "right_arm": (4, 8, 18), "left_leg": (-12, 42, 68), "right_leg": (12, 42, -68)},
@@ -69,7 +64,36 @@ def _apply_pose_preset(layer, values):
         "kneeling": {"torso": (0, 12, -4), "head": (0, 8, 0), "left_arm": (-4, 8, -12), "right_arm": (4, 8, 12), "left_leg": (-12, 38, 82), "right_leg": (12, 38, -82)},
         "lying": {"torso": (0, 0, 90), "head": (0, -4, 90), "left_arm": (-4, 4, 82), "right_arm": (4, 4, 98), "left_leg": (-8, 10, 90), "right_leg": (8, 10, 90)},
     }
-    dx, dy, dr = poses[layer.pose_preset][layer.pose_role]
+    return poses.get(preset, {}).get(role, (0, 0, 0))
+
+
+def _apply_pose_preset(layer, values, time_value=None):
+    x, y, rotation, scale = values
+    if layer.pose_role == "other":
+        return values
+    if layer.pose_keyframes and time_value is not None:
+        frames = layer.pose_keyframes
+        if time_value < frames[0].time:
+            return values
+        if time_value >= frames[-1].time:
+            left = right = frames[-1]
+            ratio = 0
+        else:
+            left = right = frames[0]
+            ratio = 0
+            for first, second in zip(frames, frames[1:]):
+                if first.time <= time_value < second.time:
+                    left, right = first, second
+                    ratio = (time_value - first.time) / (second.time - first.time)
+                    if second.easing == "ease_in_out":
+                        ratio = ratio * ratio * (3 - 2 * ratio)
+                    break
+        start = _pose_offsets(left.preset, layer.pose_role)
+        end = _pose_offsets(right.preset, layer.pose_role)
+        offsets = tuple(a * left.strength + (b * right.strength - a * left.strength) * ratio for a, b in zip(start, end))
+        return x + offsets[0], y + offsets[1], rotation + offsets[2], scale
+    dx, dy, dr = _pose_offsets(layer.pose_preset, layer.pose_role)
+    strength = layer.pose_strength
     return x + dx * strength, y + dy * strength, rotation + dr * strength, scale
 
 def _resolve_layer_transforms(layer_images, time_value):
@@ -81,7 +105,7 @@ def _resolve_layer_transforms(layer_images, time_value):
         if name in resolved:
             return resolved[name]
         layer, _ = layers[name]
-        local = _apply_pose_preset(layer, _apply_motion_preset(layer, _sample_keyframes(layer.keyframes, time_value), time_value))
+        local = _apply_pose_preset(layer, _apply_motion_preset(layer, _sample_keyframes(layer.keyframes, time_value), time_value), time_value)
         x, y, rotation, scale = local
         if layer.parent_layer is not None:
             parent_x, parent_y, parent_rotation, parent_scale = resolve(layer.parent_layer)

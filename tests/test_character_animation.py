@@ -246,3 +246,42 @@ def test_pose_strength_blends_to_neutral_and_zero_disables_pose():
 def test_unknown_pose_preset_is_rejected():
     with pytest.raises(ValueError):
         base_request(layers=[{"name": "body", "image_name": "body.png", "pose_preset": "flying", "keyframes": [{"time": 0}]}])
+
+
+def test_timed_pose_transition_interpolates_with_ease_in_out():
+    from app.services.character_animation import _apply_pose_preset
+    layer = base_request(layers=[{
+        "name": "torso", "image_name": "torso.png", "pose_role": "torso",
+        "pose_keyframes": [
+            {"time": 0, "preset": "standing"},
+            {"time": 2, "preset": "bending", "easing": "ease_in_out"},
+        ],
+        "keyframes": [{"time": 0}],
+    }]).layers[0]
+    assert _apply_pose_preset(layer, (0, 0, 0, 1), 0) == (0, 0, 0, 1)
+    assert _apply_pose_preset(layer, (0, 0, 0, 1), 1) == pytest.approx((0, 9, 14, 1))
+    assert _apply_pose_preset(layer, (0, 0, 0, 1), 2) == (0, 18, 28, 1)
+
+
+def test_timed_pose_transition_does_not_overshoot():
+    from app.services.character_animation import _apply_pose_preset
+    layer = base_request(layers=[{
+        "name": "torso", "image_name": "torso.png", "pose_role": "torso",
+        "pose_keyframes": [
+            {"time": 0, "preset": "standing"},
+            {"time": 2, "preset": "bending", "easing": "ease_in_out"},
+        ],
+        "keyframes": [{"time": 0}],
+    }]).layers[0]
+    y = _apply_pose_preset(layer, (0, 0, 0, 1), 0.5)[1]
+    assert y == pytest.approx(2.8125)
+    assert 0 <= y <= 18
+
+
+def test_pose_keyframes_reject_duplicate_times():
+    with pytest.raises(ValueError, match="unique and ascending"):
+        base_request(layers=[{
+            "name": "torso", "image_name": "torso.png",
+            "pose_keyframes": [{"time": 1, "preset": "standing"}, {"time": 1, "preset": "sitting"}],
+            "keyframes": [{"time": 0}],
+        }])

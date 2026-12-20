@@ -12,6 +12,13 @@ class LayerKeyframe(BaseModel):
     easing: Literal["linear", "ease_in_out"] = "linear"
 
 
+class PoseKeyframe(BaseModel):
+    time: float = Field(ge=0, le=30)
+    preset: Literal["none", "standing", "sitting", "bending", "kneeling", "lying"]
+    strength: float = Field(default=1, ge=0, le=1)
+    easing: Literal["linear", "ease_in_out"] = "ease_in_out"
+
+
 class CharacterLayer(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     image_name: str = Field(min_length=1, max_length=180)
@@ -23,6 +30,7 @@ class CharacterLayer(BaseModel):
     pose_preset: Literal["none", "standing", "sitting", "bending", "kneeling", "lying"] = "none"
     pose_role: Literal["other", "torso", "head", "left_arm", "right_arm", "left_leg", "right_leg"] = "other"
     pose_strength: float = Field(default=1, ge=0, le=1)
+    pose_keyframes: list[PoseKeyframe] = Field(default_factory=list, max_length=100)
     motion_strength: float = Field(default=1, ge=0, le=2)
     motion_speed: float = Field(default=1, ge=0.1, le=4, description="Speed multiplier for procedural motion.")
     motion_phase: float = Field(default=0, ge=-6.2832, le=6.2832, description="Per-layer phase offset in radians, useful for alternating limbs.")
@@ -33,6 +41,9 @@ class CharacterLayer(BaseModel):
         times = [frame.time for frame in self.keyframes]
         if times != sorted(times) or len(times) != len(set(times)):
             raise ValueError("Layer keyframe times must be unique and ascending.")
+        pose_times = [frame.time for frame in self.pose_keyframes]
+        if pose_times != sorted(pose_times) or len(pose_times) != len(set(pose_times)):
+            raise ValueError("Pose keyframe times must be unique and ascending.")
         return self
 
 
@@ -83,6 +94,8 @@ class LayeredCharacterRequest(BaseModel):
         for layer in self.layers:
             if layer.keyframes[-1].time > self.duration_seconds:
                 raise ValueError("Keyframe time cannot exceed duration_seconds.")
+            if layer.pose_keyframes and layer.pose_keyframes[-1].time > self.duration_seconds:
+                raise ValueError("Pose keyframe time cannot exceed duration_seconds.")
             if "/" in layer.image_name or "\\" in layer.image_name or layer.image_name in {".", ".."}:
                 raise ValueError("image_name must be a filename inside the assets directory.")
         for cue in self.face_cues:

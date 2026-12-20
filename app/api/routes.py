@@ -3,8 +3,8 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from app.models.production import EpisodeRequest, EpisodePlan
 from app.models.assets import EpisodeAssetPack
 from app.models.character_animation import LayeredCharacterRequest
-from app.models.lip_sync import LipSyncRequest, LipSyncResponse
-from app.services.lip_sync import analyze_lip_sync
+from app.models.lip_sync import LipSyncRequest, LipSyncResponse, AlignedSpeechLipSyncRequest, AlignedSpeechLipSyncResponse
+from app.services.lip_sync import analyze_lip_sync, synthesize_aligned_visemes
 from app.models.speech import SpeechRequest, SpeechResponse, EpisodeSpeechRequest, EpisodeSpeechResponse, AudioMixRequest, AudioMixResponse, VideoAudioMuxRequest, VideoAudioMuxResponse
 from app.models.sound_effects import EpisodeSfxRequest, EpisodeSfxResponse, EpisodeAudioProductionRequest, EpisodeAudioProductionResponse
 from app.models.schemas import RenderRequest, RenderResponse
@@ -298,6 +298,17 @@ def render_all_episode_shots(request: EpisodeShotRenderRequest):
 def analyze_episode_lip_sync(request: LipSyncRequest):
     try:
         return analyze_lip_sync(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+
+@router.post("/episodes/lip-sync/generate-aligned", response_model=AlignedSpeechLipSyncResponse)
+async def generate_aligned_lip_sync(request: AlignedSpeechLipSyncRequest):
+    try:
+        return await synthesize_aligned_visemes(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:

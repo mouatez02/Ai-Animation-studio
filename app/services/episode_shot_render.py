@@ -8,7 +8,9 @@ from app.models.episode_shot_render import (
     EpisodeShotRenderResponse,
     RenderedEpisodeShot,
 )
-from app.models.shot_composition import ShotCompositionRequest, ShotCharacterPlacement
+from app.models.shot_composition import ShotCompositionRequest, ShotCharacterPlacement, ShotFaceOverlayCue
+from app.models.expression_assets import ExpressionAssetRequest
+from app.services.expression_assets import generate_expression_asset
 from app.services.shot_compositor import render_composed_shot
 from app.services.face_cue_timeline import map_character_cues_to_shots
 
@@ -61,7 +63,7 @@ def _position_face_cues(request, shot, width: int, height: int, cues):
     for cue in cues:
         matching_character = next(
             (character_id for character_id in character_ids
-             if cue.image_name.startswith(f"{character_id}-mouth-")),
+             if cue.image_name.startswith((f"{character_id}-mouth-", f"{character_id}-face-"))),
             None,
         )
         if matching_character is not None:
@@ -138,6 +140,22 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
             ))
 
         shot_face_cues = request.face_cues_by_shot.get(shot.id, []) + mapped_face_cues.get(shot.id, [])
+        for acting in shot.acting_cues:
+            if acting.expression == "neutral" or acting.character_id not in character_ids:
+                continue
+            expression_asset = generate_expression_asset(ExpressionAssetRequest(
+                character_id=acting.character_id,
+                expression=acting.expression,
+            ))
+            face_position = request.character_face_positions.get(acting.character_id, {})
+            shot_face_cues.append(ShotFaceOverlayCue(
+                image_name=expression_asset["image_name"],
+                start_time=0,
+                end_time=duration,
+                x=float(face_position.get("x", 0)),
+                y=float(face_position.get("y", -100)) - 55,
+                z_index=int(face_position.get("z_index", 50)) - 10,
+            ))
         shot_face_cues = _position_face_cues(request, shot, request.width, request.height, shot_face_cues)
         if any(cue.end_time > duration for cue in shot_face_cues):
             failures.append(f"{shot.id}: facial overlay cue extends beyond normalized shot duration")
@@ -158,7 +176,7 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
             result = render_composed_shot(composition)
             notes = missing_characters + [
                 "Position, scale, facing and body-motion presets use the structured AI acting cues when supplied.",
-                "Timed transparent mouth/expression overlays are composited when supplied in face_cues_by_shot; coordinates are frame-relative and must be aligned to the character face.",
+                "Timed mouth overlays and procedural eye/brow expression overlays are composited when available; facial offsets may be calibrated per character.",
             ]
             rendered.append(RenderedEpisodeShot(
                 shot_id=shot.id,

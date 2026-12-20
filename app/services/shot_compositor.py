@@ -14,7 +14,7 @@ MAX_PIXELS = 40_000_000
 
 
 def _load_asset(asset_dir, name, require_alpha=False):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+\\.(png|jpg|jpeg|webp)", name, re.IGNORECASE):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(png|jpg|jpeg|webp)", name, re.IGNORECASE):
         raise ValueError("Asset names must be supported image filenames.")
     path = (asset_dir / name).resolve()
     if path.parent != asset_dir or not path.is_file():

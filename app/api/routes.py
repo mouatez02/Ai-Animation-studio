@@ -5,8 +5,8 @@ from app.models.assets import EpisodeAssetPack
 from app.models.character_animation import LayeredCharacterRequest
 from app.models.lip_sync import LipSyncRequest, LipSyncResponse, AlignedSpeechLipSyncRequest, AlignedSpeechLipSyncResponse
 from app.services.lip_sync import analyze_lip_sync, synthesize_aligned_visemes
-from app.models.viseme_assets import VisemeAssetRequest, VisemeAssetResponse
-from app.services.viseme_assets import generate_viseme_assets
+from app.models.viseme_assets import VisemeAssetRequest, VisemeAssetResponse, CharacterLipSyncRequest, CharacterLipSyncResponse
+from app.services.viseme_assets import generate_viseme_assets, create_character_lip_sync
 from app.models.speech import SpeechRequest, SpeechResponse, EpisodeSpeechRequest, EpisodeSpeechResponse, AudioMixRequest, AudioMixResponse, VideoAudioMuxRequest, VideoAudioMuxResponse
 from app.models.sound_effects import EpisodeSfxRequest, EpisodeSfxResponse, EpisodeAudioProductionRequest, EpisodeAudioProductionResponse
 from app.models.schemas import RenderRequest, RenderResponse
@@ -324,4 +324,15 @@ def create_viseme_artwork(request: VisemeAssetRequest):
         return generate_viseme_assets(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+
+@router.post("/episodes/lip-sync/create", response_model=CharacterLipSyncResponse)
+async def create_character_speech_and_lip_sync(request: CharacterLipSyncRequest):
+    try:
+        return await create_character_lip_sync(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 

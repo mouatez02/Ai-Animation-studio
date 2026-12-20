@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from app.models.production import EpisodeRequest, EpisodePlan
 from app.models.assets import EpisodeAssetPack
 from app.services.asset_planner import build_asset_pack
+from app.services.asset_processor import prepare_image_asset
 from app.services.production_agent import EpisodeProductionAgent
 from app.models.schemas import RenderRequest, RenderResponse
 from app.services.agent import AnimationAgent, demo_spec
@@ -30,7 +31,7 @@ async def plan_episode(request: EpisodeRequest):
 def plan_episode_assets(plan: EpisodePlan):
     return build_asset_pack(plan)
 
-@router.post('/projects/render', response_model=RenderResponse)
+@router.post('/episodes/assets/upload')\nasync def upload_visual_asset(file: UploadFile = File(...), asset_id: str = Form(...)):\n    try:\n        data = await file.read(20 * 1024 * 1024 + 1)\n        return prepare_image_asset(data, asset_id)\n    except ValueError as exc:\n        raise HTTPException(status_code=422, detail=str(exc)) from exc\n    finally:\n        await file.close()\n\n@router.post('/projects/render', response_model=RenderResponse)
 async def render(request: RenderRequest):
     try:
         spec = await AnimationAgent().create(request.prompt, request.duration_seconds)

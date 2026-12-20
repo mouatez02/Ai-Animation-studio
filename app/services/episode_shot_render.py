@@ -106,6 +106,32 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
             ))
 
         shot_face_cues = request.face_cues_by_shot.get(shot.id, []) + mapped_face_cues.get(shot.id, [])
+        acting_positions = {cue.character_id: cue for cue in shot.acting_cues}
+        character_positions = {}
+        for index, character_id in enumerate(character_ids):
+            acting = acting_positions.get(character_id)
+            if acting is not None:
+                character_positions[character_id] = (
+                    acting.x * (request.width * 0.42),
+                    acting.y * (request.height * 0.42),
+                )
+            else:
+                character_positions[character_id] = (
+                    (index - (len(character_ids) - 1) / 2) * 300,
+                    100,
+                )
+        adjusted_face_cues = []
+        for cue in shot_face_cues:
+            matching_character = next(
+                (character_id for character_id in character_ids
+                 if cue.image_name.startswith(f"{character_id}-mouth-")),
+                None,
+            )
+            if matching_character is not None:
+                base_x, base_y = character_positions[matching_character]
+                cue = cue.model_copy(update={"x": cue.x + base_x, "y": cue.y + base_y})
+            adjusted_face_cues.append(cue)
+        shot_face_cues = adjusted_face_cues
         if any(cue.end_time > duration for cue in shot_face_cues):
             failures.append(f"{shot.id}: facial overlay cue extends beyond normalized shot duration")
             continue

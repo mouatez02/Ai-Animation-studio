@@ -36,6 +36,8 @@ class RenderQualityResponse(BaseModel):
     subtitle_cue_count: int = 0
     subtitle_malformed_cues: int = 0
     subtitle_out_of_bounds_cues: int = 0
+    subtitle_overlapping_cues: int = 0
+    subtitle_out_of_order_cues: int = 0
     sampled_frames: int
     black_frames: int
     black_frame_ratio: float

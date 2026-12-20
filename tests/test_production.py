@@ -86,3 +86,23 @@ def test_capability_report_is_explicit_about_unconfigured_services():
     assert report.audio_generation.available is False
     assert report.animation_rendering.available is False
     assert report.image_generation.state == "not_configured"
+
+
+
+def test_normalize_plan_scales_shot_timing_to_episode_runtime():
+    request = EpisodeRequest(
+        brief="A child follows a glowing butterfly through a quiet garden.",
+        target_duration_seconds=60,
+    )
+    raw = {
+        "title": "The Butterfly",
+        "characters": [{"id": "child", "name": "Mina", "appearance_prompt": "A child in a yellow raincoat."}],
+        "shots": [
+            {"id": "a", "visual_prompt": "Mina sees a glowing butterfly.", "duration_hint_seconds": 4},
+            {"id": "b", "visual_prompt": "Mina follows the butterfly through flowers.", "duration_hint_seconds": 8},
+            {"id": "c", "visual_prompt": "The butterfly lands on Mina's hand.", "duration_hint_seconds": 8},
+        ],
+    }
+    plan = EpisodePlan.model_validate(normalize_plan(raw, request))
+    assert round(sum(shot.duration_hint_seconds for shot in plan.shots), 2) == 60
+    assert any("normalized to the requested episode runtime" in note for note in plan.production_notes)

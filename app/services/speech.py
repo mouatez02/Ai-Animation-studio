@@ -24,22 +24,28 @@ async def synthesize_with_elevenlabs(
         "Accept": "audio/mpeg",
         "Content-Type": "application/json",
     }
-    payload = {
-        "text": text,
-        "model_id": model_id,
-        "output_format": output_format,
-    }
+    payload = {"text": text, "model_id": model_id}
     timeout = httpx.Timeout(90.0, connect=15.0)
-    async with httpx.AsyncClient(timeout=timeout) as client:
-        response = await client.post(url, headers=headers, json=payload)
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(
+                url,
+                params={"output_format": output_format},
+                headers=headers,
+                json=payload,
+            )
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"ElevenLabs network request failed: {type(exc).__name__}") from exc
+
     if response.status_code >= 400:
-        # Do not expose request headers or credentials in provider diagnostics.
         detail = response.text[:600].replace(cfg.elevenlabs_api_key, "[REDACTED]")
         raise RuntimeError(f"ElevenLabs request failed ({response.status_code}): {detail}")
 
-    extension = "mp3" if output_format.startswith("mp3_") else "audio"
+    if not response.content:
+        raise RuntimeError("ElevenLabs returned an empty audio response.")
+
     output_dir = cfg.media_dir / "audio"
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / f"voice-{uuid.uuid4().hex[:12]}.{extension}"
+    output_path = output_dir / f"voice-{uuid.uuid4().hex[:12]}.mp3"
     output_path.write_bytes(response.content)
     return output_path

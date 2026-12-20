@@ -73,47 +73,34 @@ def analyze_lip_sync(request: LipSyncRequest) -> dict:
         else:
             index += 1
 
-    min_windows = max(1, math.ceil(request.min_cue_ms / window))
-    runs = []
+    # Convert the window states into contiguous, non-overlapping mouth overlay cues.
+    cues = []
     run_start = 0
     state = active[0]
     for index in range(1, len(active) + 1):
         if index == len(active) or active[index] != state:
-            if index - run_start >= min_windows:
-                runs.append((run_start, index, state))
-            elif runs and runs[-1][2] == state:
-                previous = runs.pop()
-                runs.append((previous[0], index, state))
+            run_ms = (index - run_start) * window
+            if run_ms >= request.min_cue_ms or not cues:
+                start_seconds = run_start * window / sample_rate
+                end_seconds = min(duration, index * window / sample_rate)
+                cues.append({
+                    "kind": "mouth",
+                    "image_name": request.open_mouth_image if state else request.closed_mouth_image,
+                    "start_time": round(start_seconds, 3),
+                    "end_time": round(end_seconds, 3),
+                    "x": request.x,
+                    "y": request.y,
+                    "z_index": request.z_index,
+                })
+            else:
+                # Merge a brief state change into the preceding cue to prevent flicker.
+                cues[-1]["end_time"] = round(min(duration, index * window / sample_rate), 3)
             run_start = index
             if index < len(active):
                 state = active[index]
+    if cues:
+        cues[-1]["end_time"] = round(duration, 3)
 
-    cues = []
-    cursor = 0
-    for start, end, is_open in runs:
-        start_seconds = cursor * window / sample_rate
-        end_seconds = min(duration, end * window / sample_rate)
-        if end_seconds > start_seconds:
-            cues.append({
-                "kind": "mouth",
-                "image_name": request.open_mouth_image if is_open else request.closed_mouth_image,
-                "start_time": round(start_seconds, 3),
-                "end_time": round(end_seconds, 3),
-                "x": request.x,
-                "y": request.y,
-                "z_index": request.z_index,
-            })
-        cursor = end
-    if cursor < len(active):
-        cues.append({
-            "kind": "mouth",
-            "image_name": request.open_mouth_image if active[-1] else request.closed_mouth_image,
-            "start_time": round(cursor * window / sample_rate, 3),
-            "end_time": round(duration, 3),
-            "x": request.x,
-            "y": request.y,
-            "z_index": request.z_index,
-        })
 
     return {
         "audio_url": request.audio_url,

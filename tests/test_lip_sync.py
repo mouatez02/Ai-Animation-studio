@@ -107,3 +107,38 @@ def test_aligned_viseme_request_accepts_complete_asset_set():
         },
     )
     assert request.model_id == "eleven_multilingual_v2"
+
+
+def test_aligned_lip_sync_request_configures_minimum_viseme_duration():
+    from app.models.lip_sync import AlignedSpeechLipSyncRequest
+
+    request = AlignedSpeechLipSyncRequest(
+        text="Hello",
+        voice_id="voice-1",
+        viseme_images={name: f"{name}.png" for name in ("rest", "open", "wide", "round", "closed", "teeth")},
+    )
+    assert request.min_viseme_duration_ms == 45
+
+
+def test_short_viseme_runs_merge_into_previous_shape_without_gaps():
+    from app.services.lip_sync import _merge_short_viseme_runs
+
+    runs = [("open", 0.0, 0.12), ("wide", 0.12, 0.14), ("round", 0.14, 0.30)]
+    assert _merge_short_viseme_runs(runs, 0.05) == [
+        ("open", 0.0, 0.14),
+        ("round", 0.14, 0.30),
+    ]
+
+
+def test_leading_short_viseme_run_merges_forward():
+    from app.services.lip_sync import _merge_short_viseme_runs
+
+    runs = [("closed", 0.0, 0.02), ("open", 0.02, 0.18)]
+    assert _merge_short_viseme_runs(runs, 0.05) == [("open", 0.0, 0.18)]
+
+
+def test_viseme_run_smoothing_preserves_single_run_and_long_transitions():
+    from app.services.lip_sync import _merge_short_viseme_runs
+
+    runs = [("closed", 0.0, 0.08), ("open", 0.08, 0.20)]
+    assert _merge_short_viseme_runs(runs, 0.05) == runs

@@ -112,6 +112,25 @@ def analyze_lip_sync(request: LipSyncRequest) -> dict:
     }
 
 
+
+def _merge_short_viseme_runs(runs, min_duration_seconds):
+    """Merge transient viseme runs into an adjacent shape without changing timing."""
+    merged = [list(run) for run in runs]
+    index = 0
+    while index < len(merged) and len(merged) > 1:
+        viseme, start, end = merged[index]
+        if end - start >= min_duration_seconds:
+            index += 1
+            continue
+        if index > 0:
+            merged[index - 1][2] = end
+            merged.pop(index)
+            index -= 1
+        else:
+            merged[1][1] = start
+            merged.pop(0)
+    return [(viseme, start, end) for viseme, start, end in merged]
+
 def _viseme_for_character(character: str) -> str:
     """Approximate visible mouth shape from an aligned written character."""
     char = character.lower()
@@ -185,7 +204,7 @@ async def synthesize_aligned_visemes(request):
     (audio_dir / audio_name).write_bytes(audio_bytes)
 
     # Collapse character-level alignment into contiguous viseme runs.
-    cues = []
+    runs = []
     current_viseme = None
     current_start = None
     current_end = None
@@ -199,23 +218,19 @@ async def synthesize_aligned_visemes(request):
             current_end = max(current_end, end)
         else:
             if current_end > current_start:
-                cues.append({
-                    "kind": "mouth",
-                    "image_name": request.viseme_images[current_viseme],
-                    "start_time": round(request.start_offset_seconds + current_start, 3),
-                    "end_time": round(request.start_offset_seconds + current_end, 3),
-                    "x": request.x, "y": request.y, "z_index": request.z_index,
-                })
+                runs.append((current_viseme, current_start, current_end))
             current_viseme, current_start, current_end = viseme, start, end
     if current_viseme is not None and current_end > current_start:
-        cues.append({
-            "kind": "mouth",
-            "image_name": request.viseme_images[current_viseme],
-            "start_time": round(request.start_offset_seconds + current_start, 3),
-            "end_time": round(request.start_offset_seconds + current_end, 3),
-            "x": request.x, "y": request.y, "z_index": request.z_index,
-        })
+        runs.append((current_viseme, current_start, current_end))
 
+    runs = _merge_short_viseme_runs(runs, request.min_viseme_duration_ms / 1000)
+    cues = [{
+        "kind": "mouth",
+        "image_name": request.viseme_images[viseme],
+        "start_time": round(request.start_offset_seconds + start, 3),
+        "end_time": round(request.start_offset_seconds + end, 3),
+        "x": request.x, "y": request.y, "z_index": request.z_index,
+    } for viseme, start, end in runs]
     duration = max(float(value) for value in ends)
     return {
         "audio_url": f"/media/audio/{audio_name}",

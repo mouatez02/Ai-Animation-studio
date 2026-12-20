@@ -1,0 +1,81 @@
+import json
+import httpx
+from app.core.config import get_settings
+from app.models.production import EpisodePlan, EpisodeRequest
+
+SYSTEM = """You are an autonomous animation episode director and production planner.
+Turn the user's episode brief into a complete, executable production blueprint.
+Return JSON only matching EpisodePlan: title, logline, target_duration_seconds, visual_style,
+characters, shots, production_notes.
+Create a character bible with stable IDs and detailed reusable appearance prompts and distinct voice profiles.
+Break the episode into cinematic shots. Every shot must specify visual_prompt, action, camera,
+character_ids, dialogue, captions, audio_cues and duration_hint_seconds.
+Dialogue lines identify their speaker by character_id. Captions should be concise and readable.
+Audio cues must include purposeful sound effects, ambience and music where appropriate.
+Maintain continuity of character appearance, locations, props, screen direction and story logic.
+Use the requested language. Make specific creative decisions instead of asking the user to choose assets.
+Do not claim that media has already been generated; this is a production plan, not rendered output."""
+
+class EpisodeProductionAgent:
+    async def plan(self, request: EpisodeRequest) -> EpisodePlan:
+        cfg = get_settings()
+        if not all((cfg.llm_base_url, cfg.llm_api_key, cfg.llm_model)):
+            return self.fallback(request)
+        try:
+            async with httpx.AsyncClient(timeout=cfg.llm_timeout_seconds) as client:
+                response = await client.post(
+                    cfg.llm_base_url.rstrip("/") + "/chat/completions",
+                    headers={"Authorization": f"Bearer {cfg.llm_api_key}"},
+                    json={
+                        "model": cfg.llm_model,
+                        "response_format": {"type": "json_object"},
+                        "messages": [
+                            {"role": "system", "content": SYSTEM},
+                            {"role": "user", "content": request.model_dump_json()},
+                        ],
+                    },
+                )
+                response.raise_for_status()
+                raw = response.json()["choices"][0]["message"]["content"]
+                data = json.loads(raw)
+                data["target_duration_seconds"] = request.target_duration_seconds
+                data["visual_style"] = request.visual_style
+                return EpisodePlan.model_validate(data)
+        except (httpx.HTTPError, KeyError, IndexError, json.JSONDecodeError, ValueError) as exc:
+            raise RuntimeError(f"Episode planning failed: {exc}") from exc
+
+    @staticmethod
+    def fallback(request: EpisodeRequest) -> EpisodePlan:
+        return EpisodePlan(
+            title="Untitled episode",
+            logline="A first production blueprint generated from the episode brief.",
+            target_duration_seconds=request.target_duration_seconds,
+            visual_style=request.visual_style,
+            characters=[{
+                "id": "protagonist",
+                "name": "Protagonist",
+                "role": "Main character",
+                "appearance_prompt": "A distinctive original cartoon protagonist; define consistent silhouette, face, outfit and palette from the story brief.",
+                "voice_profile": "Clear, expressive lead voice matching the character's age and personality.",
+                "personality": "To be inferred from the supplied story."
+            }],
+            shots=[{
+                "id": "shot-01",
+                "location": "Opening location from the brief",
+                "visual_prompt": request.brief[:1700],
+                "action": "Establish the setting and introduce the protagonist.",
+                "camera": "Wide establishing shot, then gentle push-in.",
+                "character_ids": ["protagonist"],
+                "dialogue": [],
+                "captions": [],
+                "audio_cues": [
+                    {"kind": "ambience", "description": "Subtle environmental ambience matching the location."},
+                    {"kind": "music", "description": "Original understated opening theme."}
+                ],
+                "duration_hint_seconds": min(8, request.target_duration_seconds)
+            }],
+            production_notes=[
+                "Configure an LLM provider for full script breakdown and shot-by-shot creative decisions.",
+                "Image, voice, animation and audio generation adapters are not connected in this milestone."
+            ]
+        )

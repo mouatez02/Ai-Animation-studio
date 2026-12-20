@@ -1,6 +1,4 @@
 """Draw transparent reusable eye and eyebrow overlays for cartoon expressions."""
-from pathlib import Path
-
 from PIL import Image, ImageDraw
 
 from app.core.config import get_settings

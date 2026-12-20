@@ -10,6 +10,7 @@ from app.models.episode_shot_render import (
 )
 from app.models.shot_composition import ShotCompositionRequest, ShotCharacterPlacement
 from app.services.shot_compositor import render_composed_shot
+from app.services.face_cue_timeline import map_character_cues_to_shots
 
 
 def _slug(value: str) -> str:
@@ -47,6 +48,7 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
     failures: list[str] = []
     rendered: list[RenderedEpisodeShot] = []
     durations = _shot_durations(request.plan)
+    mapped_face_cues = map_character_cues_to_shots(request.plan, request.character_lip_sync_cues)
 
     for shot, duration in zip(request.plan.shots, durations):
         if duration > 30:
@@ -103,7 +105,7 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
                 gesture=gesture,
             ))
 
-        shot_face_cues = request.face_cues_by_shot.get(shot.id, [])
+        shot_face_cues = request.face_cues_by_shot.get(shot.id, []) + mapped_face_cues.get(shot.id, [])
         if any(cue.end_time > duration for cue in shot_face_cues):
             failures.append(f"{shot.id}: facial overlay cue extends beyond normalized shot duration")
             continue

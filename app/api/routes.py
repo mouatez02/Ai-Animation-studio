@@ -4,8 +4,14 @@ from app.services.production_agent import EpisodeProductionAgent
 from app.models.schemas import RenderRequest, RenderResponse
 from app.services.agent import AnimationAgent, demo_spec
 from app.services.renderer import render_video
+from app.models.capabilities import CapabilityReport
+from app.services.provider_registry import get_capability_report
 
 router = APIRouter()
+
+@router.get('/capabilities', response_model=CapabilityReport)
+def capabilities():
+    return get_capability_report()
 
 def response_for(spec):
     path = render_video(spec)

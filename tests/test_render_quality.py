@@ -66,5 +66,6 @@ def test_inspect_render_fails_when_audio_missing(monkeypatch, tmp_path):
 def test_missing_video_is_rejected(monkeypatch, tmp_path):
     (tmp_path / "renders").mkdir()
     monkeypatch.setattr(render_quality, "get_settings", lambda: type("Settings", (), {"media_dir": tmp_path})())
+    monkeypatch.setattr(render_quality.shutil, "which", lambda _: "ffprobe")
     with pytest.raises(ValueError, match="does not exist"):
         render_quality.inspect_render(RenderQualityRequest(video_url="/media/renders/missing.mp4"))

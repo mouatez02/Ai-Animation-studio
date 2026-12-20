@@ -1,5 +1,6 @@
 """Local ComfyUI image-generation adapter using its HTTP API."""
 import asyncio
+from copy import deepcopy
 from io import BytesIO
 from urllib.parse import urljoin
 
@@ -10,7 +11,7 @@ from app.services.asset_processor import prepare_image_asset
 
 
 def _patch_workflow(request: ImageGenerationRequest) -> dict:
-    workflow = request.workflow.copy()
+    workflow = deepcopy(request.workflow)
     positive_id = request.positive_node_id
     if positive_id not in workflow:
         raise ValueError(f"Positive prompt node '{positive_id}' was not found in the workflow.")

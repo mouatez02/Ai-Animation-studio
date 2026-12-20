@@ -3,8 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.models.episode_assets import EpisodeAssetGenerationResponse
 from app.models.full_episode import FullEpisodeProductionRequest
-from app.models.production import EpisodeRequest
+from app.models.production import EpisodePlan, EpisodeRequest
 from app.services import full_episode
 
 
@@ -23,27 +24,54 @@ def _request():
 
 
 def _plan():
-    return SimpleNamespace(
+    return EpisodePlan(
         title="The Helpful Robot",
-        shots=[SimpleNamespace(id="shot-1", captions=[])],
+        logline="A helpful robot guides a lost child home.",
+        target_duration_seconds=15,
+        visual_style="stylized 2D cartoon",
+        characters=[{
+            "id": "robot",
+            "name": "Robot",
+            "role": "Helpful guide",
+            "appearance_prompt": "A friendly blue cartoon robot with expressive eyes.",
+        }],
+        shots=[{
+            "id": "shot-1",
+            "visual_prompt": "The robot meets a lost child on a quiet street.",
+            "action": "The robot waves and offers help.",
+            "character_ids": ["robot"],
+            "duration_hint_seconds": 15,
+            "captions": [],
+        }],
     )
 
 
 def _assets():
-    return SimpleNamespace(
-        failures=[],
+    return EpisodeAssetGenerationResponse(
+        episode_title="The Helpful Robot",
         generated_count=2,
+        shot_assets=[],
         generated_assets=[
-            SimpleNamespace(
-                asset_id="character-robot",
-                kind="character",
-                file_url="/media/assets/robot.png",
-            ),
-            SimpleNamespace(
-                asset_id="location-street",
-                kind="location",
-                file_url="/media/assets/street.png",
-            ),
+            {
+                "asset_id": "character-robot",
+                "name": "Robot",
+                "kind": "character",
+                "prompt_id": "prompt-robot",
+                "file_url": "/media/assets/robot.png",
+                "preview_url": "/media/assets/robot-preview.png",
+                "width": 1024,
+                "height": 1024,
+            },
+            {
+                "asset_id": "location-street",
+                "name": "Street",
+                "kind": "location",
+                "prompt_id": "prompt-street",
+                "file_url": "/media/assets/street.png",
+                "preview_url": "/media/assets/street-preview.png",
+                "width": 1280,
+                "height": 720,
+            },
         ],
     )
 
@@ -64,7 +92,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         duration_seconds=15,
     )
 
-    async def plan_episode(_episode):
+    async def plan_episode(_self, _episode):
         calls.append("plan")
         return plan
 
@@ -96,7 +124,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         calls.append("assemble")
         return {
             "video_url": "/media/renders/final.mp4",
-            "subtitle_url": "/media/renders/final.srt",
+            "subtitle_url": "/media/captions/final.srt",
             "duration_seconds": 15,
             "resolution": "1280x720",
         }
@@ -129,13 +157,13 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         "final_qc",
     ]
     assert result["video_url"] == "/media/renders/final.mp4"
-    assert result["subtitle_url"] == "/media/renders/final.srt"
+    assert result["subtitle_url"] == "/media/captions/final.srt"
     assert result["shots_rendered"] == 1
     assert result["sound_effect_count"] == 3
 
 
 def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):
-    async def plan_episode(_episode):
+    async def plan_episode(_self, _episode):
         return _plan()
 
     async def generate_assets(_request):

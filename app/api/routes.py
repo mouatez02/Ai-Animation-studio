@@ -39,6 +39,8 @@ from app.models.shot_composition import ShotCompositionRequest, ShotCompositionR
 from app.services.shot_compositor import render_composed_shot
 from app.models.episode_shot_render import EpisodeShotRenderRequest, EpisodeShotRenderResponse
 from app.services.episode_shot_render import render_episode_shots
+from app.models.render_quality import RenderQualityRequest, RenderQualityResponse
+from app.services.render_quality import inspect_render
 
 router = APIRouter()
 
@@ -349,3 +351,13 @@ async def produce_complete_episode(request: FullEpisodeProductionRequest):
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
+
+
+@router.post("/episodes/qc", response_model=RenderQualityResponse)
+def check_episode_render(request: RenderQualityRequest):
+    try:
+        return inspect_render(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc

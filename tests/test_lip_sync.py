@@ -1,6 +1,7 @@
 import pytest
 
 from app.models.lip_sync import LipSyncRequest
+from app.services.lip_sync import _viseme_for_character
 
 
 def test_lip_sync_request_accepts_media_audio_and_asset_filenames():

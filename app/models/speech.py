@@ -32,3 +32,25 @@ class EpisodeSpeechResponse(BaseModel):
     title: str
     line_count: int
     audio_tracks: list[dict]
+
+
+
+class AudioMixTrack(BaseModel):
+    audio_url: str = Field(pattern=r"^/media/audio/[A-Za-z0-9_.-]+\\.mp3$")
+    start_seconds: float = Field(default=0, ge=0, le=3600)
+    volume: float = Field(default=1, ge=0, le=2)
+    track_type: str = Field(default="dialogue", pattern=r"^(narration|dialogue|music|sfx|ambience)$")
+
+
+class AudioMixRequest(BaseModel):
+    title: str = Field(default="episode", min_length=1, max_length=120)
+    duration_seconds: float = Field(ge=1, le=600)
+    tracks: list[AudioMixTrack] = Field(min_length=1, max_length=200)
+    normalize: bool = True
+
+
+class AudioMixResponse(BaseModel):
+    audio_url: str
+    duration_seconds: float
+    track_count: int
+    format: str = "mp3"

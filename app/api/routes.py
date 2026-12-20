@@ -3,6 +3,7 @@ from app.models.production import EpisodeRequest, EpisodePlan
 from app.models.assets import EpisodeAssetPack
 from app.services.asset_planner import build_asset_pack
 from app.services.asset_processor import prepare_image_asset
+from app.services.animation_engine import render_image_motion
 from app.services.production_agent import EpisodeProductionAgent
 from app.models.schemas import RenderRequest, RenderResponse
 from app.services.agent import AnimationAgent, demo_spec

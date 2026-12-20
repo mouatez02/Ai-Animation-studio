@@ -1,5 +1,7 @@
 from fastapi import APIRouter, HTTPException
 from app.models.production import EpisodeRequest, EpisodePlan
+from app.models.assets import EpisodeAssetPack
+from app.services.asset_planner import build_asset_pack
 from app.services.production_agent import EpisodeProductionAgent
 from app.models.schemas import RenderRequest, RenderResponse
 from app.services.agent import AnimationAgent, demo_spec
@@ -23,6 +25,10 @@ async def plan_episode(request: EpisodeRequest):
         return await EpisodeProductionAgent().plan(request)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+@router.post('/episodes/assets', response_model=EpisodeAssetPack)
+def plan_episode_assets(plan: EpisodePlan):
+    return build_asset_pack(plan)
 
 @router.post('/projects/render', response_model=RenderResponse)
 async def render(request: RenderRequest):

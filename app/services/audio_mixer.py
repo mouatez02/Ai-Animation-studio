@@ -76,11 +76,12 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
     if request.duck_music_under_speech and voice_labels and music_labels:
         voice_bus = add_bus(voice_labels, "voicebus")
         music_bus = add_bus(music_labels, "musicbus")
+        filters.append(f"{voice_bus}asplit=2[voicekey][voiceout]")
         filters.append(
-            f"{music_bus}{voice_bus}sidechaincompress=threshold=0.03:ratio=8:"
+            f"{music_bus}[voicekey]sidechaincompress=threshold=0.03:ratio=8:"
             "attack=20:release=350[duckedmusic]"
         )
-        final_inputs.extend(["[duckedmusic]", voice_bus])
+        final_inputs.extend(["[duckedmusic]", "[voiceout]"])
         if sfx_labels:
             final_inputs.append(add_bus(sfx_labels, "sfxbus"))
     else:

@@ -41,6 +41,9 @@ class CharacterLayer(BaseModel):
         times = [frame.time for frame in self.keyframes]
         if times != sorted(times) or len(times) != len(set(times)):
             raise ValueError("Layer keyframe times must be unique and ascending.")
+        pose_times = [frame.time for frame in self.pose_keyframes]
+        if pose_times != sorted(pose_times) or len(pose_times) != len(set(pose_times)):
+            raise ValueError("Pose keyframe times must be unique and ascending.")
         return self
 
 
@@ -91,6 +94,8 @@ class LayeredCharacterRequest(BaseModel):
         for layer in self.layers:
             if layer.keyframes[-1].time > self.duration_seconds:
                 raise ValueError("Keyframe time cannot exceed duration_seconds.")
+            if layer.pose_keyframes and layer.pose_keyframes[-1].time > self.duration_seconds:
+                raise ValueError("Pose keyframe time cannot exceed duration_seconds.")
             if "/" in layer.image_name or "\\" in layer.image_name or layer.image_name in {".", ".."}:
                 raise ValueError("image_name must be a filename inside the assets directory.")
         for cue in self.face_cues:

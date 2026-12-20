@@ -9,7 +9,11 @@ from app.models.shot_composition import ShotFaceOverlayCue
 class EpisodeShotRenderRequest(BaseModel):
     plan: EpisodePlan
     assets: EpisodeAssetGenerationResponse
-    face_cues_by_shot: dict[str, list[ShotFaceOverlayCue]] = Field(\n        default_factory=dict,\n        description="Optional shot-relative timed mouth/expression overlays, keyed by shot ID.",\n    )\n    character_cutouts: dict[str, str] = Field(
+    face_cues_by_shot: dict[str, list[ShotFaceOverlayCue]] = Field(
+        default_factory=dict,
+        description="Optional shot-relative timed mouth/expression overlays, keyed by shot ID.",
+    )
+    character_cutouts: dict[str, str] = Field(
         default_factory=dict,
         description="Map character asset IDs (for example character-lina) to transparent PNG filenames in media/assets.",
     )

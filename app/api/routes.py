@@ -84,6 +84,7 @@ async def generate_episode_speech(request: EpisodeSpeechRequest):
         results = await synthesize_episode_dialogue(
             request.plan,
             request.voice_assignments,
+            narrator_voice_id=request.narrator_voice_id,
             model_id=request.model_id,
             output_format=request.output_format,
         )

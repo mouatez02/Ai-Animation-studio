@@ -1,6 +1,5 @@
 """Probe rendered episode files and report objective delivery checks."""
 import json
-from pathlib import Path
 import shutil
 import subprocess
 

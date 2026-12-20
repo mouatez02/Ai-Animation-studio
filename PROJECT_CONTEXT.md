@@ -96,7 +96,8 @@ The following is a handoff summary of notable merged work. Confirm exact state o
 - PR #22: generic speech-aware music ducking support, merged; do not use it to add music to final videos.
 - PR #23: optional full-episode music bed, closed without merging by explicit user direction.
 - PR #24: per-effect gain and fade controls, merged. Merge commit: `0b778a00ce3941fb87338f65ab576968a59d022f`.
-- PR #25: align SFX cue offsets to normalized shot timing, merged after Python CI and tests passed.\n- PR #26: final render audio peak/mean analysis and silence detection, merged on 2026-12-20. Merge commit: `f92e24a2585c17067b2e3bd3b14330c6adb018ce`. Python CI and tests passed.
+- PR #25: align SFX cue offsets to normalized shot timing, merged after Python CI and tests passed.
+- PR #26: final render audio peak/mean analysis and silence detection, merged on 2026-12-20. Merge commit: `f92e24a2585c17067b2e3bd3b14330c6adb018ce`. Python CI and tests passed.
 
 ## 7. Active work at last handoff
 
@@ -123,4 +124,9 @@ The following is a handoff summary of notable merged work. Confirm exact state o
 
 ---
 This file is the persistent project handoff. Treat live repository state and CI results as authoritative whenever they differ from this document.
-\n\n## 9. Follow-up after PR #26\n\n- Follow-up improvement: close trailing silence intervals at the FFprobe media duration. FFmpeg emits a final `silence_start` without a matching `silence_end` when silence continues to EOF; the QC report should calculate the final interval duration.\n- Keep final soundtrack limited to narration, character dialogue and SFX.\n
+
+
+## 9. Follow-up after PR #26
+
+- Follow-up improvement: close trailing silence intervals at the FFprobe media duration. FFmpeg emits a final `silence_start` without a matching `silence_end` when silence continues to EOF; the QC report should calculate the final interval duration.
+- Keep final soundtrack limited to narration, character dialogue and SFX.

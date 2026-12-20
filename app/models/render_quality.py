@@ -9,6 +9,9 @@ class RenderQualityRequest(BaseModel):
     expected_width: int | None = Field(default=None, ge=320, le=3840)
     expected_height: int | None = Field(default=None, ge=320, le=2160)
     duration_tolerance_seconds: float = Field(default=1.0, ge=0.1, le=10)
+    sample_fps: float = Field(default=1.0, ge=0.2, le=2.0)
+    black_luma_threshold: int = Field(default=8, ge=0, le=32)
+    max_black_frame_ratio: float = Field(default=0.15, ge=0, le=1)
 
 
 class RenderQualityCheck(BaseModel):
@@ -27,4 +30,7 @@ class RenderQualityResponse(BaseModel):
     has_video: bool
     has_audio: bool
     subtitle_present: bool
+    sampled_frames: int
+    black_frames: int
+    black_frame_ratio: float
     checks: list[RenderQualityCheck]

@@ -13,6 +13,7 @@ The user provides a story, script or episode brief. The agent is responsible for
 - Normalized shot, dialogue, subtitle and sound-design output; shot timing is scaled to the requested runtime.
 - `POST /api/v1/episodes/assets` builds reusable character, location and shot asset prompts. This is planning, not image generation.
 - `POST /api/v1/episodes/assets/upload` validates and normalizes PNG, JPEG and WEBP uploads into PNG assets.
+- `POST /api/v1/episodes/images/generate` sends prompts to a local ComfyUI instance (not Gemini), downloads its generated image and normalizes it into the reusable asset library.
 - `POST /api/v1/episodes/speech` sends one text line to ElevenLabs and saves the returned MP3 under `media/audio`.
 - `POST /api/v1/episodes/speech/batch` synthesizes shot narration and character dialogue in one batch. A single stable `narrator_voice_id` is reused across the whole episode, while each speaking character uses its own stable voice ID from `voice_assignments`. It preserves shot/line order and timing hints, with up to three concurrent synthesis requests.
 - Batch speech returns separate narration and dialogue audio tracks; it does not yet mix them into a single episode soundtrack or automatically align mouth shapes to audio.
@@ -238,7 +239,7 @@ After rendering each shot with `/episodes/animate-still` or `/episodes/animate-c
 
 The response provides the final MP4 URL and a separate SRT subtitle URL. Captions are currently delivered as a subtitle file, not burned into the video. Shot clips must already exist in `media/renders`; this endpoint assembles and normalizes them rather than generating missing artwork or animation.
 
-## Code-driven vector scene rendering (no image/video generation provider)
+## Code-driven vector scene rendering
 
 Use `POST /api/v1/episodes/visual-scene/render` to render a scene directly from declarative vector primitives. It draws ellipses, rectangles, rounded rectangles, polygons and lines with Pillow, applies deterministic motion (`float`, `walk_bob`, `sway`, `pulse`), and encodes a silent MP4 with FFmpeg. No image-generation or video-generation API is called. This is the first procedural visual-engine layer; richer character rigs, reusable props, scene lighting and camera composition can build on it.
 
@@ -293,3 +294,30 @@ Use `POST /api/v1/episodes/visual-scene/render` to render a scene directly from 
 }
 ```
 
+
+
+## Local AI image generation with ComfyUI
+
+Image generation is integrated as a separate, optional provider. Gemini remains responsible for story and shot planning; it is not used to generate images or video. The image endpoint connects to a locally running ComfyUI server, so no paid cloud image API is required by this integration.
+
+1. Install and start ComfyUI locally with a compatible checkpoint/model.
+2. In ComfyUI, build and test an image workflow, then export it using **Save (API Format)**. The endpoint accepts that API-format workflow JSON in the request body.
+3. Identify the node ID containing the positive prompt text (usually a CLIP text-encode node). Optionally identify the negative prompt node.
+4. Send the workflow and node IDs to `POST /api/v1/episodes/images/generate`:
+
+```json
+{
+  "prompt": "A friendly stylized 2D cartoon fox, orange fur, blue scarf, full body character reference, clean shapes, consistent proportions, plain light background",
+  "negative_prompt": "photorealistic, text, watermark, blurry, extra limbs",
+  "workflow": {
+    "3": { "class_type": "CLIPTextEncode", "inputs": { "text": "replace this", "clip": ["1", 0] } }
+  },
+  "positive_node_id": "3",
+  "negative_node_id": "4",
+  "asset_id": "fox-character",
+  "server_url": "http://127.0.0.1:8188",
+  "timeout_seconds": 180
+}
+```
+
+The workflow above is only a shortened shape example, not a complete runnable ComfyUI graph. Use the full workflow exported by your own ComfyUI installation; node IDs and model-loader nodes depend on the installed workflow. The service replaces only the specified prompt input(s), waits for completion, downloads the first generated image, and stores a normalized PNG plus preview under `media/assets`. The returned `file_url` can be supplied as an image asset to the existing animation pipeline (download the local media file name for `/episodes/animate-still`, or split/prepare transparent layers for `/episodes/animate-character`). ComfyUI must be running and reachable from the backend process. This integration does not generate video.

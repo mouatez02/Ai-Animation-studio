@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     llm_api_key: str = ''
     llm_model: str = ''
     llm_timeout_seconds: float = 60
+    piper_executable: str = 'piper'
+    piper_voice_model: str = ''
 
 @lru_cache
 def get_settings() -> Settings:

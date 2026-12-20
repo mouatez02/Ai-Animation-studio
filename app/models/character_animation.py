@@ -101,6 +101,21 @@ class CharacterFacingCue(BaseModel):
         return self
 
 
+class HeadOrientationCue(BaseModel):
+    """Rotate one explicitly designated head rig layer during a timed cue."""
+    layer: str = Field(min_length=1, max_length=80)
+    start_time: float = Field(ge=0, le=30)
+    end_time: float = Field(gt=0, le=30)
+    angle_degrees: float = Field(ge=-75, le=75)
+    easing: Literal["linear", "ease_in_out"] = "ease_in_out"
+
+    @model_validator(mode="after")
+    def validate_head_interval(self):
+        if self.end_time <= self.start_time:
+            raise ValueError("Head orientation end_time must be greater than start_time.")
+        return self
+
+
 class LayeredCharacterRequest(BaseModel):
     duration_seconds: float = Field(default=5, ge=1, le=30)
     fps: int = Field(default=24, ge=12, le=30)
@@ -109,6 +124,7 @@ class LayeredCharacterRequest(BaseModel):
     face_cues: list[FaceOverlayCue] = Field(default_factory=list, max_length=300)
     interaction_cues: list[CharacterInteractionCue] = Field(default_factory=list, max_length=100)
     facing_cues: list[CharacterFacingCue] = Field(default_factory=list, max_length=100)
+    head_orientation_cues: list[HeadOrientationCue] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
     def validate_timeline(self):
@@ -159,6 +175,17 @@ class LayeredCharacterRequest(BaseModel):
             for other in self.interaction_cues[index + 1:]:
                 if set(cue.participants) & set(other.participants) and max(cue.start_time, other.start_time) < min(cue.end_time, other.end_time):
                     raise ValueError("Interaction cues for the same participant cannot overlap.")
+        for cue in self.head_orientation_cues:
+            if cue.end_time > self.duration_seconds:
+                raise ValueError("Head orientation cue cannot exceed duration_seconds.")
+            if cue.layer not in by_name:
+                raise ValueError(f"Unknown head orientation layer: {cue.layer}")
+            if by_name[cue.layer].pose_role != "head":
+                raise ValueError("Head orientation cue must target a layer with pose_role='head'.")
+        for index, cue in enumerate(self.head_orientation_cues):
+            for other in self.head_orientation_cues[index + 1:]:
+                if cue.layer == other.layer and max(cue.start_time, other.start_time) < min(cue.end_time, other.end_time):
+                    raise ValueError("Head orientation cues for the same layer cannot overlap.")
         for cue in self.face_cues:
             if cue.end_time > self.duration_seconds:
                 raise ValueError("Face overlay cue cannot exceed duration_seconds.")

@@ -1,5 +1,4 @@
 """Render articulated 2D characters from independently animated transparent PNG layers."""
-from pathlib import Path
 import math
 import shutil
 import subprocess
@@ -46,7 +45,7 @@ def _apply_motion_preset(layer, values, time_value):
 
 
 def _compose_character_frame(layer_images, request, time_value):
-    background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 0)
+    background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
     for layer, image in layer_images:
         x, y, rotation, scale = _apply_motion_preset(layer, _sample_keyframes(layer.keyframes, time_value), time_value)
@@ -127,5 +126,5 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
         "layer_count": len(layer_images),
         "audio_included": False,
         "motion_presets": sorted({layer.motion_preset for layer, _ in layer_images if layer.motion_preset != "none"}),
-        "note": "Layer-based 2D transform animation with reusable motion presets. Facial rigging and lip-sync are not included.",
+        "note": "Layer-based 2D transform animation with reusable motion presets. The transparent option is composited onto black for MP4 output. Facial rigging and lip-sync are not included.",
     }

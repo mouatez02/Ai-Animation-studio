@@ -9,6 +9,8 @@ from app.services.background_removal import remove_image_background
 from app.services.episode_shot_render import render_episode_shots
 from app.services.episode_audio import produce_episode_audio_with_lipsync
 from app.services.episode_render import render_episode
+from app.models.render_quality import RenderQualityRequest
+from app.services.render_quality import inspect_render
 
 
 async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
@@ -82,6 +84,17 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         height=request.height,
         audio_url=audio["audio_url"],
     ))
+    quality = inspect_render(RenderQualityRequest(
+        video_url=final["video_url"],
+        subtitle_url=final["subtitle_url"],
+        expected_duration_seconds=final["duration_seconds"],
+        expected_width=request.width,
+        expected_height=request.height,
+    ))
+    if not quality["passed"]:
+        failed = "; ".join(f"{item['name']}: {item['details']}" for item in quality["checks"] if not item["passed"])
+        raise RuntimeError("Final episode quality check failed: " + failed)
+
     return {
         "title": plan.title,
         "plan": plan,
@@ -95,6 +108,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         "subtitle_url": final["subtitle_url"],
         "duration_seconds": final["duration_seconds"],
         "resolution": final["resolution"],
+        "quality_check": quality,
         "notes": [
             "This pipeline requires ComfyUI, ElevenLabs, FFmpeg and the optional rembg[cpu] package.",
             "Character cutouts are automatically extracted from generated character reference images; inspect cutout quality.",

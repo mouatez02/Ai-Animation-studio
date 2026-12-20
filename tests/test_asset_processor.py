@@ -49,3 +49,11 @@ def test_prepare_image_asset_rejects_unsupported_format(tmp_path, monkeypatch):
     Image.new("RGB", (10, 10)).save(buffer, format="BMP")
     with pytest.raises(ValueError, match="Only PNG"):
         asset_processor.prepare_image_asset(buffer.getvalue(), "bmp")
+
+
+def test_prepare_image_asset_rejects_upload_over_size_limit():
+    with pytest.raises(ValueError, match="20 MB"):
+        asset_processor.prepare_image_asset(
+            b"x" * (asset_processor.MAX_IMAGE_BYTES + 1),
+            "oversized",
+        )

@@ -167,3 +167,44 @@ def test_normalize_plan_keeps_per_shot_narration():
     }
     plan = EpisodePlan.model_validate(normalize_plan(raw, request))
     assert plan.shots[0].narration == "One afternoon, Mina heard a tiny bark."
+
+
+def test_normalize_plan_preserves_structured_character_acting_and_camera():
+    request = EpisodeRequest(
+        brief="A fox waves to a girl across a forest path.",
+        target_duration_seconds=20,
+    )
+    raw = {
+        "title": "A Friendly Wave",
+        "characters": [
+            {"id": "fox", "name": "Pip", "appearance_prompt": "A small orange fox wearing a blue scarf."},
+            {"id": "girl", "name": "Mina", "appearance_prompt": "A girl wearing a yellow raincoat."},
+        ],
+        "shots": [{
+            "id": "shot-01",
+            "visual_prompt": "Pip waves to Mina across the path.",
+            "character_ids": ["fox", "girl"],
+            "shot_type": "wide",
+            "camera_motion": "slow_zoom",
+            "acting_cues": [
+                {
+                    "character_id": "fox", "screen_position": "left", "x": -0.6,
+                    "facing": "right", "gaze": "other_character", "expression": "happy",
+                    "body_pose": "waving", "gesture": "Raises one paw in greeting.", "intensity": 1.1,
+                },
+                {
+                    "character_id": "girl", "screen_position": "right", "x": 0.6,
+                    "facing": "left", "gaze": "other_character", "expression": "surprised",
+                    "body_pose": "reacting",
+                },
+            ],
+        }],
+    }
+    plan = EpisodePlan.model_validate(normalize_plan(raw, request))
+    shot = plan.shots[0]
+    assert shot.camera_motion == "slow_zoom"
+    assert shot.shot_type == "wide"
+    assert shot.acting_cues[0].character_id == "fox"
+    assert shot.acting_cues[0].facing == "right"
+    assert shot.acting_cues[0].body_pose == "waving"
+    assert shot.acting_cues[1].expression == "surprised"

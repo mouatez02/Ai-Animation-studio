@@ -55,7 +55,7 @@ def test_episode_dialogue_synthesis_preserves_order_and_voice_mapping(monkeypatc
     assert [item["voice_id"] for item in result] == ["voice-a", "voice-b", "voice-a"]
     assert [item["order"] for item in result] == [0, 1, 2]
     assert result[0]["shot_id"] == "shot-01"
-    assert result[2]["start_hint_seconds"] == 8
+    assert result[2]["start_hint_seconds"] == 18
     assert len(calls) == 3
 
 

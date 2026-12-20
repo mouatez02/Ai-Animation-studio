@@ -66,7 +66,7 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     monkeypatch.setattr(lip_sync, "synthesize_aligned_visemes", aligned)
     monkeypatch.setattr(speech, "synthesize_with_elevenlabs", narrator)
     monkeypatch.setattr(sound_effects, "generate_episode_sound_effects", sfx)
-    monkeypatch.setattr(audio_mixer, "mix_episode_audio", mix)
+    monkeypatch.setattr(episode_audio, "mix_episode_audio", mix)
 
     result = asyncio.run(episode_audio.produce_episode_audio_with_lipsync(
         _plan(),

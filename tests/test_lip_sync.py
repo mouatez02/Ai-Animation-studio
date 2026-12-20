@@ -40,3 +40,13 @@ def test_lip_sync_request_bounds_analysis_parameters():
             closed_mouth_image="mouth-closed.png",
             sensitivity=0,
         )
+
+
+def test_lip_sync_request_accepts_absolute_episode_offset():
+    request = LipSyncRequest(
+        audio_url="/media/audio/voice-line.mp3",
+        open_mouth_image="mouth-open.png",
+        closed_mouth_image="mouth-closed.png",
+        start_offset_seconds=12.5,
+    )
+    assert request.start_offset_seconds == 12.5

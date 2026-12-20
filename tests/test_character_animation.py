@@ -71,3 +71,19 @@ def test_frame_composition_returns_hd_rgb_frame():
     frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
     assert frame.size == (1280, 720)
     assert frame.mode == "RGB"
+
+
+def test_layer_pivot_controls_attachment_position():
+    request = LayeredCharacterRequest.model_validate({
+        "layers": [{
+            "name": "arm",
+            "image_name": "arm.png",
+            "pivot_x": 0,
+            "pivot_y": 0,
+            "keyframes": [{"time": 0}],
+        }],
+    })
+    layer = Image.new("RGBA", (20, 20), (255, 0, 0, 255))
+    frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
+    assert frame.getpixel((640, 360)) == (255, 0, 0)
+    assert frame.getpixel((630, 350)) == (0, 0, 0)

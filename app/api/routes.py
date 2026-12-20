@@ -5,6 +5,8 @@ from app.models.assets import EpisodeAssetPack
 from app.models.character_animation import LayeredCharacterRequest
 from app.models.lip_sync import LipSyncRequest, LipSyncResponse, AlignedSpeechLipSyncRequest, AlignedSpeechLipSyncResponse
 from app.services.lip_sync import analyze_lip_sync, synthesize_aligned_visemes
+from app.models.viseme_assets import VisemeAssetRequest, VisemeAssetResponse
+from app.services.viseme_assets import generate_viseme_assets
 from app.models.speech import SpeechRequest, SpeechResponse, EpisodeSpeechRequest, EpisodeSpeechResponse, AudioMixRequest, AudioMixResponse, VideoAudioMuxRequest, VideoAudioMuxResponse
 from app.models.sound_effects import EpisodeSfxRequest, EpisodeSfxResponse, EpisodeAudioProductionRequest, EpisodeAudioProductionResponse
 from app.models.schemas import RenderRequest, RenderResponse
@@ -313,4 +315,13 @@ async def generate_aligned_lip_sync(request: AlignedSpeechLipSyncRequest):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+
+@router.post("/episodes/lip-sync/viseme-assets", response_model=VisemeAssetResponse)
+def create_viseme_artwork(request: VisemeAssetRequest):
+    try:
+        return generate_viseme_assets(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 

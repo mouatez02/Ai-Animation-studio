@@ -76,6 +76,16 @@ def _inspect_audio_levels(ffmpeg: str, video_path, duration_seconds: float) -> t
         })
     return peak, mean, segments, output[-1200:]
 
+def _stream_duration(stream: dict | None) -> float | None:
+    if not stream or stream.get("duration") in (None, "N/A", ""):
+        return None
+    try:
+        value = float(stream["duration"])
+    except (TypeError, ValueError):
+        return None
+    return value if value >= 0 else None
+
+
 def inspect_render(request: RenderQualityRequest) -> dict:
     media_dir = get_settings().media_dir.resolve()
     render_dir = (media_dir / "renders").resolve()
@@ -100,7 +110,7 @@ def inspect_render(request: RenderQualityRequest) -> dict:
 
     command = [
         ffprobe, "-v", "error", "-show_entries",
-        "format=duration:stream=codec_type,width,height,avg_frame_rate",
+        "format=duration:stream=codec_type,width,height,avg_frame_rate,duration",
         "-of", "json", str(video_path),
     ]
     result = subprocess.run(command, capture_output=True, text=True, check=False)
@@ -117,6 +127,9 @@ def inspect_render(request: RenderQualityRequest) -> dict:
     audio_stream = next((item for item in streams if item.get("codec_type") == "audio"), None)
     has_video = video_stream is not None
     has_audio = audio_stream is not None
+    video_duration = _stream_duration(video_stream)
+    audio_duration = _stream_duration(audio_stream)
+    av_duration_delta = abs(video_duration - audio_duration) if video_duration is not None and audio_duration is not None else None
     width = int(video_stream.get("width", 0)) if video_stream else 0
     height = int(video_stream.get("height", 0)) if video_stream else 0
     fps_text = video_stream.get("avg_frame_rate", "0/1") if video_stream else "0/1"
@@ -148,6 +161,12 @@ def inspect_render(request: RenderQualityRequest) -> dict:
             "details": f"{black_frames} of {sampled_frames} sampled frames were near-black ({black_ratio:.1%}); allowed maximum {request.max_black_frame_ratio:.1%}.",
         },
     ]
+    if av_duration_delta is not None:
+        checks.append({
+            "name": "audio_video_duration",
+            "passed": av_duration_delta <= request.duration_tolerance_seconds,
+            "details": f"Video stream {video_duration:.2f}s; audio stream {audio_duration:.2f}s; difference {av_duration_delta:.2f}s (allowed {request.duration_tolerance_seconds:.2f}s).",
+        })
     if has_audio:
         analysis_ok = audio_peak is not None or "max_volume: -inf dB" in audio_analysis_details
         checks.append({"name": "audio_peak", "passed": analysis_ok and (audio_peak is None or audio_peak < -0.1), "details": (f"Peak level {audio_peak:.2f} dBFS; clipping threshold is -0.10 dBFS." if audio_peak is not None else ("Audio stream is silent (peak -inf dBFS)." if analysis_ok else "Audio level analysis failed."))})
@@ -177,6 +196,9 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         "video_url": request.video_url,
         "passed": all(item["passed"] for item in checks),
         "duration_seconds": round(duration, 3),
+        "video_duration_seconds": round(video_duration, 3) if video_duration is not None else None,
+        "audio_duration_seconds": round(audio_duration, 3) if audio_duration is not None else None,
+        "audio_video_duration_delta_seconds": round(av_duration_delta, 3) if av_duration_delta is not None else None,
         "width": width,
         "height": height,
         "fps": round(fps, 3),

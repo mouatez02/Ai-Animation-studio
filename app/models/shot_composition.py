@@ -35,7 +35,7 @@ class ShotFaceOverlayCue(BaseModel):
     def validate_interval_and_name(self):
         if self.end_time <= self.start_time:
             raise ValueError("Face overlay end_time must be after start_time.")
-        if "/" in self.image_name or "\\\\" in self.image_name or self.image_name in {".", ".."}:
+        if "/" in self.image_name or "\\" in self.image_name or self.image_name in {".", ".."}:
             raise ValueError("Face overlay must be a filename inside media/assets.")
         return self
 

@@ -32,7 +32,7 @@ class CaptionCue(BaseModel):
 
 
 class AudioCue(BaseModel):
-    kind: Literal["sfx", "music", "ambience"]
+    kind: Literal["sfx"]
     description: str = Field(min_length=3, max_length=500)
     start_hint_seconds: float = Field(default=0, ge=0)
     duration_hint_seconds: float = Field(default=2, gt=0)

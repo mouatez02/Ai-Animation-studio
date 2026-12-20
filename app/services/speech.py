@@ -1,10 +1,12 @@
-"""ElevenLabs text-to-speech adapter."""
+"""ElevenLabs text-to-speech adapter and episode dialogue batching."""
+import asyncio
 import uuid
 from pathlib import Path
 
 import httpx
 
 from app.core.config import get_settings
+from app.models.production import EpisodePlan
 
 
 async def synthesize_with_elevenlabs(
@@ -49,3 +51,58 @@ async def synthesize_with_elevenlabs(
     output_path = output_dir / f"voice-{uuid.uuid4().hex[:12]}.mp3"
     output_path.write_bytes(response.content)
     return output_path
+
+
+async def synthesize_episode_dialogue(
+    plan: EpisodePlan,
+    voice_assignments: dict[str, str],
+    *,
+    model_id: str = "eleven_multilingual_v2",
+    output_format: str = "mp3_44100_128",
+) -> list[dict]:
+    """Synthesize all planned dialogue while preserving its original order."""
+    character_ids = {character.id for character in plan.characters}
+    unknown_ids = set(voice_assignments) - character_ids
+    if unknown_ids:
+        raise ValueError(f"Voice assignments contain unknown character IDs: {', '.join(sorted(unknown_ids))}")
+
+    dialogue_items = []
+    for shot_index, shot in enumerate(plan.shots):
+        for line_index, line in enumerate(shot.dialogue):
+            voice_id = voice_assignments.get(line.character_id)
+            if not voice_id:
+                raise ValueError(f"Missing voice assignment for character '{line.character_id}'.")
+            dialogue_items.append({
+                "order": len(dialogue_items),
+                "shot_id": shot.id,
+                "shot_index": shot_index,
+                "line_index": line_index,
+                "character_id": line.character_id,
+                "text": line.text,
+                "delivery": line.delivery,
+                "start_hint_seconds": line.start_hint_seconds,
+                "voice_id": voice_id,
+            })
+
+    if not dialogue_items:
+        raise ValueError("The episode plan contains no dialogue lines.")
+
+    semaphore = asyncio.Semaphore(3)
+
+    async def render_one(item: dict) -> dict:
+        async with semaphore:
+            path = await synthesize_with_elevenlabs(
+                item["text"],
+                voice_id=item["voice_id"],
+                model_id=model_id,
+                output_format=output_format,
+            )
+        return {
+            **item,
+            "audio_url": f"/media/audio/{path.name}",
+            "model_id": model_id,
+            "format": output_format,
+            "status": "generated",
+        }
+
+    return await asyncio.gather(*(render_one(item) for item in dialogue_items))

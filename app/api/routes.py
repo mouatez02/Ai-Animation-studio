@@ -25,6 +25,8 @@ from app.models.vector_scene import VectorSceneRequest, VectorSceneResponse
 from app.models.image_generation import ImageGenerationRequest, ImageGenerationResponse
 from app.services.vector_scene import render_vector_scene
 from app.services.image_generation import generate_image
+from app.models.episode_assets import EpisodeAssetGenerationRequest, EpisodeAssetGenerationResponse
+from app.services.episode_assets import generate_episode_asset_pack
 
 router = APIRouter()
 
@@ -235,6 +237,16 @@ def render_code_driven_scene(request: VectorSceneRequest):
 async def generate_visual_image(request: ImageGenerationRequest):
     try:
         return await generate_image(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/episodes/assets/generate-pack", response_model=EpisodeAssetGenerationResponse)
+async def generate_episode_assets(request: EpisodeAssetGenerationRequest):
+    try:
+        return await generate_episode_asset_pack(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:

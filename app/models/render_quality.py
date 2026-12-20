@@ -24,6 +24,9 @@ class RenderQualityResponse(BaseModel):
     video_url: str
     passed: bool
     duration_seconds: float
+    video_duration_seconds: float | None = None
+    audio_duration_seconds: float | None = None
+    audio_video_duration_delta_seconds: float | None = None
     width: int
     height: int
     fps: float

@@ -479,3 +479,29 @@ def test_face_overlay_fade_durations_cannot_exceed_interval():
     with pytest.raises(ValueError, match="fade durations cannot exceed"):
         FaceOverlayCue(kind="mouth", image_name="mouth.png", start_time=1, end_time=2,
                        fade_in_seconds=0.7, fade_out_seconds=0.5)
+
+
+def test_blink_cue_closes_and_reopens_eye_layer_smoothly():
+    from app.services.character_animation import _blink_vertical_scale
+    request = base_request(layers=[
+        {"name": "head", "image_name": "head.png", "keyframes": [{"time": 0}]},
+        {"name": "eyes", "image_name": "eyes.png", "parent_layer": "head", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+    ], blink_cues=[{"layer": "eyes", "start_time": 0, "end_time": 1, "closed_scale": 0.08}])
+    cue = request.blink_cues
+    assert _blink_vertical_scale(cue, "eyes", 0) == pytest.approx(1)
+    assert _blink_vertical_scale(cue, "eyes", 0.5) == pytest.approx(0.08)
+    assert _blink_vertical_scale(cue, "eyes", 0.75) > 0.08
+    assert _blink_vertical_scale(cue, "eyes", 1) == pytest.approx(1)
+    assert _blink_vertical_scale(cue, "head", 0.5) == pytest.approx(1)
+
+
+def test_blink_cues_validate_eye_role_duration_and_overlap():
+    with pytest.raises(ValueError, match="pose_role='eyes'"):
+        base_request(blink_cues=[{"layer": "body", "start_time": 0, "end_time": 1}])
+    with pytest.raises(ValueError, match="Unknown blink layer"):
+        base_request(blink_cues=[{"layer": "missing", "start_time": 0, "end_time": 1}])
+    with pytest.raises(ValueError, match="cannot overlap"):
+        base_request(layers=[{"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]}],
+            blink_cues=[{"layer": "eyes", "start_time": 0, "end_time": 1}, {"layer": "eyes", "start_time": 0.5, "end_time": 1.5}])
+    with pytest.raises(ValueError, match="cannot exceed"):
+        base_request(blink_cues=[{"layer": "body", "start_time": 1.5, "end_time": 2.5}])

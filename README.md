@@ -737,3 +737,8 @@ The layered character request accepts `eye_gaze_cues` targeting a separated rig 
 ### Timed facial-overlay opacity and transitions
 
 Each layered-character `face_cues` item now supports `opacity` (0–1, default 1), `fade_in_seconds` and `fade_out_seconds` (both default 0). The compositor scales the transparent PNG alpha channel per frame, applying linear fades at the cue boundaries while preserving the supplied artwork and z-order. Fade durations cannot exceed the cue interval. This provides smooth visual entrances and exits for expression and mouth overlays; it does not generate expression artwork or infer facial motion.
+
+
+### Timed procedural eye blinks
+
+The layered-character request accepts `blink_cues` for separated eye artwork layers marked with `pose_role: "eyes"`. Each cue specifies `layer`, `start_time`, `end_time`, optional `closed_scale` (0.01–0.5, default 0.08) and `easing` (`linear` or `ease_in_out`). The compositor vertically compresses only the named eye artwork toward its configured pivot and restores its authored scale by the end of the cue. Blink cues for the same layer cannot overlap and must fit inside the animation duration. This is a 2D squash of supplied eye artwork, not eyelid generation, eye detection or automatic blink prediction.

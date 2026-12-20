@@ -36,6 +36,6 @@ class LayeredCharacterRequest(BaseModel):
         for layer in self.layers:
             if layer.keyframes[-1].time > self.duration_seconds:
                 raise ValueError("Keyframe time cannot exceed duration_seconds.")
-            if "/" in layer.image_name or "\\\\" in layer.image_name or layer.image_name in {".", ".."}:
+            if "/" in layer.image_name or "\\" in layer.image_name or layer.image_name in {".", ".."}:
                 raise ValueError("image_name must be a filename inside the assets directory.")
         return self

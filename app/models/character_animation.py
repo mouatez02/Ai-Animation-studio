@@ -15,6 +15,8 @@ class CharacterLayer(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     image_name: str = Field(min_length=1, max_length=180)
     z_index: int = Field(default=0, ge=-100, le=100)
+    pivot_x: float = Field(default=0.5, ge=0, le=1, description="Horizontal pivot as a fraction of image width.")
+    pivot_y: float = Field(default=0.5, ge=0, le=1, description="Vertical pivot as a fraction of image height.")
     keyframes: list[LayerKeyframe] = Field(min_length=1, max_length=100)
 
     @model_validator(mode="after")

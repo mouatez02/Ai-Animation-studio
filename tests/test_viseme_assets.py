@@ -38,3 +38,35 @@ def test_viseme_assets_support_custom_dimensions(tmp_path, monkeypatch):
         VisemeAssetRequest(character_id="pip", width=384, height=192, style="simple_cartoon")
     )
     assert all(item["width"] == 384 and item["height"] == 192 for item in result["assets"])
+
+
+def test_character_lip_sync_combines_artwork_and_speech(monkeypatch):
+    import asyncio
+
+    async def fake_aligned(request):
+        assert set(request.viseme_images) == {"rest", "open", "wide", "round", "closed", "teeth"}
+        return {
+            "audio_url": "/media/audio/aligned-test.mp3",
+            "duration_seconds": 1.2,
+            "cue_count": 4,
+            "cues": [],
+            "method": "test alignment",
+            "note": "test",
+        }
+
+    monkeypatch.setattr(viseme_assets, "generate_viseme_assets", lambda request: {
+        "assets": [
+            {"viseme": key, "image_name": f"lina-mouth-{key}.png", "file_url": f"/media/assets/lina-mouth-{key}.png", "width": 256, "height": 128}
+            for key in ("rest", "open", "wide", "round", "closed", "teeth")
+        ]
+    })
+    monkeypatch.setattr(viseme_assets, "synthesize_aligned_visemes", fake_aligned)
+    request = viseme_assets.CharacterLipSyncRequest(
+        character_id="lina",
+        text="Hello",
+        voice_id="voice-1",
+    )
+    result = asyncio.run(viseme_assets.create_character_lip_sync(request))
+    assert result["character_id"] == "lina"
+    assert result["cue_count"] == 4
+    assert len(result["viseme_assets"]) == 6

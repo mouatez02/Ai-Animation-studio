@@ -96,7 +96,6 @@ def _apply_pose_preset(layer, values, time_value=None):
     strength = layer.pose_strength
     return x + dx * strength, y + dy * strength, rotation + dr * strength, scale
 
-
 def _resolve_layer_transforms(layer_images, time_value):
     """Resolve local layer transforms through the optional parent hierarchy."""
     layers = {layer.name: (layer, image) for layer, image in layer_images}
@@ -122,7 +121,6 @@ def _resolve_layer_transforms(layer_images, time_value):
     for layer, _ in layer_images:
         resolve(layer.name)
     return resolved
-
 
 def _apply_interaction_cues(transforms, request, time_value):
     """Apply synchronized horizontal staging offsets to two root character layers."""
@@ -162,6 +160,7 @@ def _resolve_facing_overrides(layer_images, transforms, request, time_value):
     return overrides
 
 
+
 def _apply_head_orientation_cues(transforms, request, time_value):
     """Add a smooth, temporary rotation to explicitly designated head layers only."""
     adjusted = dict(transforms)
@@ -171,12 +170,8 @@ def _apply_head_orientation_cues(transforms, request, time_value):
         progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
         if cue.easing == "ease_in_out":
             progress = progress * progress * (3 - 2 * progress)
-        adjusted[cue.layer] = (
-            adjusted[cue.layer][0],
-            adjusted[cue.layer][1],
-            adjusted[cue.layer][2] + cue.angle_degrees * progress,
-            adjusted[cue.layer][3],
-        )
+        x, y, rotation, scale = adjusted[cue.layer]
+        adjusted[cue.layer] = (x, y, rotation + cue.angle_degrees * progress, scale)
     return adjusted
 
 
@@ -249,3 +244,44 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
 
     frame_count = round(request.duration_seconds * request.fps)
     output_dir = get_settings().media_dir / "renders"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_name = f"character-{uuid.uuid4().hex[:12]}.mp4"
+    output_path = output_dir / output_name
+    command = [
+        ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-vcodec", "rawvideo",
+        "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(request.fps),
+        "-i", "-", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", str(output_path),
+    ]
+    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        assert process.stdin is not None
+        for index in range(frame_count):
+            t = index / request.fps
+            frame = _compose_character_frame(layer_images, request, t, face_images)
+            process.stdin.write(frame.tobytes())
+        process.stdin.close()
+        stderr = process.stderr.read() if process.stderr else b""
+        code = process.wait()
+        if code:
+            raise RuntimeError(f"FFmpeg character render failed: {stderr.decode(errors='replace')[-1200:]}")
+    except Exception:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        if output_path.exists():
+            output_path.unlink()
+        raise
+    return {
+        "video_url": f"/media/renders/{output_name}",
+        "duration_seconds": request.duration_seconds,
+        "fps": request.fps,
+        "frame_count": frame_count,
+        "resolution": f"{WIDTH}x{HEIGHT}",
+        "layer_count": len(layer_images),
+        "face_overlay_count": len(face_images),
+        "audio_included": False,
+        "motion_presets": sorted({layer.motion_preset for layer, _ in layer_images if layer.motion_preset != "none"}),
+        "facial_tracks": sorted({cue.kind for cue, _ in face_images}),
+        "note": "Layered 2D animation with timed transparent expression and mouth overlays. Overlay artwork must be supplied as PNG assets; audio-driven lip-sync and automatic facial rigging are not included. Transparent backgrounds are composited onto black for MP4 output.",
+    }

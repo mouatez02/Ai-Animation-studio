@@ -4,6 +4,7 @@ from app.models.production import EpisodeRequest, EpisodePlan
 from app.models.assets import EpisodeAssetPack
 from app.models.character_animation import LayeredCharacterRequest
 from app.models.speech import SpeechRequest, SpeechResponse, EpisodeSpeechRequest, EpisodeSpeechResponse, AudioMixRequest, AudioMixResponse, VideoAudioMuxRequest, VideoAudioMuxResponse
+from app.models.sound_effects import EpisodeSfxRequest, EpisodeSfxResponse
 from app.models.schemas import RenderRequest, RenderResponse
 from app.models.capabilities import CapabilityReport
 from app.services.asset_planner import build_asset_pack
@@ -12,6 +13,7 @@ from app.services.animation_engine import render_image_motion
 from app.services.character_animation import render_layered_character
 from app.services.speech import synthesize_with_elevenlabs, synthesize_episode_dialogue
 from app.services.audio_mixer import mix_episode_audio, mux_video_with_audio
+from app.services.sound_effects import generate_episode_sound_effects
 from app.services.production_agent import EpisodeProductionAgent
 from app.services.agent import AnimationAgent, demo_spec
 from app.services.renderer import render_video
@@ -161,5 +163,23 @@ def mux_episode_video_audio(request: VideoAudioMuxRequest):
         return mux_video_with_audio(request.video_url, request.audio_url, request.title)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+
+@router.post("/episodes/sound-effects/generate", response_model=EpisodeSfxResponse)
+async def generate_episode_sfx(request: EpisodeSfxRequest):
+    try:
+        tracks = await generate_episode_sound_effects(
+            request.plan,
+            max_effects=request.max_effects,
+            prompt_influence=request.prompt_influence,
+        )
+        return EpisodeSfxResponse(
+            title=request.plan.title,
+            effect_count=len(tracks),
+            audio_tracks=tracks,
+        )
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

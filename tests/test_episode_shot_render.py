@@ -130,3 +130,53 @@ def test_character_cues_are_not_attached_to_shots_where_character_is_absent():
         },
     )
     assert "s2" not in mapped
+
+
+def test_generated_viseme_cues_are_offset_to_character_staging_position():
+    from app.models.episode_shot_render import EpisodeShotRenderRequest
+    from app.models.episode_assets import EpisodeAssetGenerationResponse
+    from app.models.lip_sync import LipSyncCue
+    from app.services.episode_shot_render import _position_face_cues
+
+    plan = _plan()
+    plan.shots[0].acting_cues = [{
+        "character_id": "lina",
+        "x": -0.5,
+        "y": 0.25,
+        "scale": 1,
+        "facing": "front",
+        "gaze": "camera",
+        "expression": "happy",
+        "body_pose": "standing",
+    }]
+    request = EpisodeShotRenderRequest(
+        plan=plan,
+        assets=EpisodeAssetGenerationResponse(
+            episode_title="Test episode",
+            generated_assets=[],
+            shot_assets=[],
+            generated_count=0,
+            failures=[],
+        ),
+        character_lip_sync_cues={
+            "lina": [LipSyncCue(
+                image_name="lina-mouth-open.png",
+                start_time=0.2,
+                end_time=0.4,
+                x=10,
+                y=-5,
+                z_index=60,
+            )]
+        },
+    )
+    positioned = _position_face_cues(request, plan.shots[0], 640, 360, [
+        __import__("app.models.shot_composition", fromlist=["ShotFaceOverlayCue"]).ShotFaceOverlayCue(
+            image_name="lina-mouth-open.png",
+            start_time=0.2,
+            end_time=0.4,
+            x=10,
+            y=-5,
+        )
+    ])
+    assert positioned[0].x == -124.4
+    assert positioned[0].y == 32.8

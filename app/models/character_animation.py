@@ -12,6 +12,13 @@ class LayerKeyframe(BaseModel):
     easing: Literal["linear", "ease_in_out"] = "linear"
 
 
+class PoseKeyframe(BaseModel):
+    time: float = Field(ge=0, le=30)
+    preset: Literal["none", "standing", "sitting", "bending", "kneeling", "lying"]
+    strength: float = Field(default=1, ge=0, le=1)
+    easing: Literal["linear", "ease_in_out"] = "ease_in_out"
+
+
 class CharacterLayer(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     image_name: str = Field(min_length=1, max_length=180)
@@ -23,6 +30,7 @@ class CharacterLayer(BaseModel):
     pose_preset: Literal["none", "standing", "sitting", "bending", "kneeling", "lying"] = "none"
     pose_role: Literal["other", "torso", "head", "left_arm", "right_arm", "left_leg", "right_leg"] = "other"
     pose_strength: float = Field(default=1, ge=0, le=1)
+    pose_keyframes: list[PoseKeyframe] = Field(default_factory=list, max_length=100)
     motion_strength: float = Field(default=1, ge=0, le=2)
     motion_speed: float = Field(default=1, ge=0.1, le=4, description="Speed multiplier for procedural motion.")
     motion_phase: float = Field(default=0, ge=-6.2832, le=6.2832, description="Per-layer phase offset in radians, useful for alternating limbs.")

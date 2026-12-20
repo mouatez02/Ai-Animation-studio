@@ -1,5 +1,5 @@
 """Request and response models for speech generation."""
-from pydantic import BaseModel, Field, model_validator
+from typing import Literal\n\nfrom pydantic import BaseModel, Field, model_validator
 
 from app.models.production import EpisodePlan
 
@@ -41,7 +41,7 @@ class AudioMixTrack(BaseModel):
     volume: float = Field(default=1, ge=0, le=2)
     fade_in_seconds: float = Field(default=0, ge=0, le=30)
     fade_out_seconds: float = Field(default=0, ge=0, le=30)
-    track_type: str = Field(default="dialogue", pattern=r"^(narration|dialogue|sfx)$")
+    track_type: Literal["narration", "dialogue", "music", "sfx"] = "dialogue"
 
     @model_validator(mode="after")
     def validate_track_timing(self):

@@ -1,11 +1,12 @@
 """Map absolute character lip-sync cues onto their owning shot timelines."""
 from app.models.production import EpisodePlan, normalized_shot_durations
 from app.models.shot_composition import ShotFaceOverlayCue
+from app.models.lip_sync import LipSyncCue
 
 
 def map_character_cues_to_shots(
     plan: EpisodePlan,
-    cues_by_character: dict[str, list],
+    cues_by_character: dict[str, list[LipSyncCue]],
 ) -> dict[str, list[ShotFaceOverlayCue]]:
     """Clip absolute episode cues to shots where that character is visible.
 
@@ -16,7 +17,7 @@ def map_character_cues_to_shots(
     for shot, duration in zip(plan.shots, normalized_shot_durations(plan)):
         shot_end = offset + duration
         shot_cues: list[ShotFaceOverlayCue] = []
-        visible = set(shot.character_ids)
+        visible = sorted(set(shot.character_ids))
         for character_id in visible:
             for cue in cues_by_character.get(character_id, []):
                 start = max(offset, float(cue.start_time))

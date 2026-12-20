@@ -38,6 +38,23 @@ class AudioCue(BaseModel):
     duration_hint_seconds: float = Field(default=2, gt=0)
 
 
+
+
+class CharacterActingCue(BaseModel):
+    """Shot-specific staging and performance instructions for one character."""
+    character_id: str = Field(min_length=1, max_length=40)
+    screen_position: Literal["left", "center", "right"] = "center"
+    x: float = Field(default=0, ge=-1, le=1, description="Horizontal offset from frame center, normalized.")
+    y: float = Field(default=0.15, ge=-1, le=1, description="Vertical offset from frame center, normalized.")
+    scale: float = Field(default=0.85, ge=0.2, le=2.5)
+    facing: Literal["left", "right", "front"] = "front"
+    gaze: Literal["camera", "left", "right", "up", "down", "other_character"] = "camera"
+    expression: Literal["neutral", "happy", "sad", "angry", "surprised", "afraid", "curious"] = "neutral"
+    body_pose: Literal["standing", "walking", "running", "sitting", "waving", "reacting", "idle"] = "standing"
+    gesture: str = Field(default="", max_length=240)
+    intensity: float = Field(default=0.8, ge=0, le=2)
+
+
 class ShotPlan(BaseModel):
     id: str
     location: str = Field(default="", max_length=500)

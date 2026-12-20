@@ -99,6 +99,7 @@ The following is a handoff summary of notable merged work. Confirm exact state o
 - PR #25: align SFX cue offsets to normalized shot timing, merged after Python CI and tests passed.
 - PR #26: final render audio peak/mean analysis and silence detection, merged on 2026-12-20. Merge commit: `f92e24a2585c17067b2e3bd3b14330c6adb018ce`. Python CI and tests passed.
 - PR #28: trailing-silence intervals are closed at the FFprobe media duration, merged on 2026-12-20. Merge commit: `0c7f29d1ba7b0dffb004ab67457325e56e77f5ac`. Python CI and tests passed.
+- PR #29: audio/video stream duration mismatch detection, merged on 2026-12-20. Merge commit: `61b0635298a34e24729544d24b5a118e01837b4a`. Python tests passed.
 
 ## 7. Latest completed work
 
@@ -108,7 +109,7 @@ The following is a handoff summary of notable merged work. Confirm exact state o
 
 1. Read this file first, then inspect the current repository state on GitHub.
 2. Fetch the current `main` head and list/fetch all open PRs; do not assume the status in this handoff is still current.
-3. PR #26 and PR #28 are merged; continue with the next high-value QC and production improvements.
+3. PR #26, PR #28 and PR #29 are merged; continue with the next high-value QC and production improvements.
 4. Respect the no-music audio policy in all final episode paths.
 5. Once the active PR is safely merged, continue the roadmap with the next high-value production capability. Make multiple coherent improvements before asking the user to review.
 6. Keep this file updated whenever a significant milestone is merged, a policy changes, or active PR status changes. Include the date and exact verified PR/commit details.
@@ -129,3 +130,9 @@ This file is the persistent project handoff. Treat live repository state and CI 
 - Current active work: compare FFprobe-reported audio and video stream durations when both are available.
 - Report stream durations and their absolute difference; fail the QC check when the difference exceeds the configured duration tolerance. Skip this stream-level check if FFprobe omits either duration.
 - Keep container duration validation separate and preserve the no-background-music policy.
+
+
+## 11. Subtitle timing QC
+
+- Current active work validates SRT timestamp lines, counts valid and malformed cues, and flags cues extending beyond media duration plus configured tolerance.
+- Subtitle validation remains opt-in when a subtitle URL is supplied; do not require subtitles for every render.

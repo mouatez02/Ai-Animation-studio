@@ -1,4 +1,4 @@
-import pytest
+import asyncio
 
 from app.models.episode_assets import EpisodeAssetGenerationRequest
 from app.models.production import EpisodePlan
@@ -6,7 +6,7 @@ from app.services import episode_assets
 
 
 @pytest.mark.asyncio
-async def test_generate_episode_asset_pack_links_assets_to_shots(monkeypatch):
+def test_generate_episode_asset_pack_links_assets_to_shots(monkeypatch):
     plan = EpisodePlan(
         title="Forest meeting",
         target_duration_seconds=20,
@@ -49,7 +49,7 @@ async def test_generate_episode_asset_pack_links_assets_to_shots(monkeypatch):
         positive_node_id="1",
     )
 
-    result = await episode_assets.generate_episode_asset_pack(request)
+    result = asyncio.run(episode_assets.generate_episode_asset_pack(request))
 
     assert result.generated_count == 2
     assert result.failures == []
@@ -60,7 +60,7 @@ async def test_generate_episode_asset_pack_links_assets_to_shots(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_generate_episode_asset_pack_keeps_partial_success(monkeypatch):
+def test_generate_episode_asset_pack_keeps_partial_success(monkeypatch):
     plan = EpisodePlan(
         title="Forest meeting",
         target_duration_seconds=20,
@@ -101,7 +101,7 @@ async def test_generate_episode_asset_pack_keeps_partial_success(monkeypatch):
         positive_node_id="1",
     )
 
-    result = await episode_assets.generate_episode_asset_pack(request)
+    result = asyncio.run(episode_assets.generate_episode_asset_pack(request))
 
     assert result.generated_count == 1
     assert len(result.failures) == 1

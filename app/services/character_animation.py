@@ -23,6 +23,8 @@ def _sample_keyframes(keyframes, time_value):
     for left, right in zip(keyframes, keyframes[1:]):
         if left.time <= time_value <= right.time:
             ratio = (time_value - left.time) / (right.time - left.time)
+            if right.easing == "ease_in_out":
+                ratio = ratio * ratio * (3 - 2 * ratio)
             return tuple(
                 getattr(left, field) + (getattr(right, field) - getattr(left, field)) * ratio
                 for field in ("x", "y", "rotation", "scale")

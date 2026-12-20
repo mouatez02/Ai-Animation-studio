@@ -120,3 +120,40 @@ def test_audio_mix_keeps_music_at_authored_volume_when_ducking_disabled():
         ],
     )
     assert request.duck_music_under_speech is False
+
+
+def test_mixer_applies_individual_sound_effect_gain_and_fades(tmp_path, monkeypatch):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    (audio_dir / "dialogue.mp3").write_bytes(b"voice")
+    (audio_dir / "impact.mp3").write_bytes(b"sfx")
+    monkeypatch.setattr(audio_mixer, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(audio_mixer.subprocess, "run", fake_run)
+    request = AudioMixRequest(
+        duration_seconds=10,
+        normalize=False,
+        tracks=[
+            {"audio_url": "/media/audio/dialogue.mp3", "track_type": "dialogue"},
+            {
+                "audio_url": "/media/audio/impact.mp3",
+                "track_type": "sfx",
+                "volume": 1.35,
+                "fade_in_seconds": 0.2,
+                "fade_out_seconds": 0.4,
+            },
+        ],
+    )
+
+    audio_mixer.mix_episode_audio(request)
+
+    graph = captured["command"][captured["command"].index("-filter_complex") + 1]
+    assert "volume=1.35" in graph
+    assert "afade=t=in:st=0:d=0.200" in graph
+    assert "afade=t=out:st=9.600:d=0.400" in graph

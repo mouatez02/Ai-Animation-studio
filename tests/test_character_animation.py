@@ -294,8 +294,8 @@ def test_two_character_approach_is_synchronized_and_eased():
     ], interaction_cues=[{"participants": ["alice", "bob"], "action": "approach", "start_time": 0, "end_time": 2, "distance": 80}])
     base = {"alice": (-100, 0, 0, 1), "bob": (100, 0, 0, 1)}
     middle = _apply_interaction_cues(base, request, 1)
-    assert middle["alice"][0] == pytest.approx(-60)
-    assert middle["bob"][0] == pytest.approx(60)
+    assert middle["alice"][0] == pytest.approx(-80)
+    assert middle["bob"][0] == pytest.approx(80)
     assert base["alice"][0] == -100
 
 def test_interaction_cues_validate_participants_and_timing():
@@ -310,3 +310,16 @@ def test_interaction_cues_validate_participants_and_timing():
             {"participants": ["a", "b"], "action": "approach", "start_time": 0, "end_time": 1},
             {"participants": ["b", "c"], "action": "separate", "start_time": 0.5, "end_time": 1.5},
         ])
+
+def test_interaction_cue_holds_final_offset_after_end_time():
+    from app.services.character_animation import _apply_interaction_cues
+    request = base_request(duration_seconds=2, layers=[
+        {"name": "alice", "image_name": "alice.png", "keyframes": [{"time": 0}]},
+        {"name": "bob", "image_name": "bob.png", "keyframes": [{"time": 0}]},
+    ], interaction_cues=[{"participants": ["alice", "bob"], "action": "approach", "start_time": 0, "end_time": 1, "distance": 80}])
+    base = {"alice": (0, 0, 0, 1), "bob": (0, 0, 0, 1)}
+    at_end = _apply_interaction_cues(base, request, 1)
+    after_end = _apply_interaction_cues(base, request, 1.5)
+    assert at_end == after_end
+    assert at_end["alice"][0] == pytest.approx(40)
+    assert at_end["bob"][0] == pytest.approx(-40)

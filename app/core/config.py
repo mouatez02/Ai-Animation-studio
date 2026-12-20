@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     media_dir: Path = Path('media')
     llm_base_url: str = ''
     llm_api_key: str = ''
+    gemini_api_key: str = ''
     llm_model: str = ''
     llm_timeout_seconds: float = 60
     piper_executable: str = 'piper'

@@ -317,6 +317,38 @@ class LayeredCharacterRequest(BaseModel):
         for cue in self.face_cues:
             if cue.end_time > self.duration_seconds:
                 raise ValueError("Face overlay cue cannot exceed duration_seconds.")
+        for cue in self.facial_acting_cues:
+            if cue.end_time > self.duration_seconds:
+                raise ValueError("Facial acting cue cannot exceed duration_seconds.")
+            if cue.character not in by_name or by_name[cue.character].parent_layer is not None:
+                raise ValueError("Facial acting character must identify a known root character layer.")
+            for layer_name, expected_role in ((cue.head_layer, "head"), (cue.eye_layer, "eyes"), (cue.blink_layer, "eyes")):
+                if layer_name is None:
+                    continue
+                if layer_name not in by_name:
+                    raise ValueError(f"Unknown facial acting layer: {layer_name}")
+                if by_name[layer_name].pose_role != expected_role:
+                    raise ValueError(f"Facial acting layer '{layer_name}' must have pose_role='{expected_role}'.")
+                parent = by_name[layer_name]
+                while parent.parent_layer is not None:
+                    parent = by_name[parent.parent_layer]
+                if parent.name != cue.character:
+                    raise ValueError("Facial acting target layers must belong to the named root character.")
+            for layer_name, existing_cues, label in (
+                (cue.head_layer, self.head_orientation_cues, "head orientation"),
+                (cue.eye_layer, self.eye_gaze_cues + self.eye_target_cues, "eye movement"),
+                (cue.blink_layer, self.blink_cues, "blink"),
+            ):
+                if layer_name is not None and any(
+                    item.layer == layer_name and max(cue.start_time, item.start_time) < min(cue.end_time, item.end_time)
+                    for item in existing_cues
+                ):
+                    raise ValueError(f"Facial acting cue conflicts with an existing {label} cue.")
+        for index, cue in enumerate(self.facial_acting_cues):
+            for other in self.facial_acting_cues[index + 1:]:
+                if cue.character == other.character and max(cue.start_time, other.start_time) < min(cue.end_time, other.end_time):
+                    raise ValueError("Facial acting cues for the same character cannot overlap.")
+
         for kind in ("expression", "mouth"):
             cues = sorted((cue for cue in self.face_cues if cue.kind == kind), key=lambda cue: cue.start_time)
             for previous, current in zip(cues, cues[1:]):

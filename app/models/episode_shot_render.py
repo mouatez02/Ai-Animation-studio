@@ -14,6 +14,10 @@ class EpisodeShotRenderRequest(BaseModel):
         default_factory=dict,
         description="Absolute episode-timeline lip-sync cues keyed by character ID.",
     )
+    character_face_positions: dict[str, dict[str, float | int]] = Field(
+        default_factory=dict,
+        description="Optional character-relative face overlay offsets keyed by character ID.",
+    )
     face_cues_by_shot: dict[str, list[ShotFaceOverlayCue]] = Field(
         default_factory=dict,
         description="Optional shot-relative timed mouth/expression overlays, keyed by shot ID.",

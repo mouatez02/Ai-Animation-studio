@@ -68,7 +68,13 @@ def _position_face_cues(request, shot, width: int, height: int, cues):
         )
         if matching_character is not None:
             base_x, base_y = character_positions[matching_character]
-            cue = cue.model_copy(update={"x": cue.x + base_x, "y": cue.y + base_y})
+            acting = acting_positions.get(matching_character)
+            face_scale = acting.scale if acting is not None else (0.75 if len(character_ids) > 1 else 0.9)
+            cue = cue.model_copy(update={
+                "x": cue.x + base_x,
+                "y": cue.y + base_y,
+                "scale": cue.scale * face_scale,
+            })
         adjusted.append(cue)
     return adjusted
 
@@ -92,6 +98,7 @@ def _expression_cues_for_shot(shot, character_ids, duration: float, face_positio
             x=float(position.get("x", 0)),
             y=float(position.get("y", -100)) - 55,
             z_index=int(position.get("z_index", 50)) - 10,
+            scale=acting.scale,
         ))
     return cues
 

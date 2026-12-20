@@ -697,3 +697,8 @@ The final render quality gate also samples the rendered video at a configurable 
 
 
 The quality gate also performs a full FFmpeg decode pass over the final video and optional audio streams. Any decode error causes the `full_decode` check to fail, catching damaged packets or truncated media that metadata probing alone may not reveal.
+
+
+### Role-aware layered character poses
+
+The layered character endpoint supports static `pose_preset` values `standing`, `sitting`, `bending`, `kneeling` and `lying` (default `none`). Set `pose_role` on each separated rig layer to `torso`, `head`, `left_arm`, `right_arm`, `left_leg` or `right_leg`; `other` is the default and receives no pose offset. `pose_strength` blends the authored pose from neutral (0) to full preset (1). Pose offsets are applied locally before parent hierarchy composition, so child layers follow their parent. These are procedural transform presets for separated artwork, not automatic skeleton detection, mesh deformation or contact-aware inverse kinematics. For credible results, supply correctly pivoted and parented body-part PNGs and calibrate each layer.

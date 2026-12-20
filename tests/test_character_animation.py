@@ -228,3 +228,21 @@ def test_run_motion_strength_zero_disables_procedural_offsets():
         "keyframes": [{"time": 0}],
     }])
     assert _apply_motion_preset(request.layers[0], (4, 5, 6, 1.2), 0.37) == (4, 5, 6, 1.2)
+
+def test_sitting_pose_applies_role_aware_offsets():
+    from app.services.character_animation import _apply_pose_preset
+    torso = base_request(layers=[{"name": "torso", "image_name": "torso.png", "pose_preset": "sitting", "pose_role": "torso", "keyframes": [{"time": 0}]}]).layers[0]
+    leg = torso.model_copy(update={"pose_role": "left_leg"})
+    assert _apply_pose_preset(torso, (0, 0, 0, 1)) == (0, 18, -5, 1)
+    assert _apply_pose_preset(leg, (0, 0, 0, 1)) == (-12, 42, 68, 1)
+
+def test_pose_strength_blends_to_neutral_and_zero_disables_pose():
+    from app.services.character_animation import _apply_pose_preset
+    layer = base_request(layers=[{"name": "torso", "image_name": "torso.png", "pose_preset": "bending", "pose_role": "torso", "pose_strength": 0.5, "keyframes": [{"time": 0}]}]).layers[0]
+    assert _apply_pose_preset(layer, (10, 20, 5, 1)) == (10, 29, 19, 1)
+    neutral = layer.model_copy(update={"pose_strength": 0})
+    assert _apply_pose_preset(neutral, (10, 20, 5, 1)) == (10, 20, 5, 1)
+
+def test_unknown_pose_preset_is_rejected():
+    with pytest.raises(ValueError):
+        base_request(layers=[{"name": "body", "image_name": "body.png", "pose_preset": "flying", "keyframes": [{"time": 0}]}])

@@ -68,6 +68,7 @@ async def synthesize_episode_dialogue(
         raise ValueError(f"Voice assignments contain unknown character IDs: {', '.join(sorted(unknown_ids))}")
 
     dialogue_items = []
+    shot_offset = 0.0
     for shot_index, shot in enumerate(plan.shots):
         if shot.narration.strip():
             if not narrator_voice_id:
@@ -81,7 +82,8 @@ async def synthesize_episode_dialogue(
                 "character_id": None,
                 "text": shot.narration,
                 "delivery": "storyteller",
-                "start_hint_seconds": shot.narration_start_hint_seconds,
+                "shot_start_seconds": round(shot_offset, 3),
+                "start_hint_seconds": round(shot_offset + shot.narration_start_hint_seconds, 3),
                 "voice_id": narrator_voice_id,
             })
         for line_index, line in enumerate(shot.dialogue):
@@ -97,9 +99,11 @@ async def synthesize_episode_dialogue(
                 "character_id": line.character_id,
                 "text": line.text,
                 "delivery": line.delivery,
-                "start_hint_seconds": line.start_hint_seconds,
+                "shot_start_seconds": round(shot_offset, 3),
+                "start_hint_seconds": round(shot_offset + line.start_hint_seconds, 3),
                 "voice_id": voice_id,
             })
+        shot_offset += shot.duration_hint_seconds
 
     if not dialogue_items:
         raise ValueError("The episode plan contains no narration or dialogue lines.")

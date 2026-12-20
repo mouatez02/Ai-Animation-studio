@@ -208,3 +208,27 @@ def test_normalize_plan_preserves_structured_character_acting_and_camera():
     assert shot.acting_cues[0].facing == "right"
     assert shot.acting_cues[0].body_pose == "waving"
     assert shot.acting_cues[1].expression == "surprised"
+
+
+def test_normalized_shot_durations_sum_to_episode_runtime():
+    from app.models.production import normalized_shot_durations
+
+    plan = EpisodePlan(
+        title="Timeline",
+        target_duration_seconds=60,
+        visual_style="2D cartoon",
+        characters=[{
+            "id": "hero",
+            "name": "Hero",
+            "appearance_prompt": "A cheerful cartoon explorer wearing a green jacket.",
+        }],
+        shots=[
+            {"id": "one", "visual_prompt": "The hero enters the room.", "duration_hint_seconds": 4},
+            {"id": "two", "visual_prompt": "The hero finds a key.", "duration_hint_seconds": 8},
+            {"id": "three", "visual_prompt": "The hero opens the door.", "duration_hint_seconds": 8},
+        ],
+    )
+    durations = normalized_shot_durations(plan)
+    assert len(durations) == 3
+    assert round(sum(durations), 6) == 60
+    assert durations[1] == 2 * durations[0]

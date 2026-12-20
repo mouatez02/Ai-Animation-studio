@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 import subprocess
+import uuid
 
 from PIL import Image, ImageOps
 
@@ -43,11 +44,12 @@ def render_image_motion(
     frames = max(1, round(duration_seconds * fps))
     output_dir = get_settings().media_dir / "renders"
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_name = f"motion-{source_path.stem}-{frames}f.mp4"
+    # Every render gets a unique output path so reruns never overwrite prior work.
+    output_name = f"motion-{source_path.stem}-{uuid.uuid4().hex[:12]}.mp4"
     output_path = output_dir / output_name
 
     command = [
-        ffmpeg, "-y", "-f", "rawvideo", "-vcodec", "rawvideo",
+        ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-vcodec", "rawvideo",
         "-pix_fmt", "rgb24", "-s", f"{out_w}x{out_h}", "-r", str(fps),
         "-i", "-", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", str(output_path),

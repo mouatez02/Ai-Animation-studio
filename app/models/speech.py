@@ -58,6 +58,7 @@ class AudioMixRequest(BaseModel):
     duration_seconds: float = Field(ge=1, le=600)
     tracks: list[AudioMixTrack] = Field(min_length=1, max_length=200)
     normalize: bool = True
+    duck_music_under_speech: bool = Field(default=False, description="Automatically lower music while narration or dialogue is present.")
 
     @model_validator(mode="after")
     def validate_tracks_fit_episode(self):

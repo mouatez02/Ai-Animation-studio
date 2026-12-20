@@ -1,6 +1,5 @@
 """Render articulated 2D characters from independently animated transparent PNG layers."""
 from pathlib import Path
-import math
 import shutil
 import subprocess
 import uuid
@@ -42,7 +41,7 @@ def _compose_character_frame(layer_images, request, time_value):
             transformed = transformed.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
         px = round((WIDTH - transformed.width) / 2 + x)
         py = round((HEIGHT - transformed.height) / 2 + y)
-        canvas.alpha_composite(transformed, (px, py))
+        canvas.paste(transformed, (px, py), transformed)
     return canvas.convert("RGB")
 
 

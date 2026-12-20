@@ -39,7 +39,7 @@ def _configure(monkeypatch, tmp_path, probe_stdout, frame_bytes):
 def test_inspect_render_reports_streams_and_expected_metadata(monkeypatch, tmp_path):
     subtitle_dir = tmp_path / "captions"
     subtitle_dir.mkdir()
-    (subtitle_dir / "episode.srt").write_text("1\\n00:00:00,000 --> 00:00:01,000\\nHello", encoding="utf-8")
+    (subtitle_dir / "episode.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHello", encoding="utf-8")
     probe = json.dumps({
         "format": {"duration": "10.0"},
         "streams": [

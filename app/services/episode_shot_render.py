@@ -61,6 +61,8 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
         placements = []
         missing_characters = []
         character_ids = list(dict.fromkeys(shot.character_ids))
+        acting_by_id = {cue.character_id: cue for cue in shot.acting_cues}
+        count = max(1, len(character_ids))
         for index, character_id in enumerate(character_ids):
             asset_id = f"character-{_slug(character_id)}"
             cutout_name = request.character_cutouts.get(asset_id)
@@ -70,16 +72,35 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
             if not cutout_name:
                 missing_characters.append(f"missing transparent cutout mapping for {asset_id}")
                 continue
-            count = max(1, len(character_ids))
-            x = (index - (count - 1) / 2) * 300
+            cue = acting_by_id.get(character_id)
+            if cue is None:
+                x = (index - (count - 1) / 2) * 300
+                y, scale, facing, gaze, expression, gesture = 100, (0.75 if count > 1 else 0.9), "front", "camera", "neutral", ""
+                pose, intensity = "idle", 0.6
+            else:
+                x = cue.x * (request.width * 0.42)
+                y = cue.y * (request.height * 0.42)
+                scale = cue.scale
+                facing, gaze, expression, gesture = cue.facing, cue.gaze, cue.expression, cue.gesture
+                pose, intensity = cue.body_pose, cue.intensity
+            motion = {
+                "walking": "walk", "running": "walk", "waving": "wave",
+                "standing": "idle", "sitting": "idle", "reacting": "idle", "idle": "idle",
+            }.get(pose, "none")
+            if pose == "running":
+                intensity = min(2, intensity * 1.35)
             placements.append(ShotCharacterPlacement(
                 image_name=cutout_name,
                 x=x,
-                y=100,
-                scale=0.75 if count > 1 else 0.9,
+                y=y,
+                scale=scale,
                 z_index=index,
-                motion=_motion_for(f"{shot.action} {shot.visual_prompt}"),
-                motion_strength=0.8,
+                motion=motion,
+                motion_strength=intensity,
+                facing=facing,
+                gaze=gaze,
+                expression=expression,
+                gesture=gesture,
             ))
 
         composition = ShotCompositionRequest(
@@ -90,13 +111,13 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
             fps=request.fps,
             width=request.width,
             height=request.height,
-            camera_motion=_camera_for(shot.camera),
+            camera_motion=shot.camera_motion if shot.camera_motion != "none" else _camera_for(shot.camera),
         )
         try:
             result = render_composed_shot(composition)
             notes = missing_characters + [
-                "Automatic staging currently uses centered, evenly spaced character positions.",
-                "Motion is selected by simple keyword rules; semantic pose planning is a later improvement.",
+                "Position, scale, facing and body-motion presets use the structured AI acting cues when supplied.",
+                "Gaze, expression and gesture metadata are retained in the composition request; rendered facial changes require matching transparent overlay artwork and are not yet drawn by this compositor.",
             ]
             rendered.append(RenderedEpisodeShot(
                 shot_id=shot.id,

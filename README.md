@@ -707,3 +707,8 @@ The layered character endpoint supports static `pose_preset` values `standing`, 
 ### Timed smooth character-pose transitions
 
 Each rig layer can define `pose_keyframes`, a time-ordered list of target poses. Entries contain `time`, `preset` (`none`, `standing`, `sitting`, `bending`, `kneeling` or `lying`), optional `strength` (0–1), and optional `easing` (`linear` or `ease_in_out`, default `ease_in_out`). The renderer interpolates local translation and rotation offsets between adjacent targets; the later keyframe selects the easing curve. Before the first keyframe the authored transform is retained, and after the last keyframe the final pose is held. A supplied pose track takes precedence over static pose fields. This is transform interpolation for separated artwork, not inverse kinematics or collision-aware contact solving.
+
+
+### Coordinated two-character staging cues
+
+The layered character request accepts `interaction_cues` for synchronized horizontal staging between two named root character layers. Each cue specifies `participants`, `action` (`approach` or `separate`), `start_time`, `end_time`, optional `distance` (total relative distance change, default 80 pixels) and `easing` (`linear` or `ease_in_out`). Both participants move symmetrically over the same interval, preserving their individual keyframed transforms and all child-layer hierarchies. Cues for a shared participant cannot overlap. These cues coordinate screen-space spacing only; they do not create physical contact, handshakes, object transfer, gaze targeting or collision-aware interaction.

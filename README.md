@@ -24,6 +24,8 @@ The agent should make sensible creative decisions itself. The user should not ha
 
 - FastAPI service and configuration.
 - LLM-backed episode planning endpoint: `POST /api/v1/episodes/plan`.
+- Runtime capability report: `GET /api/v1/capabilities`, which distinguishes configured services from missing integrations.
+- Provider-neutral contracts for image generation, speech synthesis, audio generation and shot rendering.
 - Validated production blueprint models for character bibles, shots, dialogue, captions and audio cues.
 - Existing experimental procedural 2D renderer remains available through the legacy `/api/v1/projects/render` endpoints.
 

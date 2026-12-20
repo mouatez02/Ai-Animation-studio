@@ -203,6 +203,9 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
                     "gesture": _text(_first(cue, "gesture", "action")),
                     "intensity": max(0, min(2, float(_first(cue, "intensity", "motion_strength", default=0.8)))),
                 })
+        for cue in acting_cues:
+            if cue["character_id"] not in character_ids:
+                character_ids.append(cue["character_id"])
 
         normalized_shots.append({
             "id": shot_id,

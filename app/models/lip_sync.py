@@ -9,6 +9,7 @@ class LipSyncRequest(BaseModel):
     x: float = Field(default=0, ge=-640, le=640)
     y: float = Field(default=0, ge=-360, le=360)
     z_index: int = Field(default=60, ge=-100, le=100)
+    start_offset_seconds: float = Field(default=0, ge=0, le=600, description="Absolute episode timeline offset for this speech clip.")
     sample_window_ms: int = Field(default=80, ge=40, le=200)
     sensitivity: float = Field(default=0.035, ge=0.005, le=0.5)
     min_cue_ms: int = Field(default=100, ge=40, le=500)

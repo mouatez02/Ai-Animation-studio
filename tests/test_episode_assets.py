@@ -5,7 +5,6 @@ from app.models.production import EpisodePlan
 from app.services import episode_assets
 
 
-@pytest.mark.asyncio
 def test_generate_episode_asset_pack_links_assets_to_shots(monkeypatch):
     plan = EpisodePlan(
         title="Forest meeting",

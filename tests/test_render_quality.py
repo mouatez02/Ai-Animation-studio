@@ -1,6 +1,5 @@
 """Tests for final episode media quality inspection."""
 import json
-from pathlib import Path
 
 import pytest
 

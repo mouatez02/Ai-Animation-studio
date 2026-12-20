@@ -16,6 +16,8 @@ class FullEpisodeProductionRequest(BaseModel):
     server_url: str = Field(default="http://127.0.0.1:8188", max_length=300)
     image_timeout_seconds: int = Field(default=240, ge=15, le=600)
     narrator_voice_id: str = Field(min_length=1, max_length=120)
+    background_music_url: str | None = Field(default=None, pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$", description="Optional preloaded music bed mixed under narration and dialogue.")
+    duck_music_under_speech: bool = True
     voice_assignments: dict[str, str] = Field(default_factory=dict)
     mouth_positions: dict[str, dict[str, float | int]] = Field(
         default_factory=dict,

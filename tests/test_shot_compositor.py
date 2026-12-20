@@ -138,7 +138,9 @@ def test_timed_camera_cues_reject_overlaps_and_out_of_shot_timing():
 
 def test_camera_transform_preserves_output_dimensions_and_moves_crop():
     canvas = Image.new("RGBA", (100, 60), "white")
-    canvas.putpixel((10, 30), (255, 0, 0, 255))
+    for x in range(5, 25):
+        for y in range(20, 40):
+            canvas.putpixel((x, y), (255, 0, 0, 255))
     centered = shot_compositor._apply_camera_transform(canvas, 1.5, 0, 0)
     shifted = shot_compositor._apply_camera_transform(canvas, 1.5, 1, 0)
     assert centered.size == shifted.size == (100, 60)

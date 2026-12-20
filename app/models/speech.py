@@ -21,7 +21,8 @@ class SpeechResponse(BaseModel):
 
 class EpisodeSpeechRequest(BaseModel):
     plan: EpisodePlan
-    voice_assignments: dict[str, str] = Field(min_length=1, description="Map each character ID to an ElevenLabs voice ID.")
+    voice_assignments: dict[str, str] = Field(default_factory=dict, description="Map each speaking character ID to an ElevenLabs voice ID.")
+    narrator_voice_id: str | None = Field(default=None, min_length=1, max_length=120, description="Stable ElevenLabs voice ID used for all narrator lines.")
     model_id: str = Field(default="eleven_multilingual_v2", min_length=1, max_length=120)
     output_format: str = Field(default="mp3_44100_128", pattern=r"^mp3_\d+_\d+$")
 

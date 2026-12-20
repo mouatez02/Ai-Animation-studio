@@ -155,3 +155,43 @@ def test_parent_layer_hierarchy_rejects_cycles_and_unknown_parent():
             {"name": "arm", "image_name": "arm.png", "parent_layer": "body", "keyframes": [{"time": 0}]},
             {"name": "body", "image_name": "body.png", "parent_layer": "arm", "keyframes": [{"time": 0}]},
         ])
+
+
+def test_keyframes_support_smooth_ease_in_out_interpolation():
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [{
+            "name": "arm",
+            "image_name": "arm.png",
+            "keyframes": [
+                {"time": 0, "x": 0},
+                {"time": 2, "x": 100, "easing": "ease_in_out"},
+            ],
+        }],
+    })
+    keyframes = request.layers[0].keyframes
+    assert _sample_keyframes(keyframes, 0.5)[0] == pytest.approx(15.625)
+    assert _sample_keyframes(keyframes, 1)[0] == pytest.approx(50)
+    assert _sample_keyframes(keyframes, 1.5)[0] == pytest.approx(84.375)
+
+
+def test_keyframes_default_to_legacy_linear_interpolation():
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [{
+            "name": "arm",
+            "image_name": "arm.png",
+            "keyframes": [{"time": 0, "x": 0}, {"time": 2, "x": 100}],
+        }],
+    })
+    assert request.layers[0].keyframes[1].easing == "linear"
+    assert _sample_keyframes(request.layers[0].keyframes, 0.5)[0] == pytest.approx(25)
+
+
+def test_keyframe_rejects_unknown_easing_mode():
+    with pytest.raises(ValueError):
+        base_request(layers=[{
+            "name": "arm",
+            "image_name": "arm.png",
+            "keyframes": [{"time": 0, "easing": "bounce"}],
+        }])

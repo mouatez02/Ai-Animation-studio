@@ -25,7 +25,7 @@ The agent should make sensible creative decisions itself. The user should not ha
 - FastAPI service and configuration.
 - LLM-backed episode planning endpoint: `POST /api/v1/episodes/plan`, with a showrunner prompt for story structure, pacing, dialogue, camera direction and audio cues.
 - Output normalization that maps common model variations (scene/shot naming, dialogue, subtitles and sound design) into the validated production schema.\n- Shot timing is scaled to cover the requested episode runtime while preserving relative pacing.
-- `POST /api/v1/episodes/assets` converts a validated episode plan into a reusable visual asset bible: canonical character model-sheet prompts, deduplicated location background prompts, and per-shot composition/motion briefs with stable asset references. This is prompt/asset planning, not image generation.\n- The legacy prototype agent now reads the same Gemini API key setting.\n- GitHub Actions CI runs the Python test suite and Ruff checks on pushes and pull requests.
+- `POST /api/v1/episodes/assets` converts a validated episode plan into a reusable visual asset bible: canonical character model-sheet prompts, deduplicated location background prompts, and per-shot composition/motion briefs with stable asset references. This is prompt/asset planning, not image generation.\n- `POST /api/v1/episodes/assets/upload` accepts a PNG, JPEG or WEBP image, validates it, normalizes orientation, converts it to PNG, trims existing transparent padding and creates a preview. It does not remove an opaque background or generate an image.\n- The legacy prototype agent now reads the same Gemini API key setting.\n- GitHub Actions CI runs the Python test suite and Ruff checks on pushes and pull requests.
 - Planning errors preserve the upstream provider diagnostic while redacting the API key.
 - Runtime capability report: `GET /api/v1/capabilities`, which distinguishes configured services from missing integrations.
 - Provider-neutral contracts for image generation, speech synthesis, audio generation and shot rendering.
@@ -74,7 +74,7 @@ Send `POST /api/v1/episodes/plan`:
 
 The response contains a character bible and a shot-by-shot blueprint, including dialogue, captions, camera direction and audio cues. For a 60-second episode, the planner is instructed to create roughly 8–12 story-driven shots; the exact count depends on the brief and model output.
 
-## Architecture roadmap
+## Prepare generated image assets\n\nUse `POST /api/v1/episodes/assets/upload` with multipart form fields `asset_id` and `file`. The endpoint returns media URLs, dimensions and processing notes. It accepts images up to 20 MB. This is the ingestion/normalization stage after an image provider creates or a user supplies an image; it is not a background-removal or AI image-generation service.\n\n## Architecture roadmap
 
 1. **Production planning** — character bible, script breakdown, shot list and continuity constraints.
 2. **Asset generation** — provider-neutral image generation for characters, props and environments, with reference images and consistency metadata.

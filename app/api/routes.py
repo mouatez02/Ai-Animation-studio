@@ -22,7 +22,9 @@ from app.services.agent import AnimationAgent, demo_spec
 from app.services.renderer import render_video
 from app.services.provider_registry import get_capability_report
 from app.models.vector_scene import VectorSceneRequest, VectorSceneResponse
+from app.models.image_generation import ImageGenerationRequest, ImageGenerationResponse
 from app.services.vector_scene import render_vector_scene
+from app.services.image_generation import generate_image
 
 router = APIRouter()
 
@@ -227,3 +229,13 @@ def render_code_driven_scene(request: VectorSceneRequest):
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
+
+
+@router.post("/episodes/images/generate", response_model=ImageGenerationResponse)
+async def generate_visual_image(request: ImageGenerationRequest):
+    try:
+        return await generate_image(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc

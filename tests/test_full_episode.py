@@ -189,3 +189,22 @@ def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):
 
     with pytest.raises(RuntimeError, match="Pre-render visual asset QC failed"):
         asyncio.run(full_episode.produce_episode(_request()))
+
+
+def test_full_episode_request_accepts_optional_background_music_and_ducking():
+    payload = _request().model_dump()
+    payload["background_music_url"] = "/media/audio/orchestral-bed.mp3"
+    payload["duck_music_under_speech"] = True
+
+    request = FullEpisodeProductionRequest(**payload)
+
+    assert request.background_music_url == "/media/audio/orchestral-bed.mp3"
+    assert request.duck_music_under_speech is True
+
+
+def test_full_episode_request_rejects_external_music_urls():
+    payload = _request().model_dump()
+    payload["background_music_url"] = "https://example.com/music.mp3"
+
+    with pytest.raises(ValueError, match="background_music_url"):
+        FullEpisodeProductionRequest(**payload)

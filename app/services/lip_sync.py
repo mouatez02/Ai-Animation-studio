@@ -3,7 +3,6 @@ import math
 import re
 import shutil
 import subprocess
-from pathlib import Path
 
 from app.core.config import get_settings
 from app.models.lip_sync import LipSyncRequest
@@ -17,7 +16,7 @@ def analyze_lip_sync(request: LipSyncRequest) -> dict:
     audio_dir = (get_settings().media_dir / "audio").resolve()
     asset_dir = (get_settings().media_dir / "assets").resolve()
     audio_name = request.audio_url.rsplit("/", 1)[-1]
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+\\.mp3", audio_name, re.IGNORECASE):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.mp3", audio_name, re.IGNORECASE):
         raise ValueError("Audio URL must point to an MP3 file in media/audio.")
     audio_path = (audio_dir / audio_name).resolve()
     if audio_path.parent != audio_dir or not audio_path.is_file():
@@ -25,7 +24,7 @@ def analyze_lip_sync(request: LipSyncRequest) -> dict:
 
     overlays = []
     for name in (request.open_mouth_image, request.closed_mouth_image):
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+\\.(png|webp)", name, re.IGNORECASE):
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+\.(png|webp)", name, re.IGNORECASE):
             raise ValueError("Mouth overlays must be PNG or WEBP filenames.")
         path = (asset_dir / name).resolve()
         if path.parent != asset_dir or not path.is_file():

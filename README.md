@@ -480,3 +480,31 @@ Important limitation: this first lip-sync stage estimates mouth-open/closed stat
 
 
 For dialogue clips that begin later in the episode, set start_offset_seconds to the absolute start time of that audio clip. The returned cue start_time and end_time values will then already be positioned on the episode timeline. When combining cues from several speech clips, ensure their intervals do not overlap on the same mouth track, and set the layered character animation duration to cover the final cue time.
+
+
+## Provider-aligned speech and six-shape viseme cues
+
+The new POST /api/v1/episodes/lip-sync/generate-aligned endpoint requests speech from ElevenLabs using its character-timestamp response and creates an MP3 plus timed mouth-art cues. It requires six transparent PNG files for the character, keyed as rest, open, wide, round, closed and teeth.
+
+~~~json
+{
+  "text": "Hello! How are you?",
+  "voice_id": "YOUR_ELEVENLABS_VOICE_ID",
+  "model_id": "eleven_multilingual_v2",
+  "viseme_images": {
+    "rest": "lina-rest.png",
+    "open": "lina-open.png",
+    "wide": "lina-wide.png",
+    "round": "lina-round.png",
+    "closed": "lina-closed.png",
+    "teeth": "lina-teeth.png"
+  },
+  "x": 12,
+  "y": -85,
+  "z_index": 60
+}
+~~~
+
+The response returns audio_url and timed cues. Use those cues as face_cues in the layered character animation request and use the returned audio file in the episode audio mix. Keep the same six artwork assets and placement for each character to preserve visual identity.
+
+Accuracy note: provider character timestamps are used for timing, but the current six-shape assignment is a lightweight written-character heuristic, not a language-aware phoneme recognizer. It is an improvement over amplitude-only mouth opening, but should not be described as phoneme-perfect lip-sync. For best results, use a phoneme/viseme aligner in a future upgrade, especially for Arabic speech.

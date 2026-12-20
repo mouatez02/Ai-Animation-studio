@@ -12,7 +12,8 @@ The user provides a story, script or episode brief. The agent is responsible for
 - LLM-backed episode planning endpoint: `POST /api/v1/episodes/plan`.
 - Normalized shot, dialogue, subtitle and sound-design output; shot timing is scaled to the requested runtime.
 - `POST /api/v1/episodes/assets` builds reusable character, location and shot asset prompts. This is planning, not image generation.
-- `POST /api/v1/episodes/assets/upload` validates and normalizes PNG, JPEG and WEBP uploads into PNG assets.\n- `POST /api/v1/episodes/assets/remove-background` optionally creates transparent character cutouts using the local `rembg` package; it never silently treats opaque artwork as transparent.
+- `POST /api/v1/episodes/assets/upload` validates and normalizes PNG, JPEG and WEBP uploads into PNG assets.
+- `POST /api/v1/episodes/assets/remove-background` optionally creates transparent character cutouts using the local `rembg` package; it never silently treats opaque artwork as transparent.
 - `POST /api/v1/episodes/images/generate` sends prompts to a local ComfyUI instance (not Gemini), downloads its generated image and normalizes it into the reusable asset library.\n- `POST /api/v1/episodes/assets/generate-pack` automatically generates all character reference sheets and reusable location backgrounds from an `EpisodePlan`, then links the generated files to every shot that uses them. Generation is limited to two simultaneous jobs; partial successes and failures are returned explicitly.
 - `POST /api/v1/episodes/speech` sends one text line to ElevenLabs and saves the returned MP3 under `media/audio`.
 - `POST /api/v1/episodes/speech/batch` synthesizes shot narration and character dialogue in one batch. A single stable `narrator_voice_id` is reused across the whole episode, while each speaking character uses its own stable voice ID from `voice_assignments`. It preserves shot/line order and timing hints, with up to three concurrent synthesis requests.

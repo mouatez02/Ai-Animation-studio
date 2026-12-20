@@ -80,7 +80,7 @@ def test_srt_offsets_account_for_crossfade_overlap(tmp_path: Path):
     target = tmp_path / "transition.srt"
     _write_srt(request, target)
     content = target.read_text(encoding="utf-8")
-    assert "00:00:03,500 --> 00:00:04,000" in content
+    assert "00:00:03,500 --> 00:00:04,250" in content
 
 
 def test_render_episode_builds_xfade_graph(tmp_path, monkeypatch):

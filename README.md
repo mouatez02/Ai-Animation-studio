@@ -565,7 +565,7 @@ POST /api/v1/episodes/produce orchestrates the current production stages in sequ
 2. Generate canonical character reference sheets and reusable location backgrounds with ComfyUI.
 3. Automatically extract transparent character cutouts using the optional local rembg package.
 4. Render each shot from its location plate and character cutouts with the current 2D compositor.
-5. Generate narrator and character speech plus story-specific sound effects with ElevenLabs, then mix them.
+5. Generate narrator speech, aligned character dialogue with approximate viseme cues, and story-specific sound effects with ElevenLabs, then mix them.
 6. Assemble the ordered shot clips, soundtrack and SRT captions into the final MP4.
 
 The endpoint requires the same ComfyUI API workflow settings as the image-generation endpoint, a narrator voice ID, and one ElevenLabs voice ID for every character that has dialogue. It requires FFmpeg and the optional background-removal dependency:
@@ -597,7 +597,7 @@ Example request shape:
 
 Replace the empty workflow with an exported ComfyUI API-format workflow and use the actual prompt node IDs from that workflow. The API returns the final MP4 URL, subtitle URL, production counts and the generated plan.
 
-Current limitations: the generated character model sheet is used as the source for automatic background removal, so cutout quality can vary and may require review. The current compositor animates whole-character cutouts with simple procedural body motion; it does not yet automatically rig limbs or composite per-character viseme/expression overlays into every shot. This is an integrated first-pass pipeline, not yet a fully polished autonomous animation studio. No music is added.
+Current limitations: the generated character model sheet is used as the source for automatic background removal, so cutout quality can vary and may require review. The current compositor animates whole-character cutouts with simple procedural body motion rather than a full skeletal rig. It now composites timed mouth overlays generated from aligned character speech, but mouth placement requires per-character calibration and the six-shape mapping is approximate, not phoneme-accurate. This is an integrated first-pass pipeline, not yet a fully polished autonomous animation studio. No music is added.
 
 
 ### Timed facial overlays in shot composition
@@ -619,14 +619,14 @@ Example:
 }
 ~~~
 
-Overlay coordinates are frame-relative, not automatically attached to the character's face. Align them manually to the generated character cutout. The one-call episode pipeline does not yet create and attach these cues automatically; this is a renderer capability for the next integration stage.
+Overlay coordinates are frame-relative, not automatically attached to the character's face. Align them manually to the generated character cutout. The one-call episode pipeline now creates and attaches approximate timed mouth cues automatically for character dialogue; manual shot-relative cues remain available for other facial overlays.
 
 
 ### Passing facial cues through the episode shot renderer
 
 `EpisodeShotRenderRequest` now accepts `face_cues_by_shot`, a dictionary keyed by shot ID. Each value is a list of timed transparent overlay cues. The renderer validates that cue end times fit within the normalized shot duration, then forwards them to the compositor. This lets a speech-alignment stage supply mouth-shape cues without manually rebuilding each shot request.
 
-Cue times are relative to the beginning of the named shot. Overlay positions are relative to the video frame center and must be calibrated to the character's face. The interface is connected from the episode shot renderer to the compositor; automatic extraction of exact face coordinates and generation of cues from every dialogue track remain future integration work.
+Cue times are relative to the beginning of the named shot. Overlay positions are relative to the video frame center and must be calibrated to the character's face. The interface is connected from the episode shot renderer to the compositor; exact face-coordinate detection remains future integration work.
 
 
 ### Automatic shot-timeline mapping for character lip-sync

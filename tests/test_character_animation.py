@@ -195,3 +195,36 @@ def test_keyframe_rejects_unknown_easing_mode():
             "image_name": "arm.png",
             "keyframes": [{"time": 0, "easing": "bounce"}],
         }])
+
+
+def test_run_motion_has_faster_alternating_gait_and_vertical_bounce():
+    from app.services.character_animation import _apply_motion_preset
+
+    request = base_request(layers=[{
+        "name": "left-leg",
+        "image_name": "left-leg.png",
+        "motion_preset": "run",
+        "motion_phase": 0,
+        "keyframes": [{"time": 0}],
+    }])
+    opposite = request.layers[0].model_copy(update={"motion_phase": 3.141592653589793})
+    first = _apply_motion_preset(request.layers[0], (0, 0, 0, 1), 0.125)
+    second = _apply_motion_preset(opposite, (0, 0, 0, 1), 0.125)
+
+    assert first[2] == pytest.approx(-second[2])
+    assert first[0] == pytest.approx(-second[0])
+    assert first[1] == pytest.approx(3.4549150281252636)
+    assert first[3] > 1
+
+
+def test_run_motion_strength_zero_disables_procedural_offsets():
+    from app.services.character_animation import _apply_motion_preset
+
+    request = base_request(layers=[{
+        "name": "body",
+        "image_name": "body.png",
+        "motion_preset": "run",
+        "motion_strength": 0,
+        "keyframes": [{"time": 0}],
+    }])
+    assert _apply_motion_preset(request.layers[0], (4, 5, 6, 1.2), 0.37) == (4, 5, 6, 1.2)

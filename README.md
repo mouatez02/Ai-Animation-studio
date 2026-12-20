@@ -21,7 +21,7 @@ The user provides a story, script or episode brief. The agent is responsible for
 - Configure `ELEVENLABS_API_KEY` in local `.env`. Never commit or share the key. The endpoint uses the key only on the server.
 - Default speech model is `eleven_multilingual_v2`; voice and language availability depend on the ElevenLabs account and selected voice.
 - `POST /api/v1/episodes/animate-still` creates camera motion from still images (`slow_zoom`, `pan_left`, `pan_right`, `ken_burns`).
-- `POST /api/v1/episodes/animate-character` animates independently supplied transparent PNG layers using keyframes and `wave`, `walk`, `idle` presets.
+- `POST /api/v1/episodes/animate-character` animates independently supplied transparent PNG layers using keyframes and `wave`, `walk`, `run`, `idle` presets, including phase offsets for alternating limbs.
 - Character animation accepts timed transparent expression and mouth overlays through `face_cues`. Cues are manually authored; automatic phoneme extraction and audio-driven lip-sync are not yet implemented.
 - Character/still render outputs are silent MP4 files. FFmpeg must be installed and available on PATH.
 - `GET /api/v1/capabilities` reports configured provider integrations.

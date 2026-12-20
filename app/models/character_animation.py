@@ -19,7 +19,7 @@ class CharacterLayer(BaseModel):
     parent_layer: str | None = Field(default=None, min_length=1, max_length=80)
     pivot_x: float = Field(default=0.5, ge=0, le=1, description="Horizontal pivot as a fraction of image width.")
     pivot_y: float = Field(default=0.5, ge=0, le=1, description="Vertical pivot as a fraction of image height.")
-    motion_preset: Literal["none", "wave", "walk", "idle"] = "none"
+    motion_preset: Literal["none", "wave", "walk", "run", "idle"] = "none"
     motion_strength: float = Field(default=1, ge=0, le=2)
     motion_speed: float = Field(default=1, ge=0.1, le=4, description="Speed multiplier for procedural motion.")
     motion_phase: float = Field(default=0, ge=-6.2832, le=6.2832, description="Per-layer phase offset in radians, useful for alternating limbs.")

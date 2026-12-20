@@ -103,7 +103,12 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
                 gesture=gesture,
             ))
 
-        shot_face_cues = request.face_cues_by_shot.get(shot.id, [])\n        if any(cue.end_time > duration for cue in shot_face_cues):\n            failures.append(f"{shot.id}: facial overlay cue extends beyond normalized shot duration")\n            continue\n\n        composition = ShotCompositionRequest(
+        shot_face_cues = request.face_cues_by_shot.get(shot.id, [])
+        if any(cue.end_time > duration for cue in shot_face_cues):
+            failures.append(f"{shot.id}: facial overlay cue extends beyond normalized shot duration")
+            continue
+
+        composition = ShotCompositionRequest(
             title=f"{request.plan.title} - {shot.id}",
             background_image=location.file_url.rsplit("/", 1)[-1],
             characters=placements,

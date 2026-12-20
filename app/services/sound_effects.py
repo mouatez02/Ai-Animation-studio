@@ -69,6 +69,9 @@ async def generate_episode_sound_effects(
                 "description": cue.description,
                 "start_seconds": round(shot_offset + cue.start_hint_seconds, 3),
                 "duration_seconds": min(22.0, max(0.5, cue.duration_hint_seconds)),
+                "volume": cue.volume,
+                "fade_in_seconds": cue.fade_in_seconds,
+                "fade_out_seconds": cue.fade_out_seconds,
             })
         shot_offset += normalized_durations[shot_index]
 

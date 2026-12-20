@@ -1,56 +1,81 @@
-# AI Animation Studio
+# AI Animation Agent
 
-An agent-assisted 2D animation studio. The first milestone includes a FastAPI backend, optional LLM scene planning, a procedural 2D renderer and MP4 export.
+An agent-first system for turning an episode brief or script into a fully produced animated episode. The intended product is an autonomous creative production agent—not a manual animation editor or a conventional studio dashboard.
 
-## Features
-- Natural-language animation requests and validated scene plans.
-- OpenAI-compatible LLM endpoint, with a deterministic fallback when no API credentials are configured.
-- Procedural cartoon characters, backgrounds and captions.
-- Optional local text-to-speech narration using Piper.
-- MP4 encoding and audio muxing through FFmpeg.
-- Safe-by-default: model output is validated scene data; arbitrary generated Python is never executed.
+## Product direction
+
+The user provides a story, script or episode brief. The agent is responsible for creative and production decisions: story breakdown, character design, locations, shot composition, dialogue, voice casting, animation direction, sound effects, music, captions, continuity checks and final assembly.
+
+The target workflow is:
+
+1. Understand the brief and establish the episode's creative direction.
+2. Build a reusable character bible with stable visual identities and voice profiles.
+3. Break the script into scenes and cinematic shots.
+4. Generate character, prop and environment assets.
+5. Generate character dialogue and narration with distinct voices.
+6. Animate shots, including acting, expressions and camera movement.
+7. Generate and place music, ambience and sound effects.
+8. Create and synchronize captions.
+9. Inspect continuity and render quality, repair failed shots, then assemble the final video.
+
+The agent should make sensible creative decisions itself. The user should not have to manually choose every character, voice, effect or transition.
+
+## Current implementation status
+
+- FastAPI service and configuration.
+- LLM-backed episode planning endpoint: `POST /api/v1/episodes/plan`.
+- Validated production blueprint models for character bibles, shots, dialogue, captions and audio cues.
+- Existing experimental procedural 2D renderer remains available through the legacy `/api/v1/projects/render` endpoints.
+
+**Important:** the episode planning endpoint currently produces a structured production blueprint. It does not yet generate image assets, voices, motion or a finished episode. Those require provider adapters and an execution/review loop, which are the next engineering milestones. The fallback plan is deliberately marked as a fallback and does not pretend to have generated production assets.
 
 ## Requirements
-- Python 3.11+
-- FFmpeg installed and available on PATH
-- Optional OpenAI-compatible API credentials
-- Optional Piper executable and a compatible voice model for narration
 
-## Quick start
+- Python 3.11+
+- FFmpeg (for the legacy prototype renderer)
+- An OpenAI-compatible LLM endpoint for rich episode planning
+
+## Run
 
     python -m venv .venv
-    # Windows: .venv\\Scripts\\activate
+    # Windows: .venv\Scripts\activate
     # macOS/Linux: source .venv/bin/activate
     pip install -e .
     uvicorn app.main:app --reload
 
-Open http://127.0.0.1:8000/docs. Use POST `/api/v1/projects/render-demo` for a demo or POST `/api/v1/projects/render` with a prompt and duration.
+Open http://127.0.0.1:8000/docs.
 
-## Optional AI planning
+## Configure the planning model
 
-Copy `.env.example` to `.env`, then set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. The app uses an OpenAI-compatible `/chat/completions` endpoint. Keep secrets out of Git.
+Copy `.env.example` to `.env` and set:
 
-## Optional voice narration
+    LLM_BASE_URL=
+    LLM_API_KEY=
+    LLM_MODEL=
 
-Install Piper and download a compatible voice model separately. Set `PIPER_EXECUTABLE` and `PIPER_VOICE_MODEL` in `.env`. Add spoken text to each scene's `narration` field (the AI planner can generate this). Leave the model path empty to disable TTS. Voice generation is local; music and sound effects are planned for a later milestone.
+Keep credentials out of Git. Without a configured LLM, the API returns a minimal fallback blueprint so the contract can still be tested.
 
-See `docs/ARCHITECTURE.md` for the design and roadmap.
+## Plan an episode
 
-## Web workspace
+Send `POST /api/v1/episodes/plan`:
 
-The first React + TypeScript workspace is in `frontend/`.
+    {
+      "brief": "Write or paste the episode scenario here...",
+      "target_duration_seconds": 90,
+      "language": "en",
+      "visual_style": "stylized 2D cartoon"
+    }
 
-Run the backend in one terminal:
+The response contains a character bible and shot-by-shot instructions, including dialogue, captions, camera direction and audio cues.
 
-    pip install -e .
-    uvicorn app.main:app --reload
+## Architecture roadmap
 
-Run the frontend in a second terminal:
+1. **Production planning** — character bible, script breakdown, shot list and continuity constraints.
+2. **Asset generation** — provider-neutral image generation for characters, props and environments, with reference images and consistency metadata.
+3. **Voice and audio** — voice casting, TTS per character, narration, music and sound-effect generation/mixing.
+4. **Animation execution** — a renderer adapter that turns shot plans and assets into actual motion; begin with a reliable 2D pipeline and keep interfaces ready for 3D.
+5. **Agent runtime** — durable job state, tool calls, retries, checkpoints and user-visible progress.
+6. **Visual quality control** — inspect generated frames, detect continuity defects and regenerate only failed shots.
+7. **Final assembly** — timed captions, audio mix, transitions and MP4 export.
 
-    cd frontend
-    npm install
-    npm run dev
-
-Open http://localhost:5173. The frontend calls the API at http://127.0.0.1:8000 by default. To change it, create `frontend/.env` with `VITE_API_URL=http://your-backend-host:8000`.
-
-The workspace currently includes the animation brief, duration selection, demo render, MP4 preview/download and agent activity panel. Project library, asset management and advanced settings are placeholders for upcoming milestones.
+Generated code or untrusted media-processing tasks must run in an isolated, resource-limited worker—not inside the FastAPI process.

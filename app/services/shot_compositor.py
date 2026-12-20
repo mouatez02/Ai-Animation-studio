@@ -69,9 +69,16 @@ def _compose_frame(background, character_images, face_images, request, t):
 
     for cue, overlay in face_images:
         if cue.start_time <= t < cue.end_time:
-            px = round(width / 2 + cue.x - overlay.width / 2)
-            py = round(height / 2 + cue.y - overlay.height / 2)
-            canvas.alpha_composite(overlay, (px, py))
+            overlay_size = (
+                max(1, round(overlay.width * cue.scale)),
+                max(1, round(overlay.height * cue.scale)),
+            )
+            face = overlay if overlay_size == overlay.size else overlay.resize(
+                overlay_size, Image.Resampling.LANCZOS
+            )
+            px = round(width / 2 + cue.x - face.width / 2)
+            py = round(height / 2 + cue.y - face.height / 2)
+            canvas.alpha_composite(face, (px, py))
 
     if request.camera_motion != "none":
         progress = t / max(request.duration_seconds, 0.001)

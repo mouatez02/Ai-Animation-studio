@@ -198,9 +198,31 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
             "duration_hint_seconds": float(request.target_duration_seconds),
         }]
 
+    # Normalize shot timing so the complete timeline covers the requested episode.
+    # Preserve relative pacing while avoiding a plan that ends far too early or late.
+    if normalized_shots:
+        total = sum(shot["duration_hint_seconds"] for shot in normalized_shots)
+        if total > 0:
+            scale = request.target_duration_seconds / total
+            for shot in normalized_shots:
+                shot["duration_hint_seconds"] = round(
+                    min(60, max(0.5, shot["duration_hint_seconds"] * scale)), 2
+                )
+        # Correct rounding drift on the final shot.
+        current_total = sum(shot["duration_hint_seconds"] for shot in normalized_shots)
+        drift = round(request.target_duration_seconds - current_total, 2)
+        if abs(drift) > 0.001:
+            normalized_shots[-1]["duration_hint_seconds"] = round(
+                max(0.5, normalized_shots[-1]["duration_hint_seconds"] + drift), 2
+            )
+
     notes = data.get("production_notes") or []
     if isinstance(notes, str):
         notes = [notes]
+    production_notes = [_text(note) for note in notes if _text(note)] if isinstance(notes, list) else []
+    production_notes.append(
+        "Shot durations are normalized to the requested episode runtime; timing hints are planning estimates."
+    )
     return {
         "title": _text(_first(data, "title", "episode_title"), "Untitled episode")[:160],
         "logline": _text(_first(data, "logline", "summary", "synopsis"), request.brief[:500])[:500],
@@ -208,7 +230,7 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
         "visual_style": request.visual_style,
         "characters": normalized_characters[:20],
         "shots": normalized_shots[:100],
-        "production_notes": [_text(note) for note in notes if _text(note)][:30] if isinstance(notes, list) else [],
+        "production_notes": production_notes[:30],
     }
 
 

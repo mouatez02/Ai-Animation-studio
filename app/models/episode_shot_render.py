@@ -10,7 +10,11 @@ from app.models.lip_sync import LipSyncCue
 class EpisodeShotRenderRequest(BaseModel):
     plan: EpisodePlan
     assets: EpisodeAssetGenerationResponse
-    character_lip_sync_cues: dict[str, list[LipSyncCue]] = Field(\n        default_factory=dict,\n        description="Absolute episode-timeline lip-sync cues keyed by character ID.",\n    )\n    face_cues_by_shot: dict[str, list[ShotFaceOverlayCue]] = Field(
+    character_lip_sync_cues: dict[str, list[LipSyncCue]] = Field(
+        default_factory=dict,
+        description="Absolute episode-timeline lip-sync cues keyed by character ID.",
+    )
+    face_cues_by_shot: dict[str, list[ShotFaceOverlayCue]] = Field(
         default_factory=dict,
         description="Optional shot-relative timed mouth/expression overlays, keyed by shot ID.",
     )

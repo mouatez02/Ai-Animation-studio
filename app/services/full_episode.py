@@ -13,11 +13,20 @@ from app.models.render_quality import RenderQualityRequest
 from app.services.render_quality import inspect_render
 from app.services.visual_asset_qc import inspect_episode_visual_assets
 from app.services.shot_composition_qc import inspect_shot_composition
+from app.services.plan_integrity_qc import inspect_episode_plan_integrity
 
 
 async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
     """Run planning, asset generation, cutouts, shot rendering, audio and final assembly."""
     plan = await EpisodeProductionAgent().plan(request.episode)
+    plan_integrity = inspect_episode_plan_integrity(plan)
+    if not plan_integrity['passed']:
+        failures = '; '.join(
+            f"{item['code']}: {item['message']}"
+            for item in plan_integrity['issues']
+            if item['severity'] == 'error'
+        )
+        raise RuntimeError('Episode plan integrity preflight failed: ' + failures)
     assets = await generate_episode_asset_pack(EpisodeAssetGenerationRequest(
         plan=plan,
         workflow=request.workflow,
@@ -120,6 +129,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         "quality_check": quality,
         "visual_asset_check": visual_qc,
         "composition_check": composition_qc,
+        "plan_integrity_check": plan_integrity,
         "notes": [
             "This pipeline requires ComfyUI, ElevenLabs, FFmpeg and the optional rembg[cpu] package.",
             "Character cutouts are automatically extracted from generated character reference images; inspect cutout quality.",

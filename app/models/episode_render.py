@@ -1,12 +1,14 @@
 """Models for assembling rendered shots into a complete episode."""
 from pydantic import BaseModel, Field, field_validator, model_validator
+
 from app.models.production import CaptionCue
 
 
 class ShotRenderInput(BaseModel):
     shot_id: str = Field(min_length=1, max_length=80)
-    video_url: str = Field(pattern=r"^/media/renders/[A-Za-z0-9_.-]+\.mp4$")
+    video_url: str = Field(pattern=r"^/media/renders/[A-Za-z0-9_.-]+\\.mp4$")
     duration_seconds: float = Field(gt=0, le=120)
+    transition_after_seconds: float = Field(default=0, ge=0, le=3, description="Crossfade overlap with the following shot; zero keeps a hard cut.")
     captions: list[CaptionCue] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
@@ -14,6 +16,8 @@ class ShotRenderInput(BaseModel):
         for cue in self.captions:
             if cue.start_hint_seconds >= self.duration_seconds or cue.end_hint_seconds > self.duration_seconds:
                 raise ValueError("Caption timing must fit inside its rendered shot.")
+        if self.transition_after_seconds >= self.duration_seconds:
+            raise ValueError("Shot transition must be shorter than its shot duration.")
         return self
 
 
@@ -23,7 +27,7 @@ class EpisodeRenderRequest(BaseModel):
     fps: int = Field(default=24, ge=12, le=60)
     width: int = Field(default=1280, ge=320, le=1920)
     height: int = Field(default=720, ge=320, le=1920)
-    audio_url: str | None = Field(default=None, pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$")
+    audio_url: str | None = Field(default=None, pattern=r"^/media/audio/[A-Za-z0-9_.-]+\\.mp3$")
 
     @field_validator("width", "height")
     @classmethod
@@ -33,10 +37,15 @@ class EpisodeRenderRequest(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def shot_ids_must_be_unique(self):
+    def validate_shot_sequence(self):
         ids = [shot.shot_id for shot in self.shots]
         if len(ids) != len(set(ids)):
             raise ValueError("shot_id values must be unique.")
+        if self.shots[-1].transition_after_seconds:
+            raise ValueError("The final shot cannot transition to a following shot.")
+        for current, following in zip(self.shots, self.shots[1:]):
+            if current.transition_after_seconds >= following.duration_seconds:
+                raise ValueError("A shot transition must be shorter than the following shot duration.")
         return self
 
 

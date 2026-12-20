@@ -139,16 +139,11 @@ def test_generated_viseme_cues_are_offset_to_character_staging_position():
     from app.services.episode_shot_render import _position_face_cues
 
     plan = _plan()
-    plan.shots[0].acting_cues = [{
-        "character_id": "lina",
-        "x": -0.5,
-        "y": 0.25,
-        "scale": 1,
-        "facing": "front",
-        "gaze": "camera",
-        "expression": "happy",
-        "body_pose": "standing",
-    }]
+    from app.models.production import CharacterActingCue
+    plan.shots[0].acting_cues = [CharacterActingCue(
+        character_id="lina", x=-0.5, y=0.25, scale=1,
+        facing="front", gaze="camera", expression="happy", body_pose="standing",
+    )]
     request = EpisodeShotRenderRequest(
         plan=plan,
         assets=EpisodeAssetGenerationResponse(

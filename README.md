@@ -477,3 +477,6 @@ The new POST /api/v1/episodes/lip-sync/analyze endpoint analyzes an already gene
 The response contains timed cues. Copy its cues array into the character's face_cues field in POST /api/v1/episodes/animate-character to render the mouth overlays with the character's layered animation. Each audio track should be analyzed separately for the character who speaks it, using that character's own mouth artwork and placement.
 
 Important limitation: this first lip-sync stage estimates mouth-open/closed states from audio amplitude. It does not yet recognize phonemes or visemes, so it cannot accurately distinguish shapes such as A, O, F or M. It requires two transparent mouth assets and a correctly aligned face position. It is a real audio-reactive timing step, not full phoneme-level lip-sync.
+
+
+For dialogue clips that begin later in the episode, set start_offset_seconds to the absolute start time of that audio clip. The returned cue start_time and end_time values will then already be positioned on the episode timeline. When combining cues from several speech clips, ensure their intervals do not overlap on the same mouth track, and set the layered character animation duration to cover the final cue time.

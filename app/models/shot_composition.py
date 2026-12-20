@@ -41,6 +41,22 @@ class ShotFaceOverlayCue(BaseModel):
         return self
 
 
+class CameraMoveCue(BaseModel):
+    """Ease the virtual camera toward a zoom and normalized framing offset."""
+    start_time: float = Field(ge=0)
+    end_time: float = Field(gt=0)
+    zoom: float = Field(default=1, ge=1, le=1.5)
+    pan_x: float = Field(default=0, ge=-1, le=1, description="Horizontal crop offset normalized to available crop range.")
+    pan_y: float = Field(default=0, ge=-1, le=1, description="Vertical crop offset normalized to available crop range.")
+    easing: Literal["linear", "ease_in_out"] = "ease_in_out"
+
+    @model_validator(mode="after")
+    def validate_interval(self):
+        if self.end_time <= self.start_time:
+            raise ValueError("Camera cue end_time must be after start_time.")
+        return self
+
+
 class ShotCompositionRequest(BaseModel):
     title: str = Field(default="shot", min_length=1, max_length=120)
     background_image: str = Field(min_length=1, max_length=180)
@@ -51,6 +67,7 @@ class ShotCompositionRequest(BaseModel):
     width: int = Field(default=1280, ge=640, le=1920)
     height: int = Field(default=720, ge=360, le=1080)
     camera_motion: Literal["none", "slow_zoom", "pan_left", "pan_right"] = "none"
+    camera_cues: list[CameraMoveCue] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
     def validate_assets_and_dimensions(self):
@@ -59,6 +76,12 @@ class ShotCompositionRequest(BaseModel):
                 raise ValueError("Asset names must be filenames inside media/assets.")
         if any(cue.end_time > self.duration_seconds for cue in self.face_cues):
             raise ValueError("Face overlay cues must fit within the shot duration.")
+        if any(cue.end_time > self.duration_seconds for cue in self.camera_cues):
+            raise ValueError("Camera cues must fit within the shot duration.")
+        ordered_camera_cues = sorted(self.camera_cues, key=lambda cue: cue.start_time)
+        for previous, current in zip(ordered_camera_cues, ordered_camera_cues[1:]):
+            if current.start_time < previous.end_time:
+                raise ValueError("Camera cue intervals cannot overlap.")
         if self.width % 2 or self.height % 2:
             raise ValueError("Video width and height must be even numbers.")
         return self

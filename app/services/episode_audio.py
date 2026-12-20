@@ -38,7 +38,9 @@ async def produce_episode_audio(
         mix_tracks.append({
             "audio_url": item["audio_url"],
             "start_seconds": item["start_seconds"],
-            "volume": 0.8,
+            "volume": item.get("volume", 0.8),
+            "fade_in_seconds": item.get("fade_in_seconds", 0),
+            "fade_out_seconds": item.get("fade_out_seconds", 0),
             "track_type": "sfx",
         })
 
@@ -140,7 +142,9 @@ async def produce_episode_audio_with_lipsync(
     mix_tracks.extend({
         "audio_url": item["audio_url"],
         "start_seconds": item["start_seconds"],
-        "volume": 0.8,
+        "volume": item.get("volume", 0.8),
+        "fade_in_seconds": item.get("fade_in_seconds", 0),
+        "fade_out_seconds": item.get("fade_out_seconds", 0),
         "track_type": "sfx",
     } for item in sfx_tracks)
     if not mix_tracks:

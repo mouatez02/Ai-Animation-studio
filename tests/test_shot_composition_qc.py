@@ -104,3 +104,12 @@ def test_composition_qc_fails_for_unreadable_or_transparent_cutout(tmp_path, mon
     )
     assert empty["passed"] is False
     assert any("fully transparent" in item for item in empty["failures"])
+
+
+def test_composition_qc_rejects_windows_style_cutout_path(tmp_path, monkeypatch):
+    _configure(tmp_path, monkeypatch)
+    result = shot_composition_qc.inspect_shot_composition(
+        _plan(), {"character-lina": r"..\\outside.png"}
+    )
+    assert result["passed"] is False
+    assert any("unsafe character cutout filename" in item for item in result["failures"])

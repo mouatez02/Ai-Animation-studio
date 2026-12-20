@@ -122,10 +122,30 @@ def _resolve_layer_transforms(layer_images, time_value):
         resolve(layer.name)
     return resolved
 
+def _apply_interaction_cues(transforms, request, time_value):
+    """Apply synchronized horizontal staging offsets to two root character layers."""
+    adjusted = dict(transforms)
+    for cue in request.interaction_cues:
+        if time_value < cue.start_time:
+            continue
+        progress = min(1.0, (time_value - cue.start_time) / (cue.end_time - cue.start_time))
+        if cue.easing == "ease_in_out":
+            progress = progress * progress * (3 - 2 * progress)
+        direction = 1 if cue.action == "approach" else -1
+        shift = direction * cue.distance * progress / 2
+        first, second = cue.participants
+        x, y, rotation, scale = adjusted[first]
+        adjusted[first] = (x + shift, y, rotation, scale)
+        x, y, rotation, scale = adjusted[second]
+        adjusted[second] = (x - shift, y, rotation, scale)
+    return adjusted
+
+
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
     transforms = _resolve_layer_transforms(layer_images, time_value)
+    transforms = _apply_interaction_cues(transforms, request, time_value)
     for layer, image in layer_images:
         x, y, rotation, scale = transforms[layer.name]
         new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))

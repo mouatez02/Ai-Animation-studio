@@ -12,6 +12,7 @@ class Character(BaseModel):
     emotion: Literal['happy', 'neutral', 'surprised'] = 'happy'
 
 class Scene(BaseModel):
+    narration: str = Field(default='', max_length=1200)
     caption: str = ''
     background: str = '#DCEAF7'
     character: Character = Field(default_factory=Character)

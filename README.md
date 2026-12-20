@@ -13,7 +13,7 @@ The user provides a story, script or episode brief. The agent is responsible for
 - Normalized shot, dialogue, subtitle and sound-design output; shot timing is scaled to the requested runtime.
 - `POST /api/v1/episodes/assets` builds reusable character, location and shot asset prompts. This is planning, not image generation.
 - `POST /api/v1/episodes/assets/upload` validates and normalizes PNG, JPEG and WEBP uploads into PNG assets.
-- `POST /api/v1/episodes/images/generate` sends prompts to a local ComfyUI instance (not Gemini), downloads its generated image and normalizes it into the reusable asset library.
+- `POST /api/v1/episodes/images/generate` sends prompts to a local ComfyUI instance (not Gemini), downloads its generated image and normalizes it into the reusable asset library.\n- `POST /api/v1/episodes/assets/generate-pack` automatically generates all character reference sheets and reusable location backgrounds from an `EpisodePlan`, then links the generated files to every shot that uses them. Generation is limited to two simultaneous jobs; partial successes and failures are returned explicitly.
 - `POST /api/v1/episodes/speech` sends one text line to ElevenLabs and saves the returned MP3 under `media/audio`.
 - `POST /api/v1/episodes/speech/batch` synthesizes shot narration and character dialogue in one batch. A single stable `narrator_voice_id` is reused across the whole episode, while each speaking character uses its own stable voice ID from `voice_assignments`. It preserves shot/line order and timing hints, with up to three concurrent synthesis requests.
 - Batch speech returns separate narration and dialogue audio tracks; it does not yet mix them into a single episode soundtrack or automatically align mouth shapes to audio.
@@ -321,3 +321,22 @@ Image generation is integrated as a separate, optional provider. Gemini remains 
 ```
 
 The workflow above is only a shortened shape example, not a complete runnable ComfyUI graph. Use the full workflow exported by your own ComfyUI installation; node IDs and model-loader nodes depend on the installed workflow. The service replaces only the specified prompt input(s), waits for completion, downloads the first generated image, and stores a normalized PNG plus preview under `media/assets`. The returned `file_url` can be supplied as an image asset to the existing animation pipeline (download the local media file name for `/episodes/animate-still`, or split/prepare transparent layers for `/episodes/animate-character`). ComfyUI must be running and reachable from the backend process. This integration does not generate video.
+
+
+## Generate an episode's visual asset pack in one request
+
+After `POST /api/v1/episodes/plan` returns an `EpisodePlan`, send that plan to `POST /api/v1/episodes/assets/generate-pack` together with the same ComfyUI API-format workflow and prompt node IDs used by `/episodes/images/generate`:
+
+```json
+{
+  "plan": { "...": "complete EpisodePlan returned by /episodes/plan" },
+  "workflow": { "...": "complete ComfyUI API-format workflow" },
+  "positive_node_id": "6",
+  "negative_node_id": "7",
+  "server_url": "http://127.0.0.1:8188",
+  "timeout_seconds": 240,
+  "include_locations": true
+}
+```
+
+The service builds the asset bible, generates one canonical reference image for each character and one reusable background per unique location, and returns a shot-to-asset mapping. It runs at most two image jobs concurrently. If individual generations fail, the response retains successful assets, reports failures, and leaves missing asset links out of the affected shots. The generated character references are model-sheet images, not automatically separated rig layers; skeletal animation still requires transparent body-part layers or further segmentation/rigging. Shot compositions are supplied as grounded prompts and asset links; fully automatic per-shot compositing is the next pipeline stage.

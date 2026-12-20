@@ -153,3 +153,45 @@ After creating a silent MP4 with an animation endpoint and mixing the soundtrack
 ```
 
 The endpoint copies the video stream, encodes the soundtrack as AAC, and produces a final MP4 under `media/renders`. The input video and soundtrack must already exist in the corresponding media directories.
+
+
+## Generate scene-specific sound effects automatically
+
+The episode plan includes timed SFX cues for audible actions. Send the complete plan to `POST /api/v1/episodes/sound-effects/generate` to generate the effects through ElevenLabs. The response returns one audio file per cue with its absolute start time in the episode timeline.
+
+```json
+{
+  "plan": {
+    "title": "The First Meeting",
+    "target_duration_seconds": 30,
+    "visual_style": "stylized 2D cartoon",
+    "characters": [
+      {
+        "id": "lina",
+        "name": "Lina",
+        "appearance_prompt": "A young cartoon explorer with a red jacket."
+      }
+    ],
+    "shots": [
+      {
+        "id": "shot-01",
+        "visual_prompt": "Lina walks along a forest path.",
+        "action": "Lina takes several careful steps over dry leaves.",
+        "duration_hint_seconds": 5,
+        "audio_cues": [
+          {
+            "kind": "sfx",
+            "description": "Close, crisp footsteps crunching dry leaves on a forest path, several steady steps, no voices, no music.",
+            "start_hint_seconds": 0.4,
+            "duration_hint_seconds": 2.5
+          }
+        ]
+      }
+    ]
+  },
+  "max_effects": 60,
+  "prompt_influence": 0.5
+}
+```
+
+The example shows the shape of one cue; use a complete valid EpisodePlan produced by `/episodes/plan` in real requests. Generated SFX files are saved in `media/audio`. Add the returned URLs and absolute `start_seconds` values to the audio-mix request with `track_type: "sfx"`. The supported sound design is intentionally limited to narrator, character dialogue and sound effects—no music.

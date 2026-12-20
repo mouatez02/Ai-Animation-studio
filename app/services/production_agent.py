@@ -16,7 +16,7 @@ OUTPUT CONTRACT
 Return one valid JSON object and no Markdown. The object must contain:
 title, logline, characters, shots, production_notes.
 Each character: id, name, role, appearance_prompt, voice_profile, personality.
-Each shot: id, location, visual_prompt, action, camera, character_ids, narration, narration_start_hint_seconds, dialogue, captions, audio_cues, duration_hint_seconds.
+Each shot: id, location, visual_prompt, action, camera, camera_motion, shot_type, character_ids, acting_cues, narration, narration_start_hint_seconds, dialogue, captions, audio_cues, duration_hint_seconds.
 Each dialogue item: character_id, text, delivery, start_hint_seconds.
 Each caption item: text, start_hint_seconds, end_hint_seconds.
 Each audio cue: kind (exactly "sfx"), description, start_hint_seconds, duration_hint_seconds.
@@ -28,7 +28,7 @@ STORY AND PACING
 - Every shot must advance the story or reveal character. Avoid repeating the same action or location description.
 - Write concise narrator narration for each shot to connect the story. Keep the narrator off-screen and do not put narrator lines in character dialogue.
 - Include dialogue in natural, speakable lines when the story benefits from it. Give each line to a character id that exists.
-- Include meaningful facial expressions, gestures, body movement, reactions, staging and camera changes.
+- Include meaningful facial expressions, gestures, body movement, reactions, staging and camera changes. For every visible character, provide an acting_cues item with character_id, screen_position (left/center/right), x and y normalized from -1 to 1, scale (0.2-2.5), facing (left/right/front), gaze (camera/left/right/up/down/other_character), expression (neutral/happy/sad/angry/surprised/afraid/curious), body_pose (standing/walking/running/sitting/waving/reacting/idle), gesture, and intensity (0-2). Use different positions and performances that fit the dialogue and story; do not place everyone at center. Set shot_type (wide/medium/close_up/extreme_close_up) and camera_motion (none/slow_zoom/pan_left/pan_right).
 - Add concise captions only when useful; do not use captions as a substitute for dialogue.
 - For every audible on-screen action, add a separate precisely described SFX cue with its start time and duration: footsteps, running, doors, impacts, object handling, water, weather, animal sounds, cloth movement or other motivated effects. Avoid generic ambience-only cues and avoid duplicating effects. Never add music or background score.
 - Keep character appearance, costume, colors, props, geography and screen direction consistent.
@@ -166,6 +166,44 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
                 character_ids.append(line["character_id"])
 
         duration = _first(item, "duration_hint_seconds", "duration_seconds", "duration", default=max(3, request.target_duration_seconds / max(len(shots), 1)))
+        raw_acting = _first(item, "acting_cues", "character_acting", "blocking", default=[])
+        acting_cues: list[dict[str, Any]] = []
+        if isinstance(raw_acting, list):
+            for cue in raw_acting:
+                if not isinstance(cue, dict):
+                    continue
+                cid = _text(_first(cue, "character_id", "character", "id"))
+                if cid not in valid_character_ids:
+                    continue
+                position = _text(_first(cue, "screen_position", "position"), "center").lower()
+                if position not in {"left", "center", "right"}:
+                    position = "center"
+                facing = _text(_first(cue, "facing", "direction"), "front").lower()
+                if facing not in {"left", "right", "front"}:
+                    facing = "front"
+                gaze = _text(_first(cue, "gaze", "look_at"), "camera").lower()
+                if gaze not in {"camera", "left", "right", "up", "down", "other_character"}:
+                    gaze = "camera"
+                expression = _text(_first(cue, "expression", "emotion"), "neutral").lower()
+                if expression not in {"neutral", "happy", "sad", "angry", "surprised", "afraid", "curious"}:
+                    expression = "neutral"
+                pose = _text(_first(cue, "body_pose", "pose"), "standing").lower()
+                if pose not in {"standing", "walking", "running", "sitting", "waving", "reacting", "idle"}:
+                    pose = "standing"
+                acting_cues.append({
+                    "character_id": cid,
+                    "screen_position": position,
+                    "x": max(-1, min(1, float(_first(cue, "x", "x_offset", default={"left": -0.55, "center": 0, "right": 0.55}[position])))),
+                    "y": max(-1, min(1, float(_first(cue, "y", "y_offset", default=0.15)))),
+                    "scale": max(0.2, min(2.5, float(_first(cue, "scale", default=0.85)))),
+                    "facing": facing,
+                    "gaze": gaze,
+                    "expression": expression,
+                    "body_pose": pose,
+                    "gesture": _text(_first(cue, "gesture", "action")),
+                    "intensity": max(0, min(2, float(_first(cue, "intensity", "motion_strength", default=0.8)))),
+                })
+
         normalized_shots.append({
             "id": shot_id,
             "location": _text(_first(item, "location", "setting", "environment")),
@@ -173,6 +211,9 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
             "action": _text(_first(item, "action", "movement", "performance"), visual)[:1000],
             "camera": _text(_first(item, "camera", "camera_direction", "framing"), "Medium shot with motivated camera movement"),
             "character_ids": character_ids or [default_character_id],
+            "acting_cues": acting_cues[:12],
+            "shot_type": _text(_first(item, "shot_type", "framing_type"), "medium").lower() if _text(_first(item, "shot_type", "framing_type"), "medium").lower() in {"wide", "medium", "close_up", "extreme_close_up"} else "medium",
+            "camera_motion": _text(_first(item, "camera_motion", "camera_move"), "none").lower() if _text(_first(item, "camera_motion", "camera_move"), "none").lower() in {"none", "slow_zoom", "pan_left", "pan_right"} else "none",
             "narration": _text(_first(item, "narration", "voiceover", "voice_over", "narrator_text"))[:1600],
             "narration_start_hint_seconds": _first(item, "narration_start_hint_seconds", "voiceover_start_seconds", default=0),
             "dialogue": dialogue[:30],
@@ -189,6 +230,9 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
             "action": "Introduce the story and protagonist.",
             "camera": "Wide establishing shot followed by a gentle push-in.",
             "character_ids": [default_character_id],
+            "acting_cues": [{"character_id": default_character_id, "screen_position": "center", "x": 0, "y": 0.15, "scale": 0.9, "facing": "front", "gaze": "camera", "expression": "curious", "body_pose": "idle", "gesture": "Introduce the setting with an attentive posture.", "intensity": 0.5}],
+            "shot_type": "wide",
+            "camera_motion": "slow_zoom",
             "narration": "A brief opening narration introduces the story and its setting.",
             "narration_start_hint_seconds": 0,
             "dialogue": [],

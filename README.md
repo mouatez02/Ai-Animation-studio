@@ -102,3 +102,38 @@ uvicorn app.main:app --reload
 ```
 
 Open http://127.0.0.1:8000/docs. Never commit or share `.env`.
+
+
+## Mix the episode soundtrack
+
+After generating the narration and dialogue with `/episodes/speech/batch`, send their returned media URLs to `POST /api/v1/episodes/audio/mix`. Add music, ambience and sound-effect MP3 files generated or uploaded into `media/audio` as additional tracks. Track start times are absolute seconds from the beginning of the episode.
+
+```json
+{
+  "title": "The First Meeting",
+  "duration_seconds": 30,
+  "normalize": true,
+  "tracks": [
+    {
+      "audio_url": "/media/audio/voice-narrator.mp3",
+      "start_seconds": 0,
+      "volume": 1,
+      "track_type": "narration"
+    },
+    {
+      "audio_url": "/media/audio/voice-lina.mp3",
+      "start_seconds": 4.5,
+      "volume": 1,
+      "track_type": "dialogue"
+    },
+    {
+      "audio_url": "/media/audio/forest-music.mp3",
+      "start_seconds": 0,
+      "volume": 0.22,
+      "track_type": "music"
+    }
+  ]
+}
+```
+
+The endpoint returns one MP3 soundtrack with the requested duration. Input audio files must already exist in the server's `media/audio` directory. This stage mixes supplied audio; automatic music/SFX generation and full video-plus-audio episode assembly remain separate upcoming stages.

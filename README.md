@@ -24,7 +24,7 @@ The agent should make sensible creative decisions itself. The user should not ha
 
 - FastAPI service and configuration.
 - LLM-backed episode planning endpoint: `POST /api/v1/episodes/plan`, with a showrunner prompt for story structure, pacing, dialogue, camera direction and audio cues.
-- Output normalization that maps common model variations (scene/shot naming, dialogue, subtitles and sound design) into the validated production schema.
+- Output normalization that maps common model variations (scene/shot naming, dialogue, subtitles and sound design) into the validated production schema.\n- Shot timing is scaled to cover the requested episode runtime while preserving relative pacing.\n- The legacy prototype agent now reads the same Gemini API key setting.\n- GitHub Actions CI runs the Python test suite and Ruff checks on pushes and pull requests.
 - Planning errors preserve the upstream provider diagnostic while redacting the API key.
 - Runtime capability report: `GET /api/v1/capabilities`, which distinguishes configured services from missing integrations.
 - Provider-neutral contracts for image generation, speech synthesis, audio generation and shot rendering.
@@ -51,13 +51,14 @@ Open http://127.0.0.1:8000/docs.
 
 ## Configure the planning model
 
-Copy `.env.example` to `.env` and set:
+Copy `.env.example` to `.env` and configure Gemini's OpenAI-compatible endpoint:
 
-    LLM_BASE_URL=
+    LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+    GEMINI_API_KEY=your_new_api_key
     LLM_API_KEY=
-    LLM_MODEL=
+    LLM_MODEL=the_exact_model_id_enabled_for_your_project
 
-Keep credentials out of Git. Without a configured LLM, the API returns a minimal fallback blueprint so the contract can still be tested.
+`GEMINI_API_KEY` takes precedence; `LLM_API_KEY` may remain empty. Keep `.env` out of Git and never share screenshots that reveal the key. The model ID must be available to your Google AI Studio project and quota. The capability endpoint confirms that settings are present; a real planning request is required to verify provider access.
 
 ## Plan an episode
 

@@ -47,6 +47,49 @@ class EpisodeProductionAgent:
                 data = json.loads(raw)
                 data["target_duration_seconds"] = request.target_duration_seconds
                 data["visual_style"] = request.visual_style
+
+                # Normalize common LLM variations into the strict production schema.
+                shots = data.get("shots", [])
+                for index, shot in enumerate(shots):
+                    if not isinstance(shot, dict):
+                        continue
+                    shot.setdefault("id", f"shot-{int(shot.get('shot_number', index + 1)):02d}")
+                    shot.pop("shot_number", None)
+                    if "visual_prompt" not in shot:
+                        shot["visual_prompt"] = (
+                            shot.pop("visual_description", None)
+                            or shot.pop("visual", None)
+                            or shot.pop("description", None)
+                            or request.brief
+                        )
+                    if isinstance(shot.get("captions"), str):
+                        shot["captions"] = [{"text": shot["captions"]}]
+                    elif isinstance(shot.get("captions"), list):
+                        shot["captions"] = [
+                            {"text": item} if isinstance(item, str) else item
+                            for item in shot["captions"]
+                        ]
+                    if isinstance(shot.get("audio_cues"), str):
+                        shot["audio_cues"] = [{"kind": "ambience", "description": shot["audio_cues"]}]
+                    elif isinstance(shot.get("audio_cues"), list):
+                        normalized_audio = []
+                        for cue in shot["audio_cues"]:
+                            if isinstance(cue, str):
+                                lower = cue.lower()
+                                kind = "music" if "music" in lower or "score" in lower else ("sfx" if "sound effect" in lower or "sfx" in lower else "ambience")
+                                normalized_audio.append({"kind": kind, "description": cue})
+                            else:
+                                normalized_audio.append(cue)
+                        shot["audio_cues"] = normalized_audio
+                    if isinstance(shot.get("dialogue"), str):
+                        shot["dialogue"] = []
+                    elif isinstance(shot.get("dialogue"), list):
+                        shot["dialogue"] = [
+                            {"character_id": item.get("character_id") or item.get("speaker_id") or (data.get("characters") or [{}])[0].get("id", "protagonist"),
+                             "text": item} if isinstance(item, str) else item
+                            for item in shot["dialogue"]
+                        ]
+
                 return EpisodePlan.model_validate(data)
         except (httpx.HTTPError, KeyError, IndexError, json.JSONDecodeError, ValueError) as exc:
             raise RuntimeError(f"Episode planning failed: {exc}") from exc

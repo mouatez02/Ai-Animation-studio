@@ -112,7 +112,7 @@ async def produce_episode_audio_with_lipsync(
                 voice_id=voice_id,
                 viseme_images=viseme_maps[line.character_id],
                 x=float(placement.get("x", 0)),
-                y=float(placement.get("y", 0)),
+                y=float(placement.get("y", -100)),
                 z_index=int(placement.get("z_index", 60)),
                 start_offset_seconds=round(offset + line.start_hint_seconds, 3),
             ))

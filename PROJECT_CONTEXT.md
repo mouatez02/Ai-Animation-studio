@@ -149,3 +149,12 @@ This file is the persistent project handoff. Treat live repository state and CI 
 
 - Adds reporting for overlapping subtitle cues and subtitle cues whose start timestamps move backwards relative to the preceding cue.
 - Overlaps are informational because simultaneous captions may be intentional. Out-of-order cues fail subtitle timing QC to catch timeline ordering mistakes.
+
+
+## 14. Episode plan integrity preflight
+
+- PR #35 merged: added `app/services/plan_integrity_qc.py` with a non-mutating structural report for episode plans.
+- Detects duplicate character and shot IDs, duplicate/unknown staged characters, acting cues without staged characters, dialogue speakers not staged, and dialogue/narration/caption timing beyond shot boundaries.
+- SFX cues extending past a shot are advisory warnings to preserve intentional sound bridges.
+- This service is a standalone preflight utility at this milestone; do not claim it is automatically enforced by the production pipeline until integration is implemented and tested.
+- PR: https://github.com/mouatez02/Ai-Animation-studio/pull/35. Merge commit: `6b43ffd81f6cc3f4303d986a6111212935414848`. Python CI and tests passed.

@@ -532,3 +532,26 @@ Example request:
 The six generated names are lina-mouth-rest.png, lina-mouth-open.png, lina-mouth-wide.png, lina-mouth-round.png, lina-mouth-closed.png and lina-mouth-teeth.png. Use them as the viseme_images values in /episodes/lip-sync/generate-aligned.
 
 These are generic procedural mouth shapes, not a full face generator. Their scale, position, outline and palette may need adjustment to match the character illustration. The generator does not alter the character's base image.
+
+
+### One-call character speech and mouth setup
+
+For a faster workflow, POST /api/v1/episodes/lip-sync/create generates the six procedural transparent mouth PNGs for a character, synthesizes the supplied line with ElevenLabs character timestamps, and returns the audio URL plus timed mouth cues and asset list in one response.
+
+Example:
+
+~~~json
+{
+  "character_id": "lina",
+  "text": "Hello! How are you?",
+  "voice_id": "YOUR_ELEVENLABS_VOICE_ID",
+  "style": "outlined_cartoon",
+  "width": 256,
+  "height": 128,
+  "x": 12,
+  "y": -85,
+  "z_index": 60
+}
+~~~
+
+This removes the manual six-image preparation step for a prototype character. It does not automatically identify the character's face coordinates or recolor the mouth to match the face; those details still need visual review.

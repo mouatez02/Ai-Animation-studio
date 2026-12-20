@@ -661,3 +661,10 @@ The cue artwork and frame-relative x/y position must already exist and be calibr
 The one-call `POST /api/v1/episodes/produce` pipeline now synthesizes each character dialogue line through the aligned ElevenLabs speech endpoint, creates six transparent mouth shapes once per character, and collects absolute episode-timeline viseme cues. Those cues are passed into the shot renderer, clipped to the shots where the character appears, and positioned relative to the AI-staged character center. Narration remains on the stable narrator voice path, while SFX are generated and mixed as before; no music is added.
 
 The full-production request accepts optional `mouth_positions` keyed by character ID. Each entry may contain `x`, `y`, and `z_index`; the default mouth offset is `x=0, y=-100` pixels relative to the character center. Calibrate these values for the generated character artwork because the current character cutout pipeline does not detect facial landmarks. The six viseme categories are approximate mappings from aligned written characters, not phoneme-level recognition, so review the result especially for Arabic speech and expressive acting.
+
+
+### Procedural eye and eyebrow expressions
+
+The shot renderer now turns non-neutral AI acting expressions (happy, sad, angry, surprised, afraid and curious) into transparent eye/eyebrow overlays. Each expression asset is generated once per character/expression and displayed for that character's shot. The eye/brow overlay sits behind the timed mouth/viseme overlay, so the mouth can continue changing while the expression remains stable for the shot.
+
+The existing `mouth_positions` map is also used as a calibration map for the facial overlays: `x` and `y` offset the face relative to the staged character center, and `z_index` controls overlay order. The eye/brow artwork is a procedural approximation and does not replace or edit the underlying face pixels; inspect its alignment and visual fit on each character. Expressions currently change between shots, not continuously within a shot.

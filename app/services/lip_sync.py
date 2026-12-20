@@ -110,3 +110,118 @@ def analyze_lip_sync(request: LipSyncRequest) -> dict:
         "cues": cues,
         "note": "This estimates mouth opening from audio amplitude; it is not phoneme/viseme recognition and does not infer exact lip shapes. Use the returned cues as face_cues in /episodes/animate-character.",
     }
+
+
+def _viseme_for_character(character: str) -> str:
+    """Approximate visible mouth shape from an aligned written character."""
+    char = character.lower()
+    if not char.isalpha():
+        return "rest"
+    if char in "bmp":
+        return "closed"
+    if char in "fv":
+        return "teeth"
+    if char in "ouw":
+        return "round"
+    if char in "iy":
+        return "wide"
+    if char in "ae":
+        return "open"
+    return "open"
+
+
+async def synthesize_aligned_visemes(request):
+    """Use ElevenLabs character alignment to time approximate viseme artwork."""
+    import base64
+    import uuid
+
+    import httpx
+
+    cfg = get_settings()
+    if not cfg.elevenlabs_api_key:
+        raise RuntimeError("ElevenLabs is not configured. Set ELEVENLABS_API_KEY in .env.")
+
+    # Validate every supplied overlay before spending a provider request.
+    asset_dir = (cfg.media_dir / "assets").resolve()
+    for viseme, filename in request.viseme_images.items():
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+\\.png", filename, re.IGNORECASE):
+            raise ValueError(f"Viseme '{viseme}' must reference a PNG filename.")
+        path = (asset_dir / filename).resolve()
+        if path.parent != asset_dir or not path.is_file():
+            raise ValueError(f"Viseme artwork not found inside media/assets: {filename}")
+
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{request.voice_id}/with-timestamps"
+    headers = {"xi-api-key": cfg.elevenlabs_api_key, "Accept": "application/json"}
+    payload = {"text": request.text, "model_id": request.model_id}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=15)) as client:
+            response = await client.post(
+                url,
+                params={"output_format": request.output_format},
+                headers=headers,
+                json=payload,
+            )
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"ElevenLabs aligned speech request failed: {type(exc).__name__}") from exc
+    if response.status_code >= 400:
+        detail = response.text[:600].replace(cfg.elevenlabs_api_key, "[REDACTED]")
+        raise RuntimeError(f"ElevenLabs aligned speech failed ({response.status_code}): {detail}")
+
+    try:
+        data = response.json()
+        audio_bytes = base64.b64decode(data["audio_base64"], validate=True)
+        alignment = data.get("normalized_alignment") or data.get("alignment") or {}
+        characters = alignment["characters"]
+        starts = alignment["character_start_times_seconds"]
+        ends = alignment["character_end_times_seconds"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError("ElevenLabs response did not contain valid audio and character alignment.") from exc
+    if not audio_bytes or not characters or len(characters) != len(starts) or len(starts) != len(ends):
+        raise RuntimeError("ElevenLabs returned empty or inconsistent character alignment.")
+
+    audio_dir = cfg.media_dir / "audio"
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    audio_name = f"aligned-{uuid.uuid4().hex[:12]}.mp3"
+    (audio_dir / audio_name).write_bytes(audio_bytes)
+
+    # Collapse character-level alignment into contiguous viseme runs.
+    cues = []
+    current_viseme = None
+    current_start = None
+    current_end = None
+    for char, start, end in zip(characters, starts, ends):
+        viseme = _viseme_for_character(char)
+        start = max(0.0, float(start))
+        end = max(start, float(end))
+        if current_viseme is None:
+            current_viseme, current_start, current_end = viseme, start, end
+        elif viseme == current_viseme and start <= current_end + 0.08:
+            current_end = max(current_end, end)
+        else:
+            if current_end > current_start:
+                cues.append({
+                    "kind": "mouth",
+                    "image_name": request.viseme_images[current_viseme],
+                    "start_time": round(request.start_offset_seconds + current_start, 3),
+                    "end_time": round(request.start_offset_seconds + current_end, 3),
+                    "x": request.x, "y": request.y, "z_index": request.z_index,
+                })
+            current_viseme, current_start, current_end = viseme, start, end
+    if current_viseme is not None and current_end > current_start:
+        cues.append({
+            "kind": "mouth",
+            "image_name": request.viseme_images[current_viseme],
+            "start_time": round(request.start_offset_seconds + current_start, 3),
+            "end_time": round(request.start_offset_seconds + current_end, 3),
+            "x": request.x, "y": request.y, "z_index": request.z_index,
+        })
+
+    duration = max(float(value) for value in ends)
+    return {
+        "audio_url": f"/media/audio/{audio_name}",
+        "duration_seconds": round(duration, 3),
+        "cue_count": len(cues),
+        "cues": cues,
+        "method": "ElevenLabs character timestamps mapped to six approximate viseme groups",
+        "note": "Character timing comes from the speech provider; viseme shape is approximated from written letters, not phonetic transcription. For best results, provide carefully aligned transparent artwork for each viseme.",
+    }

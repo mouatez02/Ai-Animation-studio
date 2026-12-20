@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -47,8 +48,7 @@ def _assets():
     )
 
 
-@pytest.mark.asyncio
-async def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch):
+def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch):
     calls = []
     plan = _plan()
     assets = _assets()
@@ -115,7 +115,7 @@ async def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkey
     monkeypatch.setattr(full_episode, "render_episode", assemble)
     monkeypatch.setattr(full_episode, "inspect_render", inspect)
 
-    result = await full_episode.produce_episode(_request())
+    result = asyncio.run(full_episode.produce_episode(_request()))
 
     assert calls == [
         "plan",
@@ -134,8 +134,7 @@ async def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkey
     assert result["sound_effect_count"] == 3
 
 
-@pytest.mark.asyncio
-async def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):
+def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):
     async def plan_episode(_episode):
         return _plan()
 
@@ -161,4 +160,4 @@ async def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch
     monkeypatch.setattr(full_episode, "produce_episode_audio_with_lipsync", should_not_run)
 
     with pytest.raises(RuntimeError, match="Pre-render visual asset QC failed"):
-        await full_episode.produce_episode(_request())
+        asyncio.run(full_episode.produce_episode(_request()))

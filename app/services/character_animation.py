@@ -1,5 +1,6 @@
 """Render articulated 2D characters from independently animated transparent PNG layers."""
 from pathlib import Path
+import math
 import shutil
 import subprocess
 import uuid
@@ -37,10 +38,21 @@ def _compose_character_frame(layer_images, request, time_value):
         x, y, rotation, scale = _sample_keyframes(layer.keyframes, time_value)
         new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
         transformed = image.resize(new_size, Image.Resampling.LANCZOS)
+        pivot_x = layer.pivot_x * new_size[0]
+        pivot_y = layer.pivot_y * new_size[1]
         if rotation:
             transformed = transformed.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
-        px = round((WIDTH - transformed.width) / 2 + x)
-        py = round((HEIGHT - transformed.height) / 2 + y)
+            angle = rotation * 3.141592653589793 / 180
+            dx = pivot_x - new_size[0] / 2
+            dy = pivot_y - new_size[1] / 2
+            rotated_pivot_x = transformed.width / 2 + dx * math.cos(angle) + dy * math.sin(angle)
+            rotated_pivot_y = transformed.height / 2 - dx * __import__("math").sin(angle) + dy * __import__("math").cos(angle)
+        else:
+            rotated_pivot_x, rotated_pivot_y = pivot_x, pivot_y
+        target_x = WIDTH / 2 + x
+        target_y = HEIGHT / 2 + y
+        px = round(target_x - rotated_pivot_x)
+        py = round(target_y - rotated_pivot_y)
         canvas.paste(transformed, (px, py), transformed)
     return canvas.convert("RGB")
 

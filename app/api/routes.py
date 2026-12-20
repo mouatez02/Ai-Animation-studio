@@ -1,4 +1,6 @@
 from fastapi import APIRouter, HTTPException
+from app.models.production import EpisodeRequest, EpisodePlan
+from app.services.production_agent import EpisodeProductionAgent
 from app.models.schemas import RenderRequest, RenderResponse
 from app.services.agent import AnimationAgent, demo_spec
 from app.services.renderer import render_video
@@ -8,6 +10,13 @@ router = APIRouter()
 def response_for(spec):
     path = render_video(spec)
     return RenderResponse(title=spec.title, media_url=f'/media/{path.name}', duration_seconds=spec.duration_seconds, scene_count=len(spec.scenes))
+
+@router.post('/episodes/plan', response_model=EpisodePlan)
+async def plan_episode(request: EpisodeRequest):
+    try:
+        return await EpisodeProductionAgent().plan(request)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 @router.post('/projects/render', response_model=RenderResponse)
 async def render(request: RenderRequest):

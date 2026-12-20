@@ -11,6 +11,7 @@ from app.services.episode_audio import produce_episode_audio_with_lipsync
 from app.services.episode_render import render_episode
 from app.models.render_quality import RenderQualityRequest
 from app.services.render_quality import inspect_render
+from app.services.visual_asset_qc import inspect_episode_visual_assets
 
 
 async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
@@ -38,6 +39,10 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         source_name = asset.file_url.rsplit("/", 1)[-1]
         cutout = remove_image_background(source_name)
         cutouts[asset.asset_id] = cutout["file_url"].rsplit("/", 1)[-1]
+
+    visual_qc = inspect_episode_visual_assets(plan, assets, cutouts)
+    if not visual_qc["passed"]:
+        raise RuntimeError("Pre-render visual asset QC failed: " + "; ".join(visual_qc["failures"][:8]))
 
     audio = await produce_episode_audio_with_lipsync(
         plan,
@@ -109,6 +114,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         "duration_seconds": final["duration_seconds"],
         "resolution": final["resolution"],
         "quality_check": quality,
+        "visual_asset_check": visual_qc,
         "notes": [
             "This pipeline requires ComfyUI, ElevenLabs, FFmpeg and the optional rembg[cpu] package.",
             "Character cutouts are automatically extracted from generated character reference images; inspect cutout quality.",

@@ -33,14 +33,18 @@ def _sample_keyframes(keyframes, time_value):
 def _apply_motion_preset(layer, values, time_value):
     x, y, rotation, scale = values
     strength = layer.motion_strength
+    motion_time = time_value * layer.motion_speed
+    phase = layer.motion_phase
     if layer.motion_preset == "wave":
-        rotation += math.sin(2 * math.pi * 1.5 * time_value) * 28 * strength
+        rotation += math.sin(2 * math.pi * 1.5 * motion_time + phase) * 28 * strength
     elif layer.motion_preset == "walk":
-        rotation += math.sin(2 * math.pi * 2.0 * time_value) * 22 * strength
-        y += abs(math.sin(2 * math.pi * 2.0 * time_value)) * 5 * strength
+        gait = 2 * math.pi * 1.8 * motion_time + phase
+        rotation += math.sin(gait) * 24 * strength
+        y += (0.5 - 0.5 * math.cos(2 * gait)) * 5 * strength
+        x += math.sin(gait) * 2 * strength
     elif layer.motion_preset == "idle":
-        y += math.sin(2 * math.pi * 0.8 * time_value) * 3 * strength
-        rotation += math.sin(2 * math.pi * 0.8 * time_value) * 2 * strength
+        y += math.sin(2 * math.pi * 0.8 * motion_time + phase) * 3 * strength
+        rotation += math.sin(2 * math.pi * 0.8 * motion_time + phase) * 2 * strength
     return x, y, rotation, scale
 
 

@@ -4,7 +4,7 @@ from app.models.production import EpisodeRequest, EpisodePlan
 from app.models.assets import EpisodeAssetPack
 from app.models.character_animation import LayeredCharacterRequest
 from app.models.speech import SpeechRequest, SpeechResponse, EpisodeSpeechRequest, EpisodeSpeechResponse, AudioMixRequest, AudioMixResponse, VideoAudioMuxRequest, VideoAudioMuxResponse
-from app.models.sound_effects import EpisodeSfxRequest, EpisodeSfxResponse
+from app.models.sound_effects import EpisodeSfxRequest, EpisodeSfxResponse, EpisodeAudioProductionRequest, EpisodeAudioProductionResponse
 from app.models.schemas import RenderRequest, RenderResponse
 from app.models.capabilities import CapabilityReport
 from app.services.asset_planner import build_asset_pack
@@ -14,6 +14,7 @@ from app.services.character_animation import render_layered_character
 from app.services.speech import synthesize_with_elevenlabs, synthesize_episode_dialogue
 from app.services.audio_mixer import mix_episode_audio, mux_video_with_audio
 from app.services.sound_effects import generate_episode_sound_effects
+from app.services.episode_audio import produce_episode_audio
 from app.services.production_agent import EpisodeProductionAgent
 from app.services.agent import AnimationAgent, demo_spec
 from app.services.renderer import render_video
@@ -181,5 +182,23 @@ async def generate_episode_sfx(request: EpisodeSfxRequest):
             effect_count=len(tracks),
             audio_tracks=tracks,
         )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+
+@router.post("/episodes/audio/produce", response_model=EpisodeAudioProductionResponse)
+async def produce_complete_episode_audio(request: EpisodeAudioProductionRequest):
+    try:
+        return await produce_episode_audio(
+            request.plan,
+            request.voice_assignments,
+            narrator_voice_id=request.narrator_voice_id,
+            max_effects=request.max_effects,
+            prompt_influence=request.prompt_influence,
+            normalize=request.normalize,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

@@ -1,4 +1,5 @@
 from app.models.production import EpisodePlan, EpisodeRequest, ShotPlan
+from app.services.asset_planner import build_asset_pack
 from app.services.production_agent import EpisodeProductionAgent, normalize_plan
 from app.services.provider_registry import get_capability_report
 
@@ -106,3 +107,43 @@ def test_normalize_plan_scales_shot_timing_to_episode_runtime():
     plan = EpisodePlan.model_validate(normalize_plan(raw, request))
     assert round(sum(shot.duration_hint_seconds for shot in plan.shots), 2) == 60
     assert any("normalized to the requested episode runtime" in note for note in plan.production_notes)
+
+
+
+def test_asset_pack_reuses_character_and_location_assets_across_shots():
+    plan = EpisodePlan(
+        title="The Hidden Door",
+        logline="A girl finds a magical door.",
+        target_duration_seconds=30,
+        visual_style="expressive 2D cartoon",
+        characters=[{
+            "id": "lina",
+            "name": "Lina",
+            "role": "Hero",
+            "appearance_prompt": "A girl with a red coat and dark braid.",
+            "voice_profile": "Curious bright voice",
+            "personality": "Brave and curious",
+        }],
+        shots=[
+            {
+                "id": "shot-01",
+                "location": "Moonlit forest",
+                "visual_prompt": "Lina sees a glowing door.",
+                "character_ids": ["lina"],
+                "duration_hint_seconds": 10,
+            },
+            {
+                "id": "shot-02",
+                "location": "Moonlit forest",
+                "visual_prompt": "Lina opens the glowing door.",
+                "character_ids": ["lina"],
+                "duration_hint_seconds": 20,
+            },
+        ],
+    )
+    pack = build_asset_pack(plan)
+    assert len(pack.characters) == 1
+    assert len(pack.locations) == 1
+    assert pack.shot_briefs[0].asset_ids == pack.shot_briefs[1].asset_ids
+    assert "canonical design reference" in pack.characters[0].continuity_notes[0]
+    assert len(pack.shot_briefs) == 2

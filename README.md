@@ -831,3 +831,6 @@ The mixer uses FFmpeg sidechain compression with a fixed speech-keyed attack/rel
 ### Per-effect sound design controls
 
 Each planned `audio_cues` entry can specify `volume` (0–2, default 0.8), `fade_in_seconds` and `fade_out_seconds` (both default 0). These settings are preserved from the shot plan through sound-effect generation into the final FFmpeg mix, allowing quiet ambience, prominent one-shot effects, and softer effect tails without changing dialogue or character voice levels. Fade durations cannot exceed the effect duration. The episode soundtrack remains voice, narration and sound effects only; no background music is added.
+
+
+Sound-effect cue offsets are authored relative to their shot's duration hint. When the episode planner normalizes shot lengths to the target runtime, each cue's local start offset is scaled by the same shot-specific factor before it is placed on the absolute episode timeline. This keeps effects synchronized with the rendered shot timing when the overall episode duration differs from the sum of authored shot durations.

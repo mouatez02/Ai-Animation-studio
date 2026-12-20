@@ -1,6 +1,5 @@
 """Safe local preparation for generated or user-supplied visual assets."""
 from io import BytesIO
-from pathlib import Path
 import re
 import uuid
 

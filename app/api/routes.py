@@ -2,7 +2,6 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 
 from app.models.production import EpisodeRequest, EpisodePlan
 from app.models.assets import EpisodeAssetPack
-from app.models.image_generation import EpisodeImageGenerationRequest, EpisodeImageGenerationResponse
 from app.models.character_animation import LayeredCharacterRequest
 from app.models.speech import SpeechRequest, SpeechResponse, EpisodeSpeechRequest, EpisodeSpeechResponse, AudioMixRequest, AudioMixResponse, VideoAudioMuxRequest, VideoAudioMuxResponse
 from app.models.sound_effects import EpisodeSfxRequest, EpisodeSfxResponse, EpisodeAudioProductionRequest, EpisodeAudioProductionResponse
@@ -10,7 +9,6 @@ from app.models.schemas import RenderRequest, RenderResponse
 from app.models.episode_render import EpisodeRenderRequest, EpisodeRenderResponse
 from app.models.capabilities import CapabilityReport
 from app.services.asset_planner import build_asset_pack
-from app.services.image_generation import generate_episode_images
 from app.services.asset_processor import prepare_image_asset
 from app.services.animation_engine import render_image_motion
 from app.services.character_animation import render_layered_character
@@ -229,12 +227,3 @@ def render_code_driven_scene(request: VectorSceneRequest):
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-
-@router.post("/episodes/images/generate", response_model=EpisodeImageGenerationResponse)
-async def generate_episode_visuals(request: EpisodeImageGenerationRequest):
-    try:
-        return await generate_episode_images(request)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc

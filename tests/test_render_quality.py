@@ -19,6 +19,16 @@ def _configure(monkeypatch, tmp_path, probe_stdout, frame_bytes):
             return type("ProbeResult", (), {
                 "returncode": 0, "stderr": "", "stdout": probe_stdout
             })()
+        if "-af" in command:
+            return type("AudioResult", (), {
+                "returncode": 0,
+                "stderr": b"mean_volume: -18.0 dB\nmax_volume: -0.5 dB\n",
+                "stdout": b"",
+            })()
+        if "-f" in command and "null" in command:
+            return type("DecodeResult", (), {
+                "returncode": 0, "stderr": b"", "stdout": b""
+            })()
         return type("FrameResult", (), {
             "returncode": 0, "stderr": b"", "stdout": frame_bytes
         })()
@@ -112,7 +122,7 @@ def test_audio_peak_clipping_and_silence_are_reported(monkeypatch, tmp_path):
     original_run = render_quality.subprocess.run
     def fake_run(command, **kwargs):
         if "-af" in command:
-            return type("AudioResult", (), {"returncode": 0, "stderr": b"mean_volume: -12.5 dB\\nmax_volume: 0.2 dB\\nsilence_start: 4.0\\nsilence_end: 6.5 | silence_duration: 2.5\\n"})()
+            return type("AudioResult", (), {"returncode": 0, "stderr": b"mean_volume: -12.5 dB\nmax_volume: 0.2 dB\nsilence_start: 4.0\nsilence_end: 6.5 | silence_duration: 2.5\n"})()
         return original_run(command, **kwargs)
     monkeypatch.setattr(render_quality.subprocess, "run", fake_run)
     report = render_quality.inspect_render(RenderQualityRequest(video_url="/media/renders/episode.mp4"))

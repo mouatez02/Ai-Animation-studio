@@ -195,3 +195,10 @@ The episode plan includes timed SFX cues for audible actions. Send the complete 
 ```
 
 The example shows the shape of one cue; use a complete valid EpisodePlan produced by `/episodes/plan` in real requests. Generated SFX files are saved in `media/audio`. Add the returned URLs and absolute `start_seconds` values to the audio-mix request with `track_type: "sfx"`. The supported sound design is intentionally limited to narrator, character dialogue and sound effects—no music.
+
+
+## One-call episode audio production
+
+Use `POST /api/v1/episodes/audio/produce` to synthesize the narrator and character dialogue, generate every planned SFX cue, and mix all resulting tracks into one MP3. This is the preferred audio workflow when the episode plan is ready. Provide the plan, one stable narrator voice ID and a voice ID for each speaking character. No music is generated or mixed.
+
+The response reports the final MP3 URL, episode duration, voice-track count and SFX count. The final MP4 can then be created with `/episodes/audio/mux` by combining this MP3 with a rendered episode video.

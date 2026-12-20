@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_api_key: str = ""
     gemini_api_key: str = ""
+    gemini_image_model: str = ""
     llm_model: str = ""
     llm_timeout_seconds: float = 60
     elevenlabs_api_key: str = ""

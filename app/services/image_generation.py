@@ -1,7 +1,6 @@
 """Local ComfyUI image-generation adapter using its HTTP API."""
 import asyncio
 from copy import deepcopy
-from io import BytesIO
 from urllib.parse import urljoin
 
 import httpx

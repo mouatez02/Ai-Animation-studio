@@ -45,7 +45,7 @@ def get_capability_report() -> CapabilityReport:
     if not piper_ready:
         steps.append("Optional: install Piper and set PIPER_VOICE_MODEL to a compatible downloaded voice model.")
     steps.append("ElevenLabs handles speech and SFX; no music generation is part of this product.")
-    steps.append("Connect episode shot plans to the procedural vector scene renderer and extend its character rig and scene library.")
+    steps.append("Start local ComfyUI and provide an API-format workflow to POST /api/v1/episodes/images/generate; then pass saved images to the still or character animation endpoints.")
     if not ffmpeg_ready:
         steps.append("Install FFmpeg and make sure its executable is available on PATH for MP4 assembly.")
 
@@ -59,7 +59,7 @@ def get_capability_report() -> CapabilityReport:
     return CapabilityReport(
         planning=_cap("OpenAI-compatible chat completion", "ready" if has_llm else "not_configured",
                       "LLM credentials and model are configured." if has_llm else "No LLM endpoint is configured; the planner uses its minimal fallback."),
-        image_generation=_cap("Procedural 2D vector renderer", "ready", "Scenes are drawn locally from vector primitives and animated in code; no image-generation provider is required."),
+        image_generation=_cap("ComfyUI (local image generation)", "not_configured", "Optional local image generation. Start ComfyUI and submit an API-format workflow to /episodes/images/generate; generated images are normalized into the asset library."),
         speech_generation=speech_provider,
         audio_generation=_cap("ElevenLabs Sound Effects", "ready" if elevenlabs_ready else "not_configured", "Story-specific SFX generation is configured; music is intentionally excluded." if elevenlabs_ready else "Set ELEVENLABS_API_KEY to enable story-specific sound effects."),
         animation_rendering=_cap("Pillow + FFmpeg vector renderer", "ready" if ffmpeg_ready else "missing_dependency", "Procedural vector scenes can be rendered locally." if ffmpeg_ready else "Install FFmpeg to encode rendered scenes as MP4."),

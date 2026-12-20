@@ -1,0 +1,114 @@
+"""Assemble pre-rendered shot clips and timed captions into an episode MP4."""
+from pathlib import Path
+import shutil
+import subprocess
+import uuid
+
+from app.core.config import get_settings
+from app.models.episode_render import EpisodeRenderRequest
+
+
+def _srt_time(seconds: float) -> str:
+    milliseconds = max(0, round(seconds * 1000))
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    whole_seconds, millis = divmod(remainder, 1000)
+    return f"{hours:02}:{minutes:02}:{whole_seconds:02},{millis:03}"
+
+
+def _write_srt(request: EpisodeRenderRequest, path: Path) -> None:
+    blocks: list[str] = []
+    offset = 0.0
+    index = 1
+    for shot in request.shots:
+        for cue in shot.captions:
+            start = offset + cue.start_hint_seconds
+            end = offset + cue.end_hint_seconds
+            # SRT is plain text; remove line breaks that could corrupt cue boundaries.
+            caption = " ".join(cue.text.replace("\r", " ").replace("\n", " ").split())
+            blocks.append(f"{index}\n{_srt_time(start)} --> {_srt_time(end)}\n{caption}")
+            index += 1
+        offset += shot.duration_seconds
+    path.write_text("\n\n".join(blocks) + ("\n" if blocks else ""), encoding="utf-8")
+
+
+def render_episode(request: EpisodeRenderRequest) -> dict:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("FFmpeg was not found. Install FFmpeg and add it to PATH.")
+
+    media_dir = get_settings().media_dir.resolve()
+    render_dir = (media_dir / "renders").resolve()
+    render_dir.mkdir(parents=True, exist_ok=True)
+    shot_paths: list[Path] = []
+    for shot in request.shots:
+        filename = shot.video_url.rsplit("/", 1)[-1]
+        path = (render_dir / filename).resolve()
+        if path.parent != render_dir or not path.is_file():
+            raise ValueError(f"Rendered shot does not exist: {filename}")
+        shot_paths.append(path)
+
+    audio_path = None
+    if request.audio_url:
+        audio_dir = (media_dir / "audio").resolve()
+        audio_name = request.audio_url.rsplit("/", 1)[-1]
+        audio_path = (audio_dir / audio_name).resolve()
+        if audio_path.parent != audio_dir or not audio_path.is_file():
+            raise ValueError(f"Episode soundtrack does not exist: {audio_name}")
+
+    safe_title = "".join(c if c.isalnum() or c in "-_" else "-" for c in request.title).strip("-_")[:48] or "episode"
+    token = uuid.uuid4().hex[:10]
+    output_name = f"episode-{safe_title}-{token}.mp4"
+    output_path = render_dir / output_name
+    subtitle_dir = (media_dir / "captions").resolve()
+    subtitle_dir.mkdir(parents=True, exist_ok=True)
+    subtitle_name = f"episode-{safe_title}-{token}.srt"
+    subtitle_path = subtitle_dir / subtitle_name
+    concat_path = render_dir / f".concat-{token}.txt"
+
+    # The concat demuxer joins clips in order; the output filter normalizes
+    # frame size, frame rate and pixel format for broad MP4 compatibility.
+    def concat_quote(path: Path) -> str:
+        return str(path).replace("\\", "/").replace("'", "'\\''")
+
+    concat_path.write_text(
+        "".join(f"file '{concat_quote(path)}'\n" for path in shot_paths),
+        encoding="utf-8",
+    )
+    duration = sum(shot.duration_seconds for shot in request.shots)
+    command = [
+        ffmpeg, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+        "-i", str(concat_path),
+    ]
+    if audio_path:
+        command.extend(["-i", str(audio_path)])
+    command.extend([
+        "-map", "0:v:0",
+        "-vf", f"scale={request.width}:{request.height}:force_original_aspect_ratio=decrease,"
+               f"pad={request.width}:{request.height}:(ow-iw)/2:(oh-ih)/2,fps={request.fps},format=yuv420p",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+        "-t", f"{duration:.3f}",
+    ])
+    if audio_path:
+        command.extend(["-map", "1:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"])
+    else:
+        command.append("-an")
+    command.extend(["-movflags", "+faststart", str(output_path)])
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+    finally:
+        concat_path.unlink(missing_ok=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"FFmpeg episode assembly failed: {result.stderr[-1800:]}")
+
+    _write_srt(request, subtitle_path)
+    return {
+        "title": request.title,
+        "video_url": f"/media/renders/{output_name}",
+        "subtitle_url": f"/media/captions/{subtitle_name}",
+        "duration_seconds": round(duration, 3),
+        "shot_count": len(request.shots),
+        "fps": request.fps,
+        "resolution": f"{request.width}x{request.height}",
+        "audio_included": audio_path is not None,
+    }

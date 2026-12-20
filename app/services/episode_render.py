@@ -82,7 +82,7 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
         filters = []
         for index in range(len(shot_paths)):
             filters.append(
-                f"[{index}:v:0]settb=AVTB,setpts=PTS-STARTPTS,"
+                f"[{index}:v:0]trim=duration={request.shots[index].duration_seconds:.3f},settb=AVTB,setpts=PTS-STARTPTS,"
                 f"fps={request.fps},scale={request.width}:{request.height}:force_original_aspect_ratio=decrease,"
                 f"pad={request.width}:{request.height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p[v{index}]"
             )

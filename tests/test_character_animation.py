@@ -102,3 +102,36 @@ def test_rotation_keeps_configured_pivot_fixed():
     layer = Image.new("RGBA", (10, 30), (255, 0, 0, 255))
     frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
     assert frame.getpixel((640, 365)) == (255, 0, 0)
+
+
+def test_wave_motion_changes_layer_rotation():
+    from app.services.character_animation import _apply_motion_preset
+
+    request = LayeredCharacterRequest.model_validate({
+        "layers": [{
+            "name": "right_arm",
+            "image_name": "arm.png",
+            "motion_preset": "wave",
+            "keyframes": [{"time": 0}],
+        }],
+    })
+    values = _apply_motion_preset(request.layers[0], (0, 0, 0, 1), 1 / 6)
+    assert values[2] == pytest.approx(28)
+
+
+def test_idle_motion_is_bounded_and_deterministic():
+    from app.services.character_animation import _apply_motion_preset
+
+    request = LayeredCharacterRequest.model_validate({
+        "layers": [{
+            "name": "body",
+            "image_name": "body.png",
+            "motion_preset": "idle",
+            "keyframes": [{"time": 0}],
+        }],
+    })
+    first = _apply_motion_preset(request.layers[0], (0, 0, 0, 1), 0.5)
+    second = _apply_motion_preset(request.layers[0], (0, 0, 0, 1), 0.5)
+    assert first == second
+    assert abs(first[1]) <= 3
+    assert abs(first[2]) <= 2

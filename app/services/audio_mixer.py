@@ -33,7 +33,8 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
         command.extend(["-i", str(path)])
 
     filters = []
-    labels = []\n    labels_by_type = {"narration": [], "dialogue": [], "music": [], "sfx": []}
+    labels = []
+    labels_by_type = {"narration": [], "dialogue": [], "music": [], "sfx": []}
     for index, track in enumerate(request.tracks):
         label = f"a{index}"
         delay_ms = round(track.start_seconds * 1000)
@@ -55,7 +56,8 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
             f"atrim=0:{request.duration_seconds:.3f}",
         ])
         filters.append(f"[{index}:a]{','.join(chain)}[{label}]")
-        labels.append(f"[{label}]")\n        labels_by_type[track.track_type].append(f"[{label}]")
+        labels.append(f"[{label}]")
+        labels_by_type[track.track_type].append(f"[{label}]")
 
     voice_labels = labels_by_type["narration"] + labels_by_type["dialogue"]
     music_labels = labels_by_type["music"]

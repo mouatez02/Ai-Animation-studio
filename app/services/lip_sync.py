@@ -144,7 +144,7 @@ async def synthesize_aligned_visemes(request):
     # Validate every supplied overlay before spending a provider request.
     asset_dir = (cfg.media_dir / "assets").resolve()
     for viseme, filename in request.viseme_images.items():
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+\\.png", filename, re.IGNORECASE):
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+\.png", filename, re.IGNORECASE):
             raise ValueError(f"Viseme '{viseme}' must reference a PNG filename.")
         path = (asset_dir / filename).resolve()
         if path.parent != asset_dir or not path.is_file():

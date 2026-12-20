@@ -29,7 +29,7 @@ class CharacterLayer(BaseModel):
     facing: Literal["left", "right"] = "right"
     motion_preset: Literal["none", "wave", "walk", "run", "idle"] = "none"
     pose_preset: Literal["none", "standing", "sitting", "bending", "kneeling", "lying"] = "none"
-    pose_role: Literal["other", "torso", "head", "left_arm", "right_arm", "left_leg", "right_leg"] = "other"
+    pose_role: Literal["other", "torso", "head", "eyes", "left_arm", "right_arm", "left_leg", "right_leg"] = "other"
     pose_strength: float = Field(default=1, ge=0, le=1)
     pose_keyframes: list[PoseKeyframe] = Field(default_factory=list, max_length=100)
     motion_strength: float = Field(default=1, ge=0, le=2)
@@ -116,6 +116,22 @@ class HeadOrientationCue(BaseModel):
         return self
 
 
+class EyeGazeCue(BaseModel):
+    """Move an explicitly designated eye artwork layer during a timed gaze cue."""
+    layer: str = Field(min_length=1, max_length=80)
+    start_time: float = Field(ge=0, le=30)
+    end_time: float = Field(gt=0, le=30)
+    x: float = Field(default=0, ge=-30, le=30, description="Horizontal eye-art offset in pixels.")
+    y: float = Field(default=0, ge=-20, le=20, description="Vertical eye-art offset in pixels.")
+    easing: Literal["linear", "ease_in_out"] = "ease_in_out"
+
+    @model_validator(mode="after")
+    def validate_gaze_interval(self):
+        if self.end_time <= self.start_time:
+            raise ValueError("Eye gaze end_time must be greater than start_time.")
+        return self
+
+
 class LayeredCharacterRequest(BaseModel):
     duration_seconds: float = Field(default=5, ge=1, le=30)
     fps: int = Field(default=24, ge=12, le=30)
@@ -125,6 +141,7 @@ class LayeredCharacterRequest(BaseModel):
     interaction_cues: list[CharacterInteractionCue] = Field(default_factory=list, max_length=100)
     facing_cues: list[CharacterFacingCue] = Field(default_factory=list, max_length=100)
     head_orientation_cues: list[HeadOrientationCue] = Field(default_factory=list, max_length=100)
+    eye_gaze_cues: list[EyeGazeCue] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def validate_timeline(self):
@@ -186,6 +203,17 @@ class LayeredCharacterRequest(BaseModel):
             for other in self.head_orientation_cues[index + 1:]:
                 if cue.layer == other.layer and max(cue.start_time, other.start_time) < min(cue.end_time, other.end_time):
                     raise ValueError("Head orientation cues for the same layer cannot overlap.")
+        for cue in self.eye_gaze_cues:
+            if cue.end_time > self.duration_seconds:
+                raise ValueError("Eye gaze cue cannot exceed duration_seconds.")
+            if cue.layer not in by_name:
+                raise ValueError(f"Unknown eye gaze layer: {cue.layer}")
+            if by_name[cue.layer].pose_role != "eyes":
+                raise ValueError("Eye gaze cue must target a layer with pose_role='eyes'.")
+        for index, cue in enumerate(self.eye_gaze_cues):
+            for other in self.eye_gaze_cues[index + 1:]:
+                if cue.layer == other.layer and max(cue.start_time, other.start_time) < min(cue.end_time, other.end_time):
+                    raise ValueError("Eye gaze cues for the same layer cannot overlap.")
         for cue in self.face_cues:
             if cue.end_time > self.duration_seconds:
                 raise ValueError("Face overlay cue cannot exceed duration_seconds.")

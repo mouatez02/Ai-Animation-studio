@@ -50,3 +50,54 @@ def test_lip_sync_request_accepts_absolute_episode_offset():
         start_offset_seconds=12.5,
     )
     assert request.start_offset_seconds == 12.5
+
+
+from app.services.lip_sync import _viseme_for_character
+
+
+@pytest.mark.parametrize(
+    ("character", "expected"),
+    [
+        ("a", "open"),
+        ("e", "open"),
+        ("i", "wide"),
+        ("o", "round"),
+        ("u", "round"),
+        ("m", "closed"),
+        ("b", "closed"),
+        ("f", "teeth"),
+        (" ", "rest"),
+        (",", "rest"),
+    ],
+)
+def test_character_alignment_maps_to_viseme_groups(character, expected):
+    assert _viseme_for_character(character) == expected
+
+
+def test_aligned_viseme_request_requires_six_viseme_assets():
+    from app.models.lip_sync import AlignedSpeechLipSyncRequest
+
+    with pytest.raises(ValueError, match="exactly"):
+        AlignedSpeechLipSyncRequest(
+            text="Hello",
+            voice_id="voice-1",
+            viseme_images={"open": "open.png"},
+        )
+
+
+def test_aligned_viseme_request_accepts_complete_asset_set():
+    from app.models.lip_sync import AlignedSpeechLipSyncRequest
+
+    request = AlignedSpeechLipSyncRequest(
+        text="Hello",
+        voice_id="voice-1",
+        viseme_images={
+            "rest": "rest.png",
+            "open": "open.png",
+            "wide": "wide.png",
+            "round": "round.png",
+            "closed": "closed.png",
+            "teeth": "teeth.png",
+        },
+    )
+    assert request.model_id == "eleven_multilingual_v2"

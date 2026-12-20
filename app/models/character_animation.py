@@ -1,4 +1,4 @@
-"""Validated layered-character animation request models."""
+"""Validated layered-character animation and timed facial overlay models."""
 from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
@@ -29,11 +29,31 @@ class CharacterLayer(BaseModel):
         return self
 
 
+class FaceOverlayCue(BaseModel):
+    """A transparent expression or mouth artwork displayed during a time interval."""
+    kind: Literal["expression", "mouth"]
+    image_name: str = Field(min_length=1, max_length=180)
+    start_time: float = Field(ge=0, le=30)
+    end_time: float = Field(gt=0, le=30)
+    x: float = Field(default=0, ge=-640, le=640, description="Overlay center relative to frame center.")
+    y: float = Field(default=0, ge=-360, le=360, description="Overlay center relative to frame center.")
+    z_index: int = Field(default=50, ge=-100, le=100)
+
+    @model_validator(mode="after")
+    def validate_interval(self):
+        if self.end_time <= self.start_time:
+            raise ValueError("Face overlay end_time must be greater than start_time.")
+        if "/" in self.image_name or "\\" in self.image_name or self.image_name in {".", ".."}:
+            raise ValueError("image_name must be a filename inside the assets directory.")
+        return self
+
+
 class LayeredCharacterRequest(BaseModel):
     duration_seconds: float = Field(default=5, ge=1, le=30)
     fps: int = Field(default=24, ge=12, le=30)
     background: Literal["transparent", "white"] = "transparent"
     layers: list[CharacterLayer] = Field(min_length=1, max_length=20)
+    face_cues: list[FaceOverlayCue] = Field(default_factory=list, max_length=300)
 
     @model_validator(mode="after")
     def validate_timeline(self):
@@ -42,4 +62,12 @@ class LayeredCharacterRequest(BaseModel):
                 raise ValueError("Keyframe time cannot exceed duration_seconds.")
             if "/" in layer.image_name or "\\" in layer.image_name or layer.image_name in {".", ".."}:
                 raise ValueError("image_name must be a filename inside the assets directory.")
+        for cue in self.face_cues:
+            if cue.end_time > self.duration_seconds:
+                raise ValueError("Face overlay cue cannot exceed duration_seconds.")
+        for kind in ("expression", "mouth"):
+            cues = sorted((cue for cue in self.face_cues if cue.kind == kind), key=lambda cue: cue.start_time)
+            for previous, current in zip(cues, cues[1:]):
+                if current.start_time < previous.end_time:
+                    raise ValueError(f"{kind.capitalize()} cues cannot overlap.")
         return self

@@ -1,0 +1,96 @@
+"""Probe rendered episode files and report objective delivery checks."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+
+from app.core.config import get_settings
+from app.models.render_quality import RenderQualityRequest
+
+
+def inspect_render(request: RenderQualityRequest) -> dict:
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise RuntimeError("FFprobe was not found. Install FFmpeg (including FFprobe) and add it to PATH.")
+
+    media_dir = get_settings().media_dir.resolve()
+    render_dir = (media_dir / "renders").resolve()
+    video_name = request.video_url.rsplit("/", 1)[-1]
+    video_path = (render_dir / video_name).resolve()
+    if video_path.parent != render_dir or not video_path.is_file():
+        raise ValueError(f"Rendered video does not exist: {video_name}")
+
+    subtitle_present = False
+    if request.subtitle_url:
+        subtitle_dir = (media_dir / "captions").resolve()
+        subtitle_name = request.subtitle_url.rsplit("/", 1)[-1]
+        subtitle_path = (subtitle_dir / subtitle_name).resolve()
+        if subtitle_path.parent != subtitle_dir:
+            raise ValueError("Invalid subtitle path.")
+        subtitle_present = subtitle_path.is_file()
+
+    command = [
+        ffprobe, "-v", "error", "-show_entries",
+        "format=duration:stream=codec_type,width,height,avg_frame_rate",
+        "-of", "json", str(video_path),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(f"FFprobe could not inspect the rendered video: {result.stderr[-1200:]}")
+    try:
+        metadata = json.loads(result.stdout)
+        duration = float(metadata["format"]["duration"])
+        streams = metadata.get("streams", [])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise RuntimeError("FFprobe returned incomplete or invalid media metadata.") from exc
+
+    video_stream = next((item for item in streams if item.get("codec_type") == "video"), None)
+    audio_stream = next((item for item in streams if item.get("codec_type") == "audio"), None)
+    has_video = video_stream is not None
+    has_audio = audio_stream is not None
+    width = int(video_stream.get("width", 0)) if video_stream else 0
+    height = int(video_stream.get("height", 0)) if video_stream else 0
+    fps_text = video_stream.get("avg_frame_rate", "0/1") if video_stream else "0/1"
+    try:
+        numerator, denominator = fps_text.split("/", 1)
+        fps = float(numerator) / float(denominator) if float(denominator) else 0.0
+    except (ValueError, ZeroDivisionError):
+        fps = 0.0
+
+    checks = [
+        {"name": "video_stream", "passed": has_video, "details": "Video stream detected." if has_video else "No video stream found."},
+        {"name": "audio_stream", "passed": has_audio, "details": "Audio stream detected." if has_audio else "No audio stream found."},
+    ]
+    if request.expected_duration_seconds is not None:
+        delta = abs(duration - request.expected_duration_seconds)
+        checks.append({
+            "name": "duration",
+            "passed": delta <= request.duration_tolerance_seconds,
+            "details": f"Actual {duration:.2f}s; expected {request.expected_duration_seconds:.2f}s; difference {delta:.2f}s.",
+        })
+    if request.expected_width is not None and request.expected_height is not None:
+        dimensions_ok = width == request.expected_width and height == request.expected_height
+        checks.append({
+            "name": "resolution",
+            "passed": dimensions_ok,
+            "details": f"Actual {width}x{height}; expected {request.expected_width}x{request.expected_height}.",
+        })
+    if request.subtitle_url:
+        checks.append({
+            "name": "subtitle_file",
+            "passed": subtitle_present,
+            "details": "Subtitle file exists." if subtitle_present else "Subtitle file is missing.",
+        })
+
+    return {
+        "video_url": request.video_url,
+        "passed": all(item["passed"] for item in checks),
+        "duration_seconds": round(duration, 3),
+        "width": width,
+        "height": height,
+        "fps": round(fps, 3),
+        "has_video": has_video,
+        "has_audio": has_audio,
+        "subtitle_present": subtitle_present,
+        "checks": checks,
+    }

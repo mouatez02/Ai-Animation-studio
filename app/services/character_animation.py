@@ -1,4 +1,4 @@
-"""Render articulated 2D characters from independently animated transparent PNG layers."""
+"""Render articulated 2D characters and timed transparent facial overlays."""
 import math
 import shutil
 import subprocess
@@ -44,7 +44,7 @@ def _apply_motion_preset(layer, values, time_value):
     return x, y, rotation, scale
 
 
-def _compose_character_frame(layer_images, request, time_value):
+def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
     for layer, image in layer_images:
@@ -55,18 +55,22 @@ def _compose_character_frame(layer_images, request, time_value):
         pivot_y = layer.pivot_y * new_size[1]
         if rotation:
             transformed = transformed.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
-            angle = rotation * 3.141592653589793 / 180
+            angle = math.radians(rotation)
             dx = pivot_x - new_size[0] / 2
             dy = pivot_y - new_size[1] / 2
             rotated_pivot_x = transformed.width / 2 + dx * math.cos(angle) + dy * math.sin(angle)
             rotated_pivot_y = transformed.height / 2 - dx * math.sin(angle) + dy * math.cos(angle)
         else:
             rotated_pivot_x, rotated_pivot_y = pivot_x, pivot_y
-        target_x = WIDTH / 2 + x
-        target_y = HEIGHT / 2 + y
-        px = round(target_x - rotated_pivot_x)
-        py = round(target_y - rotated_pivot_y)
+        px = round(WIDTH / 2 + x - rotated_pivot_x)
+        py = round(HEIGHT / 2 + y - rotated_pivot_y)
         canvas.paste(transformed, (px, py), transformed)
+
+    active = [(cue, image) for cue, image in face_images if cue.start_time <= time_value < cue.end_time]
+    for cue, image in sorted(active, key=lambda item: item[0].z_index):
+        px = round(WIDTH / 2 + cue.x - image.width / 2)
+        py = round(HEIGHT / 2 + cue.y - image.height / 2)
+        canvas.paste(image, (px, py), image)
     return canvas.convert("RGB")
 
 
@@ -87,6 +91,17 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
             raise ValueError("Layer image exceeds the 40 megapixel safety limit.")
         layer_images.append((layer, image))
 
+    face_images = []
+    for cue in sorted(request.face_cues, key=lambda item: item.z_index):
+        path = (asset_dir / cue.image_name).resolve()
+        if path.parent != asset_dir or not path.is_file():
+            raise ValueError(f"Face overlay image not found inside assets: {cue.image_name}")
+        with Image.open(path) as source:
+            image = source.convert("RGBA").copy()
+        if image.width * image.height > 10_000_000:
+            raise ValueError("Face overlay image exceeds the 10 megapixel safety limit.")
+        face_images.append((cue, image))
+
     frame_count = round(request.duration_seconds * request.fps)
     output_dir = get_settings().media_dir / "renders"
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -103,7 +118,7 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
         assert process.stdin is not None
         for index in range(frame_count):
             t = index / request.fps
-            frame = _compose_character_frame(layer_images, request, t)
+            frame = _compose_character_frame(layer_images, request, t, face_images)
             process.stdin.write(frame.tobytes())
         process.stdin.close()
         stderr = process.stderr.read() if process.stderr else b""
@@ -124,7 +139,9 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
         "frame_count": frame_count,
         "resolution": f"{WIDTH}x{HEIGHT}",
         "layer_count": len(layer_images),
+        "face_overlay_count": len(face_images),
         "audio_included": False,
         "motion_presets": sorted({layer.motion_preset for layer, _ in layer_images if layer.motion_preset != "none"}),
-        "note": "Layer-based 2D transform animation with reusable motion presets. The transparent option is composited onto black for MP4 output. Facial rigging and lip-sync are not included.",
+        "facial_tracks": sorted({cue.kind for cue, _ in face_images}),
+        "note": "Layered 2D animation with timed transparent expression and mouth overlays. Overlay artwork must be supplied as PNG assets; audio-driven lip-sync and automatic facial rigging are not included. Transparent backgrounds are composited onto black for MP4 output.",
     }

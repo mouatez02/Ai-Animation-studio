@@ -98,7 +98,6 @@ def _expression_cues_for_shot(shot, character_ids, duration: float, face_positio
             x=float(position.get("x", 0)),
             y=float(position.get("y", -100)) - 55,
             z_index=int(position.get("z_index", 50)) - 10,
-            scale=acting.scale,
         ))
     return cues
 

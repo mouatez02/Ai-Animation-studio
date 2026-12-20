@@ -462,6 +462,52 @@ def test_eye_gaze_cues_validate_role_layer_duration_and_overlap():
 
 
 
+def test_eye_target_cue_tracks_moving_target_with_bounded_eased_offsets():
+    from app.services.character_animation import _apply_eye_target_cues
+    request = base_request(duration_seconds=2, layers=[
+        {"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+        {"name": "target", "image_name": "target.png", "keyframes": [{"time": 0}]},
+    ], eye_target_cues=[{
+        "layer": "eyes", "target": "target", "start_time": 0, "end_time": 2,
+        "max_x": 30, "max_y": 20, "reference_distance": 160,
+    }])
+    transforms = {"eyes": (0, 0, 2, 1), "target": (80, -40, 0, 1)}
+    middle = _apply_eye_target_cues(transforms, request, 1)
+    assert middle["eyes"] == pytest.approx((15, -5, 2, 1))
+    moved_target = {"eyes": (0, 0, 2, 1), "target": (400, -400, 0, 1)}
+    bounded = _apply_eye_target_cues(moved_target, request, 1)
+    assert bounded["eyes"] == pytest.approx((30, -20, 2, 1))
+    assert transforms["eyes"] == (0, 0, 2, 1)
+
+
+def test_eye_target_cue_is_inactive_outside_interval():
+    from app.services.character_animation import _apply_eye_target_cues
+    request = base_request(duration_seconds=2, layers=[
+        {"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+        {"name": "target", "image_name": "target.png", "keyframes": [{"time": 0}]},
+    ], eye_target_cues=[{
+        "layer": "eyes", "target": "target", "start_time": 0.5, "end_time": 1.5,
+    }])
+    transforms = {"eyes": (1, 2, 0, 1), "target": (100, 0, 0, 1)}
+    assert _apply_eye_target_cues(transforms, request, 0.49) == transforms
+    assert _apply_eye_target_cues(transforms, request, 1.5) == transforms
+
+
+def test_eye_target_cues_validate_target_eye_role_duration_and_conflicts():
+    with pytest.raises(ValueError, match="pose_role='eyes'"):
+        base_request(eye_target_cues=[{"layer": "body", "target": "body", "start_time": 0, "end_time": 1}])
+    with pytest.raises(ValueError, match="Unknown eye gaze target"):
+        base_request(layers=[
+            {"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+        ], eye_target_cues=[{"layer": "eyes", "target": "missing", "start_time": 0, "end_time": 1}])
+    with pytest.raises(ValueError, match="cannot overlap"):
+        base_request(duration_seconds=2, layers=[
+            {"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+            {"name": "target", "image_name": "target.png", "keyframes": [{"time": 0}]},
+        ], eye_gaze_cues=[{"layer": "eyes", "start_time": 0, "end_time": 1, "x": 5}],
+           eye_target_cues=[{"layer": "eyes", "target": "target", "start_time": 0.5, "end_time": 1.5}])
+
+
 def test_face_overlay_opacity_fades_in_and_out_linearly():
     from app.services.character_animation import _face_cue_opacity
     from app.models.character_animation import FaceOverlayCue

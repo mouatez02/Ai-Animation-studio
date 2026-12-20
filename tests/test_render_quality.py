@@ -50,6 +50,7 @@ def test_inspect_render_reports_streams_and_expected_metadata(monkeypatch, tmp_p
     assert report["fps"] == 24
     assert report["sampled_frames"] == 1
     assert report["black_frames"] == 0
+    assert report["decode_valid"] is True
     assert all(item["passed"] for item in report["checks"])
 
 
@@ -84,3 +85,22 @@ def test_black_frame_ratio_is_reported_as_quality_failure(monkeypatch, tmp_path)
     assert report["black_frames"] == 1
     assert report["black_frame_ratio"] == 1
     assert report["passed"] is False
+
+def test_decode_error_is_reported_as_quality_failure(monkeypatch, tmp_path):
+    probe = json.dumps({"format": {"duration": "2"}, "streams": [
+        {"codec_type": "video", "width": 640, "height": 360, "avg_frame_rate": "24/1"},
+        {"codec_type": "audio"},
+    ]})
+    _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
+    original_run = render_quality.subprocess.run
+
+    def fake_run(command, **kwargs):
+        if "-f" in command and "null" in command:
+            return type("DecodeResult", (), {"returncode": 1, "stderr": b"corrupt packet"})()
+        return original_run(command, **kwargs)
+
+    monkeypatch.setattr(render_quality.subprocess, "run", fake_run)
+    report = render_quality.inspect_render(RenderQualityRequest(video_url="/media/renders/episode.mp4"))
+    assert report["decode_valid"] is False
+    assert report["passed"] is False
+    assert any(item["name"] == "full_decode" and not item["passed"] for item in report["checks"])

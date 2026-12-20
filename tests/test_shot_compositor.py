@@ -31,3 +31,43 @@ def test_character_motion_is_deterministic():
     )
     item = request.characters[0]
     assert shot_compositor._character_motion(item, 0.5) == shot_compositor._character_motion(item, 0.5)
+
+
+def test_face_overlay_cue_requires_valid_interval_and_shot_bounds():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        ShotCompositionRequest(
+            background_image="background.png",
+            duration_seconds=3,
+            face_cues=[{
+                "image_name": "mouth-open.png",
+                "start_time": 2,
+                "end_time": 4,
+            }],
+        )
+
+
+def test_face_overlay_is_composited_only_during_its_time_window():
+    from app.models.shot_composition import ShotFaceOverlayCue
+
+    background = Image.new("RGBA", (64, 64), "white")
+    overlay = Image.new("RGBA", (10, 10), (255, 0, 0, 255))
+    cue = ShotFaceOverlayCue(
+        image_name="mouth-open.png",
+        start_time=0.5,
+        end_time=1.0,
+        x=0,
+        y=0,
+    )
+    request = ShotCompositionRequest(
+        background_image="background.png",
+        duration_seconds=2,
+        width=64,
+        height=64,
+        face_cues=[cue],
+    )
+    before = shot_compositor._compose_frame(background, [], [(cue, overlay)], request, 0.25)
+    active = shot_compositor._compose_frame(background, [], [(cue, overlay)], request, 0.75)
+    assert before.getpixel((32, 32)) == (255, 255, 255)
+    assert active.getpixel((32, 32)) == (255, 0, 0)

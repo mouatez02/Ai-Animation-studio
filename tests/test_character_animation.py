@@ -495,6 +495,29 @@ def test_blink_cue_closes_and_reopens_eye_layer_smoothly():
     assert _blink_vertical_scale(cue, "head", 0.5) == pytest.approx(1)
 
 
+def test_blink_can_hold_eyes_closed_for_a_configured_fraction():
+    from app.services.character_animation import _blink_vertical_scale
+    request = base_request(layers=[
+        {"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+    ], blink_cues=[{
+        "layer": "eyes", "start_time": 0, "end_time": 1,
+        "closed_scale": 0.08, "hold_closed_fraction": 0.2,
+    }])
+    scales = [_blink_vertical_scale(request.blink_cues, "eyes", t) for t in (0.2, 0.5, 0.8)]
+    assert scales == pytest.approx([0.08, 0.08, 0.08])
+    assert _blink_vertical_scale(request.blink_cues, "eyes", 0.9) > 0.08
+
+
+def test_blink_closed_hold_is_bounded():
+    with pytest.raises(ValueError):
+        base_request(layers=[
+            {"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+        ], blink_cues=[{
+            "layer": "eyes", "start_time": 0, "end_time": 1,
+            "hold_closed_fraction": 0.51,
+        }])
+
+
 def test_blink_cues_validate_eye_role_duration_and_overlap():
     with pytest.raises(ValueError, match="pose_role='eyes'"):
         base_request(blink_cues=[{"layer": "body", "start_time": 0, "end_time": 1}])

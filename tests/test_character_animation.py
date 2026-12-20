@@ -130,3 +130,28 @@ def test_motion_speed_changes_gait_frequency():
     slow_rotation = _apply_motion_preset(slow.layers[0], (0, 0, 0, 1), 0.2)[2]
     fast_rotation = _apply_motion_preset(fast, (0, 0, 0, 1), 0.2)[2]
     assert slow_rotation != pytest.approx(fast_rotation)
+
+
+def test_parent_layer_transform_moves_and_rotates_child():
+    from app.services.character_animation import _resolve_layer_transforms
+
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [
+            {"name": "torso", "image_name": "torso.png", "keyframes": [{"time": 0, "x": 100, "rotation": 90, "scale": 2}]},
+            {"name": "arm", "image_name": "arm.png", "parent_layer": "torso", "keyframes": [{"time": 0, "x": 10, "y": 0}]},
+        ],
+    })
+    images = [(layer, Image.new("RGBA", (10, 10), "red")) for layer in request.layers]
+    transforms = _resolve_layer_transforms(images, 0)
+    assert transforms["arm"] == pytest.approx((100, 20, 90, 2))
+
+
+def test_parent_layer_hierarchy_rejects_cycles_and_unknown_parent():
+    with pytest.raises(ValueError, match="Unknown parent layer"):
+        base_request(layers=[{"name": "arm", "image_name": "arm.png", "parent_layer": "torso", "keyframes": [{"time": 0}]}])
+    with pytest.raises(ValueError, match="cycles"):
+        base_request(layers=[
+            {"name": "arm", "image_name": "arm.png", "parent_layer": "body", "keyframes": [{"time": 0}]},
+            {"name": "body", "image_name": "body.png", "parent_layer": "arm", "keyframes": [{"time": 0}]},
+        ])

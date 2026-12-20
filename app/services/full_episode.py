@@ -56,6 +56,8 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         max_effects=request.max_effects,
         prompt_influence=request.prompt_influence,
         normalize=True,
+        background_music_url=request.background_music_url,
+        duck_music_under_speech=request.duck_music_under_speech,
     )
 
     shot_result = render_episode_shots(EpisodeShotRenderRequest(
@@ -124,6 +126,6 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
             "This pipeline requires ComfyUI, ElevenLabs, FFmpeg and the optional rembg[cpu] package.",
             "Character cutouts are automatically extracted from generated character reference images; inspect cutout quality.",
             "Character dialogue uses aligned speech cues and generated six-shape mouth overlays; non-neutral AI expressions add procedural eye/brow overlays. Inspect facial placement per character because default offsets may need calibration.",
-            "No music is generated or mixed; the audio contains narration, character dialogue and story-specific SFX only.",
+            "Optional uploaded background music is mixed beneath narration/dialogue with speech-aware ducking when enabled.",
         ],
     }

@@ -23,6 +23,8 @@ from app.services.production_agent import EpisodeProductionAgent
 from app.services.agent import AnimationAgent, demo_spec
 from app.services.renderer import render_video
 from app.services.provider_registry import get_capability_report
+from app.models.vector_scene import VectorSceneRequest, VectorSceneResponse
+from app.services.vector_scene import render_vector_scene
 
 router = APIRouter()
 
@@ -212,6 +214,16 @@ async def produce_complete_episode_audio(request: EpisodeAudioProductionRequest)
 def render_complete_episode(request: EpisodeRenderRequest):
     try:
         return render_episode(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/episodes/visual-scene/render", response_model=VectorSceneResponse)
+def render_code_driven_scene(request: VectorSceneRequest):
+    try:
+        return render_vector_scene(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:

@@ -15,6 +15,7 @@ class CharacterLayer(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     image_name: str = Field(min_length=1, max_length=180)
     z_index: int = Field(default=0, ge=-100, le=100)
+    parent_layer: str | None = Field(default=None, min_length=1, max_length=80)
     pivot_x: float = Field(default=0.5, ge=0, le=1, description="Horizontal pivot as a fraction of image width.")
     pivot_y: float = Field(default=0.5, ge=0, le=1, description="Vertical pivot as a fraction of image height.")
     motion_preset: Literal["none", "wave", "walk", "idle"] = "none"
@@ -59,6 +60,22 @@ class LayeredCharacterRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_timeline(self):
+        names = [layer.name for layer in self.layers]
+        if len(names) != len(set(names)):
+            raise ValueError("Character layer names must be unique.")
+        by_name = {layer.name: layer for layer in self.layers}
+        for layer in self.layers:
+            if layer.parent_layer is not None and layer.parent_layer not in by_name:
+                raise ValueError(f"Unknown parent layer: {layer.parent_layer}")
+            if layer.parent_layer == layer.name:
+                raise ValueError("A character layer cannot be its own parent.")
+            visited = {layer.name}
+            parent = layer.parent_layer
+            while parent is not None:
+                if parent in visited:
+                    raise ValueError("Character layer hierarchy cannot contain cycles.")
+                visited.add(parent)
+                parent = by_name[parent].parent_layer
         for layer in self.layers:
             if layer.keyframes[-1].time > self.duration_seconds:
                 raise ValueError("Keyframe time cannot exceed duration_seconds.")

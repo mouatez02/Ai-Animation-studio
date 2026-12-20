@@ -15,6 +15,7 @@ def test_fallback_plan_is_valid_and_uses_requested_duration():
     assert isinstance(plan, EpisodePlan)
     assert plan.target_duration_seconds == 45
     assert plan.characters[0].id in plan.shots[0].character_ids
+    assert plan.shots[0].narration
 
 
 def test_shot_plan_has_safe_defaults():
@@ -147,3 +148,22 @@ def test_asset_pack_reuses_character_and_location_assets_across_shots():
     assert pack.shot_briefs[0].asset_ids == pack.shot_briefs[1].asset_ids
     assert "canonical design reference" in pack.characters[0].continuity_notes[0]
     assert len(pack.shot_briefs) == 2
+
+
+
+def test_normalize_plan_keeps_per_shot_narration():
+    request = EpisodeRequest(
+        brief="A child finds a lost puppy and helps it return home.",
+        target_duration_seconds=30,
+    )
+    raw = {
+        "title": "A Lost Puppy",
+        "characters": [{"id": "child", "name": "Mina", "appearance_prompt": "A child in a yellow coat."}],
+        "shots": [{
+            "id": "shot-01",
+            "visual_prompt": "Mina discovers a puppy beside a tree.",
+            "voiceover": "One afternoon, Mina heard a tiny bark.",
+        }],
+    }
+    plan = EpisodePlan.model_validate(normalize_plan(raw, request))
+    assert plan.shots[0].narration == "One afternoon, Mina heard a tiny bark."

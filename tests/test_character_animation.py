@@ -422,3 +422,40 @@ def test_head_orientation_cues_validate_head_layer_duration_and_overlap():
                 {"layer": "head", "start_time": 0, "end_time": 1, "angle_degrees": 20},
                 {"layer": "head", "start_time": 0.5, "end_time": 1.5, "angle_degrees": -20},
             ])
+
+
+
+def test_eye_gaze_cue_offsets_only_eye_layer_with_easing():
+    from app.services.character_animation import _apply_eye_gaze_cues
+    request = base_request(layers=[
+        {"name": "head", "image_name": "head.png", "pose_role": "head", "keyframes": [{"time": 0}]},
+        {"name": "eyes", "image_name": "eyes.png", "parent_layer": "head", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+    ], eye_gaze_cues=[{"layer": "eyes", "start_time": 0, "end_time": 2, "x": 12, "y": -8}])
+    transforms = {"head": (0, 0, 0, 1), "eyes": (4, -10, 3, 1)}
+    middle = _apply_eye_gaze_cues(transforms, request, 1)
+    assert middle["eyes"] == pytest.approx((10, -14, 3, 1))
+    assert middle["head"] == transforms["head"]
+    assert transforms["eyes"] == (4, -10, 3, 1)
+
+
+def test_eye_gaze_cue_is_inactive_outside_its_interval():
+    from app.services.character_animation import _apply_eye_gaze_cues
+    request = base_request(layers=[{"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]}],
+        eye_gaze_cues=[{"layer": "eyes", "start_time": 0.5, "end_time": 1.5, "x": -10, "y": 5}])
+    transforms = {"eyes": (2, 3, 0, 1)}
+    assert _apply_eye_gaze_cues(transforms, request, 0.49) == transforms
+    assert _apply_eye_gaze_cues(transforms, request, 1.5) == transforms
+    assert _apply_eye_gaze_cues(transforms, request, 1.0)["eyes"] == pytest.approx((-3, 5.5, 0, 1))
+
+
+def test_eye_gaze_cues_validate_role_layer_duration_and_overlap():
+    with pytest.raises(ValueError, match="pose_role='eyes'"):
+        base_request(eye_gaze_cues=[{"layer": "body", "start_time": 0, "end_time": 1, "x": 5}])
+    with pytest.raises(ValueError, match="Unknown eye gaze layer"):
+        base_request(eye_gaze_cues=[{"layer": "missing", "start_time": 0, "end_time": 1, "x": 5}])
+    with pytest.raises(ValueError, match="cannot overlap"):
+        base_request(layers=[{"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]}],
+            eye_gaze_cues=[
+                {"layer": "eyes", "start_time": 0, "end_time": 1, "x": 10},
+                {"layer": "eyes", "start_time": 0.5, "end_time": 1.5, "x": -10},
+            ])

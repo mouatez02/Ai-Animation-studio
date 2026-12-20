@@ -51,7 +51,7 @@ def test_episode_sfx_uses_absolute_timeline_and_shot_mapping(monkeypatch):
 
     async def fake_generate(description, *, duration_seconds, prompt_influence):
         calls.append((description, duration_seconds, prompt_influence))
-        return Path("effect.mp3")
+        return Path("sfx-effect.mp3")
 
     monkeypatch.setattr(sound_effects, "generate_sound_effect", fake_generate)
     result = asyncio.run(

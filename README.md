@@ -766,3 +766,24 @@ Layered-character requests accept `facial_acting_cues` to author one coordinated
 ### Viseme transition stabilization
 
 Aligned speech lip-sync requests accept `min_viseme_duration_ms` (20–150 ms, default 45). After provider character timestamps are grouped into the six approximate mouth shapes, any shorter transient run is merged into an adjacent run: leading short runs merge forward, while later short runs merge backward. This reduces one-frame-like mouth flicker while preserving the original overall speech interval and contiguous cue timing. Increase the threshold for steadier, less detailed mouth motion; reduce it to retain brief shapes. This is temporal smoothing only and does not improve the underlying letter-to-viseme phonetic approximation.
+
+
+### Per-track audio fades and timeline bounds
+
+Each item in `POST /api/v1/episodes/audio/mix` may now set `end_seconds`, `fade_in_seconds` and `fade_out_seconds`. Start and end are absolute episode-timeline times; the mixer trims the source to that interval, applies the fades, then places it on the episode timeline. Fade durations default to zero, preserving existing requests. Track intervals must fit inside the episode, and the sum of both fades cannot exceed the track interval.
+
+Example SFX track:
+
+```json
+{
+  "audio_url": "/media/audio/footsteps.mp3",
+  "start_seconds": 2.2,
+  "end_seconds": 7.5,
+  "volume": 0.7,
+  "fade_in_seconds": 0.25,
+  "fade_out_seconds": 0.8,
+  "track_type": "sfx"
+}
+```
+
+Use these controls for gentle SFX entrances/exits and to shape dialogue or narration clips without editing the source MP3. They are deterministic per-track fades; automatic speech-driven ducking and loudness automation remain separate future work.

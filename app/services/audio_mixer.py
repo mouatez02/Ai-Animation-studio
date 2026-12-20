@@ -37,11 +37,24 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
     for index, track in enumerate(request.tracks):
         label = f"a{index}"
         delay_ms = round(track.start_seconds * 1000)
-        filters.append(
-            f"[{index}:a]atrim=0:{request.duration_seconds},"
-            f"asetpts=PTS-STARTPTS,volume={track.volume},"
-            f"adelay={delay_ms}|{delay_ms},apad,atrim=0:{request.duration_seconds}[{label}]"
-        )
+        track_end = track.end_seconds if track.end_seconds is not None else request.duration_seconds
+        clip_duration = track_end - track.start_seconds
+        chain = [
+            f"atrim=0:{clip_duration:.3f}",
+            "asetpts=PTS-STARTPTS",
+            f"volume={track.volume}",
+        ]
+        if track.fade_in_seconds:
+            chain.append(f"afade=t=in:st=0:d={track.fade_in_seconds:.3f}")
+        if track.fade_out_seconds:
+            fade_start = clip_duration - track.fade_out_seconds
+            chain.append(f"afade=t=out:st={fade_start:.3f}:d={track.fade_out_seconds:.3f}")
+        chain.extend([
+            f"adelay={delay_ms}|{delay_ms}",
+            "apad",
+            f"atrim=0:{request.duration_seconds:.3f}",
+        ])
+        filters.append(f"[{index}:a]{','.join(chain)}[{label}]")
         labels.append(f"[{label}]")
 
     mix_filter = "".join(labels) + f"amix=inputs={len(labels)}:duration=longest:dropout_transition=2"
@@ -66,7 +79,6 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
         "track_count": len(request.tracks),
         "format": "mp3",
     }
-
 
 
 def mux_video_with_audio(video_url: str, audio_url: str, title: str) -> dict:

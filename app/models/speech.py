@@ -1,5 +1,5 @@
 """Request and response models for speech generation."""
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.models.production import EpisodePlan
 
@@ -34,12 +34,23 @@ class EpisodeSpeechResponse(BaseModel):
     audio_tracks: list[dict]
 
 
-
 class AudioMixTrack(BaseModel):
     audio_url: str = Field(pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$")
     start_seconds: float = Field(default=0, ge=0, le=3600)
+    end_seconds: float | None = Field(default=None, gt=0, le=3600, description="Optional absolute end time on the episode timeline.")
     volume: float = Field(default=1, ge=0, le=2)
+    fade_in_seconds: float = Field(default=0, ge=0, le=30)
+    fade_out_seconds: float = Field(default=0, ge=0, le=30)
     track_type: str = Field(default="dialogue", pattern=r"^(narration|dialogue|sfx)$")
+
+    @model_validator(mode="after")
+    def validate_track_timing(self):
+        if self.end_seconds is not None:
+            if self.end_seconds <= self.start_seconds:
+                raise ValueError("Track end_seconds must be greater than start_seconds.")
+            if self.fade_in_seconds + self.fade_out_seconds > self.end_seconds - self.start_seconds:
+                raise ValueError("Track fade durations cannot exceed its timeline interval.")
+        return self
 
 
 class AudioMixRequest(BaseModel):
@@ -47,6 +58,18 @@ class AudioMixRequest(BaseModel):
     duration_seconds: float = Field(ge=1, le=600)
     tracks: list[AudioMixTrack] = Field(min_length=1, max_length=200)
     normalize: bool = True
+
+    @model_validator(mode="after")
+    def validate_tracks_fit_episode(self):
+        for track in self.tracks:
+            if track.start_seconds >= self.duration_seconds:
+                raise ValueError("Every audio track must start before the episode ends.")
+            end = track.end_seconds if track.end_seconds is not None else self.duration_seconds
+            if end > self.duration_seconds:
+                raise ValueError("Audio track end_seconds cannot exceed episode duration.")
+            if track.fade_in_seconds + track.fade_out_seconds > end - track.start_seconds:
+                raise ValueError("Track fade durations cannot exceed its effective timeline interval.")
+        return self
 
 
 class AudioMixResponse(BaseModel):

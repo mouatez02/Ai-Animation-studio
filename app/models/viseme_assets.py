@@ -35,7 +35,7 @@ class CharacterLipSyncRequest(VisemeAssetRequest):
     text: str = Field(min_length=1, max_length=5000)
     voice_id: str = Field(min_length=1, max_length=120)
     model_id: str = Field(default="eleven_multilingual_v2", min_length=1, max_length=120)
-    output_format: str = Field(default="mp3_44100_128", pattern=r"^mp3_\\d+_\\d+$")
+    output_format: str = Field(default="mp3_44100_128", pattern=r"^mp3_\d+_\d+$")
     x: float = Field(default=0, ge=-640, le=640)
     y: float = Field(default=0, ge=-360, le=360)
     z_index: int = Field(default=60, ge=-100, le=100)

@@ -136,3 +136,9 @@ This file is the persistent project handoff. Treat live repository state and CI 
 
 - Current active work validates SRT timestamp lines, counts valid and malformed cues, and flags cues extending beyond media duration plus configured tolerance.
 - Subtitle validation remains opt-in when a subtitle URL is supplied; do not require subtitles for every render.
+
+
+## 12. Shot composition asset integrity
+
+- Active work: strengthen pre-render shot composition QC so every staged character must have a safe, readable, non-empty cutout. Missing mappings/files, unsafe paths, unreadable images and fully transparent images are reported as failures rather than silently skipped.
+- Severe frame clipping remains a failure. Moderate clipping and heavy overlap remain advisory because intentional interaction can overlap.

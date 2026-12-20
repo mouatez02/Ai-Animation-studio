@@ -238,6 +238,49 @@ def _blink_vertical_scale(cues, layer_name, time_value):
     return scale
 
 
+def _acting_envelope(progress, easing):
+    """Return a smooth rise-and-fall envelope for one acting beat."""
+    progress = min(1.0, max(0.0, progress))
+    phase = progress * 2 if progress <= 0.5 else (1.0 - progress) * 2
+    if easing == "ease_in_out":
+        phase = phase * phase * (3 - 2 * phase)
+    return phase
+
+
+def _apply_facial_acting_cues(transforms, request, time_value):
+    """Coordinate head orientation and eye gaze as one eased acting beat."""
+    adjusted = dict(transforms)
+    for cue in request.facial_acting_cues:
+        if not cue.start_time <= time_value < cue.end_time:
+            continue
+        progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
+        strength = _acting_envelope(progress, cue.easing)
+        if cue.head_layer is not None:
+            x, y, rotation, scale = adjusted[cue.head_layer]
+            adjusted[cue.head_layer] = (x, y, rotation + cue.head_angle_degrees * strength, scale)
+        if cue.eye_layer is not None:
+            x, y, rotation, scale = adjusted[cue.eye_layer]
+            adjusted[cue.eye_layer] = (x + cue.eye_x * strength, y + cue.eye_y * strength, rotation, scale)
+    return adjusted
+
+
+def _facial_acting_blink_scale(cues, layer_name, time_value):
+    """Return the strongest timed blink embedded in synchronized acting beats."""
+    scale = 1.0
+    for cue in cues:
+        if cue.blink_layer != layer_name:
+            continue
+        duration = cue.end_time - cue.start_time
+        center = cue.start_time + duration * cue.blink_at_fraction
+        half_width = duration * cue.blink_duration_fraction / 2
+        blink_start, blink_end = center - half_width, center + half_width
+        if not blink_start <= time_value < blink_end:
+            continue
+        progress = (time_value - blink_start) / (blink_end - blink_start)
+        closure = math.sin(math.pi * progress) ** 2
+        scale = min(scale, 1.0 - closure * (1.0 - cue.closed_scale))
+    return scale
+
 def _face_cue_opacity(cue, time_value):
     """Return the cue opacity after applying linear fade-in and fade-out envelopes."""
     opacity = cue.opacity
@@ -256,10 +299,13 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
     transforms = _apply_head_orientation_cues(transforms, request, time_value)
     transforms = _apply_eye_gaze_cues(transforms, request, time_value)
     transforms = _apply_eye_target_cues(transforms, request, time_value)
+    transforms = _apply_facial_acting_cues(transforms, request, time_value)
     facing_overrides = _resolve_facing_overrides(layer_images, transforms, request, time_value)
     for layer, image in layer_images:
         x, y, rotation, scale = transforms[layer.name]
-        blink_scale = _blink_vertical_scale(request.blink_cues, layer.name, time_value) if layer.pose_role == "eyes" else 1.0
+        blink_scale = 1.0
+        if layer.pose_role == "eyes":
+            blink_scale = min(_blink_vertical_scale(request.blink_cues, layer.name, time_value), _facial_acting_blink_scale(request.facial_acting_cues, layer.name, time_value))
         new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale * blink_scale)))
         transformed = image.resize(new_size, Image.Resampling.LANCZOS)
         facing = facing_overrides.get(layer.name, layer.facing)

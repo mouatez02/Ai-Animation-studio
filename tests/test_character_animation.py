@@ -574,3 +574,88 @@ def test_blink_cues_validate_eye_role_duration_and_overlap():
             blink_cues=[{"layer": "eyes", "start_time": 0, "end_time": 1}, {"layer": "eyes", "start_time": 0.5, "end_time": 1.5}])
     with pytest.raises(ValueError, match="cannot exceed"):
         base_request(blink_cues=[{"layer": "body", "start_time": 1.5, "end_time": 2.5}])
+
+
+def test_facial_acting_cue_coordinates_head_gaze_and_blink():
+    from app.services.character_animation import (
+        _apply_facial_acting_cues,
+        _facial_acting_blink_scale,
+    )
+
+    request = base_request(
+        duration_seconds=2,
+        layers=[
+            {"name": "character", "image_name": "body.png", "keyframes": [{"time": 0}]},
+            {"name": "head", "image_name": "head.png", "parent_layer": "character", "pose_role": "head", "keyframes": [{"time": 0}]},
+            {"name": "eyes", "image_name": "eyes.png", "parent_layer": "head", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+        ],
+        facial_acting_cues=[{
+            "character": "character",
+            "start_time": 0,
+            "end_time": 2,
+            "head_layer": "head",
+            "head_angle_degrees": 20,
+            "eye_layer": "eyes",
+            "eye_x": 12,
+            "eye_y": -6,
+            "blink_layer": "eyes",
+            "blink_at_fraction": 0.5,
+            "blink_duration_fraction": 0.2,
+        }],
+    )
+    transforms = {"character": (0, 0, 0, 1), "head": (1, 2, 3, 1), "eyes": (4, 5, 0, 1)}
+    middle = _apply_facial_acting_cues(transforms, request, 1)
+    assert middle["head"] == pytest.approx((1, 2, 23, 1))
+    assert middle["eyes"] == pytest.approx((16, -1, 0, 1))
+    assert _facial_acting_blink_scale(request.facial_acting_cues, "eyes", 1) == pytest.approx(0.08)
+    assert _facial_acting_blink_scale(request.facial_acting_cues, "eyes", 0.5) == pytest.approx(1)
+    assert transforms["head"] == (1, 2, 3, 1)
+
+
+def test_facial_acting_cue_returns_head_and_gaze_to_authored_pose():
+    from app.services.character_animation import _apply_facial_acting_cues
+
+    request = base_request(
+        layers=[
+            {"name": "character", "image_name": "body.png", "keyframes": [{"time": 0}]},
+            {"name": "head", "image_name": "head.png", "parent_layer": "character", "pose_role": "head", "keyframes": [{"time": 0}]},
+            {"name": "eyes", "image_name": "eyes.png", "parent_layer": "head", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+        ],
+        facial_acting_cues=[{
+            "character": "character", "start_time": 0, "end_time": 2,
+            "head_layer": "head", "head_angle_degrees": -15,
+            "eye_layer": "eyes", "eye_x": -10,
+        }],
+    )
+    transforms = {"character": (0, 0, 0, 1), "head": (0, 0, 5, 1), "eyes": (2, 3, 0, 1)}
+    assert _apply_facial_acting_cues(transforms, request, 0) == transforms
+    assert _apply_facial_acting_cues(transforms, request, 2) == transforms
+
+
+def test_facial_acting_cues_validate_rig_roles_ownership_and_conflicts():
+    layers = [
+        {"name": "character", "image_name": "body.png", "keyframes": [{"time": 0}]},
+        {"name": "head", "image_name": "head.png", "parent_layer": "character", "pose_role": "head", "keyframes": [{"time": 0}]},
+        {"name": "eyes", "image_name": "eyes.png", "parent_layer": "head", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+        {"name": "other", "image_name": "other.png", "keyframes": [{"time": 0}]},
+        {"name": "other-eyes", "image_name": "other-eyes.png", "parent_layer": "other", "pose_role": "eyes", "keyframes": [{"time": 0}]},
+    ]
+    cue = {
+        "character": "character", "start_time": 0, "end_time": 1,
+        "head_layer": "head", "eye_layer": "eyes", "blink_layer": "eyes",
+    }
+    with pytest.raises(ValueError, match="root character"):
+        base_request(facial_acting_cues=[{**cue, "character": "head"}], layers=layers)
+    with pytest.raises(ValueError, match="belong to the named root"):
+        base_request(facial_acting_cues=[{**cue, "eye_layer": "other-eyes"}], layers=layers)
+    with pytest.raises(ValueError, match="conflicts with an existing"):
+        base_request(
+            layers=layers,
+            head_orientation_cues=[{"layer": "head", "start_time": 0.5, "end_time": 1.5, "angle_degrees": 10}],
+            facial_acting_cues=[cue],
+        )
+    with pytest.raises(ValueError, match="cannot overlap"):
+        base_request(
+            layers=layers,
+            facial_acting_cues=[cue, {**cue, "start_time": 0.5, "end_time": 1.5}],
+        )

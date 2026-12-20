@@ -849,3 +849,8 @@ A final silence interval that continues to the end of the media is closed using 
 ### Audio/video stream duration QC
 
 When FFprobe reports durations for both the video and audio streams, final render QC reports each stream duration and their absolute difference. The `audio_video_duration` check fails when the streams differ by more than `duration_tolerance_seconds` (1 second by default). The check is omitted when either stream-level duration is unavailable; the overall container-duration check remains separate.
+
+
+### Subtitle timing quality control
+
+When an SRT subtitle file is supplied to final render QC, cue timestamp lines are validated. The report includes valid cue count, malformed blocks and cues extending beyond media duration. The subtitle timing check fails for an empty/invalid subtitle file or cues outside the media timeline; the configured duration tolerance applies at the media end boundary.

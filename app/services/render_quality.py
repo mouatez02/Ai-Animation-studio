@@ -86,6 +86,29 @@ def _stream_duration(stream: dict | None) -> float | None:
     return value if value >= 0 else None
 
 
+def _inspect_subtitle_timing(subtitle_path, media_duration: float, tolerance: float) -> tuple[int, int, int]:
+    """Return valid cue count, malformed blocks, and out-of-bounds cues."""
+    content = subtitle_path.read_text(encoding="utf-8-sig")
+    blocks = [block for block in re.split(r"\n\s*\n", content.replace("\r\n", "\n").replace("\r", "\n")) if block.strip()]
+    pattern = re.compile(r"^(\d{2,}:\d{2}:\d{2}[,.]\d{3})\s+-->\s+(\d{2,}:\d{2}:\d{2}[,.]\d{3})(?:\s+.*)?$")
+    def to_seconds(value: str) -> float:
+        hours, minutes, rest = value.replace(",", ".").split(":")
+        return int(hours) * 3600 + int(minutes) * 60 + float(rest)
+    valid = malformed = outside = 0
+    for block in blocks:
+        lines = [line.strip() for line in block.splitlines() if line.strip()]
+        line = next((item for item in lines if "-->" in item), None)
+        match = pattern.match(line) if line else None
+        if not match:
+            malformed += 1
+            continue
+        valid += 1
+        start, end = map(to_seconds, match.groups())
+        if start < 0 or end <= start or end > media_duration + tolerance:
+            outside += 1
+    return valid, malformed, outside
+
+
 def inspect_render(request: RenderQualityRequest) -> dict:
     media_dir = get_settings().media_dir.resolve()
     render_dir = (media_dir / "renders").resolve()
@@ -95,6 +118,7 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         raise ValueError(f"Rendered video does not exist: {video_name}")
 
     subtitle_present = False
+    subtitle_cue_count = subtitle_malformed_cues = subtitle_out_of_bounds_cues = 0
     if request.subtitle_url:
         subtitle_dir = (media_dir / "captions").resolve()
         subtitle_name = request.subtitle_url.rsplit("/", 1)[-1]
@@ -122,6 +146,9 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         streams = metadata.get("streams", [])
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise RuntimeError("FFprobe returned incomplete or invalid media metadata.") from exc
+
+    if request.subtitle_url and subtitle_present:
+        subtitle_cue_count, subtitle_malformed_cues, subtitle_out_of_bounds_cues = _inspect_subtitle_timing(subtitle_path, duration, request.duration_tolerance_seconds)
 
     video_stream = next((item for item in streams if item.get("codec_type") == "video"), None)
     audio_stream = next((item for item in streams if item.get("codec_type") == "audio"), None)
@@ -191,6 +218,9 @@ def inspect_render(request: RenderQualityRequest) -> dict:
             "passed": subtitle_present,
             "details": "Subtitle file exists." if subtitle_present else "Subtitle file is missing.",
         })
+        if subtitle_present:
+            subtitle_ok = subtitle_cue_count > 0 and subtitle_malformed_cues == 0 and subtitle_out_of_bounds_cues == 0
+            checks.append({"name": "subtitle_timing", "passed": subtitle_ok, "details": f"{subtitle_cue_count} valid cue(s); {subtitle_malformed_cues} malformed block(s); {subtitle_out_of_bounds_cues} cue(s) outside media duration."})
 
     return {
         "video_url": request.video_url,
@@ -205,6 +235,9 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         "has_video": has_video,
         "has_audio": has_audio,
         "subtitle_present": subtitle_present,
+        "subtitle_cue_count": subtitle_cue_count,
+        "subtitle_malformed_cues": subtitle_malformed_cues,
+        "subtitle_out_of_bounds_cues": subtitle_out_of_bounds_cues,
         "sampled_frames": sampled_frames,
         "black_frames": black_frames,
         "black_frame_ratio": round(black_ratio, 4),

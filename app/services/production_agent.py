@@ -30,7 +30,7 @@ STORY AND PACING
 - Include dialogue in natural, speakable lines when the story benefits from it. Give each line to a character id that exists.
 - Include meaningful facial expressions, gestures, body movement, reactions, staging and camera changes.
 - Add concise captions only when useful; do not use captions as a substitute for dialogue.
-- Add only story-relevant sound effects: footsteps, doors, impacts, object handling, environmental events and creature sounds. Do not add music or background score.
+- For every audible on-screen action, add a separate precisely described SFX cue with its start time and duration: footsteps, running, doors, impacts, object handling, water, weather, animal sounds, cloth movement or other motivated effects. Avoid generic ambience-only cues and avoid duplicating effects. Never add music or background score.
 - Keep character appearance, costume, colors, props, geography and screen direction consistent.
 - Give every character a distinctive reusable visual design and voice profile.
 - Use the requested language for story text and dialogue.
@@ -145,7 +145,6 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
                 description = _text(_first(cue, "description", "prompt", "text", "sound"))
                 if not description:
                     continue
-                raw_kind = _text(_first(cue, "kind", "type", "category"), "ambience").lower()
                 kind = "sfx"
                 audio_cues.append({
                     "kind": kind,

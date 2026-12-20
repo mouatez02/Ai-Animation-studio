@@ -424,3 +424,34 @@ Example request shape (replace abbreviated objects with the complete API respons
 ```
 
 Current limitations: character placement is evenly spaced by default, motion and camera selection use simple keyword rules, and the compositor does not yet infer detailed blocking, articulated poses, facial expressions or lip-sync. Shots without a supplied transparent cutout can still render their available background and characters, with a note explaining the missing cutout.
+
+
+## AI-directed shot blocking and character acting
+
+The episode planner now returns structured direction for each visible character in a shot: screen position, normalized frame offset, scale, facing direction, gaze target, facial-expression label, body pose, gesture and motion intensity. It also labels shot size and camera motion. The automatic /api/v1/episodes/shots/render-all stage consumes these cues for character placement, scaling, horizontal facing and the currently supported idle/walk/wave motion presets instead of relying only on text keyword guesses.
+
+Example shot fields:
+
+~~~json
+{
+  "shot_type": "wide",
+  "camera_motion": "slow_zoom",
+  "acting_cues": [
+    {
+      "character_id": "fox",
+      "screen_position": "left",
+      "x": -0.6,
+      "y": 0.15,
+      "scale": 0.85,
+      "facing": "right",
+      "gaze": "other_character",
+      "expression": "happy",
+      "body_pose": "waving",
+      "gesture": "Raises one paw in greeting.",
+      "intensity": 1.0
+    }
+  ]
+}
+~~~
+
+Current renderer limitation: gaze, expression and gesture are preserved as structured direction metadata, but they are not yet visibly animated unless matching face/pose overlay artwork or separated rig layers are supplied. Facing, staging, scale, body-motion presets and camera movement are applied by the current compositor. This avoids claiming facial animation that the renderer cannot yet produce.

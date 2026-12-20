@@ -202,3 +202,38 @@ The example shows the shape of one cue; use a complete valid EpisodePlan produce
 Use `POST /api/v1/episodes/audio/produce` to synthesize the narrator and character dialogue, generate every planned SFX cue, and mix all resulting tracks into one MP3. This is the preferred audio workflow when the episode plan is ready. Provide the plan, one stable narrator voice ID and a voice ID for each speaking character. No music is generated or mixed.
 
 The response reports the final MP3 URL, episode duration, voice-track count and SFX count. The final MP4 can then be created with `/episodes/audio/mux` by combining this MP3 with a rendered episode video.
+
+## Assemble rendered shots into one episode
+
+After rendering each shot with `/episodes/animate-still` or `/episodes/animate-character`, call `POST /api/v1/episodes/render`. Provide the rendered clips in story order, their durations, and any per-shot caption cues. The assembler normalizes the output dimensions and frame rate, joins the clips, writes an episode-timed SRT subtitle file, and optionally attaches the finished MP3 soundtrack in the same render operation.
+
+```json
+{
+  "title": "The First Meeting",
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "audio_url": "/media/audio/mix-the-first-meeting.mp3",
+  "shots": [
+    {
+      "shot_id": "shot-01",
+      "video_url": "/media/renders/shot-01.mp4",
+      "duration_seconds": 5,
+      "captions": [
+        {
+          "text": "One quiet morning...",
+          "start_hint_seconds": 0.5,
+          "end_hint_seconds": 3
+        }
+      ]
+    },
+    {
+      "shot_id": "shot-02",
+      "video_url": "/media/renders/shot-02.mp4",
+      "duration_seconds": 6
+    }
+  ]
+}
+```
+
+The response provides the final MP4 URL and a separate SRT subtitle URL. Captions are currently delivered as a subtitle file, not burned into the video. Shot clips must already exist in `media/renders`; this endpoint assembles and normalizes them rather than generating missing artwork or animation.

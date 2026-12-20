@@ -43,7 +43,8 @@ class ShotFaceOverlayCue(BaseModel):
 class ShotCompositionRequest(BaseModel):
     title: str = Field(default="shot", min_length=1, max_length=120)
     background_image: str = Field(min_length=1, max_length=180)
-    characters: list[ShotCharacterPlacement] = Field(default_factory=list, max_length=12)\n    face_cues: list[ShotFaceOverlayCue] = Field(default_factory=list, max_length=500)
+    characters: list[ShotCharacterPlacement] = Field(default_factory=list, max_length=12)
+    face_cues: list[ShotFaceOverlayCue] = Field(default_factory=list, max_length=500)
     duration_seconds: float = Field(default=5, ge=1, le=30)
     fps: int = Field(default=24, ge=12, le=30)
     width: int = Field(default=1280, ge=640, le=1920)
@@ -55,7 +56,9 @@ class ShotCompositionRequest(BaseModel):
         for name in (self.background_image, *(item.image_name for item in self.characters), *(cue.image_name for cue in self.face_cues)):
             if "/" in name or "\\" in name or name in {".", ".."}:
                 raise ValueError("Asset names must be filenames inside media/assets.")
-        if any(cue.end_time > self.duration_seconds for cue in self.face_cues):\n            raise ValueError("Face overlay cues must fit within the shot duration.")\n        if self.width % 2 or self.height % 2:
+        if any(cue.end_time > self.duration_seconds for cue in self.face_cues):
+            raise ValueError("Face overlay cues must fit within the shot duration.")
+        if self.width % 2 or self.height % 2:
             raise ValueError("Video width and height must be even numbers.")
         return self
 

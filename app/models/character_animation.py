@@ -143,6 +143,7 @@ class BlinkCue(BaseModel):
     start_time: float = Field(ge=0, le=30)
     end_time: float = Field(gt=0, le=30)
     closed_scale: float = Field(default=0.08, ge=0.01, le=0.5)
+    hold_closed_fraction: float = Field(default=0, ge=0, le=0.5, description="Fraction of the blink interval spent fully closed.")
     easing: Literal["linear", "ease_in_out"] = "ease_in_out"
 
     @model_validator(mode="after")

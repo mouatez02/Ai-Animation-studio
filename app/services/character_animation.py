@@ -44,6 +44,12 @@ def _apply_motion_preset(layer, values, time_value):
         rotation += math.sin(gait) * 24 * strength
         y += (0.5 - 0.5 * math.cos(2 * gait)) * 5 * strength
         x += math.sin(gait) * 2 * strength
+    elif layer.motion_preset == "run":
+        gait = 2 * math.pi * 3.2 * motion_time + phase
+        rotation += math.sin(gait) * 34 * strength
+        y += (0.5 - 0.5 * math.cos(2 * gait)) * 10 * strength
+        x += math.sin(gait) * 3 * strength
+        scale *= 1 + (0.5 - 0.5 * math.cos(2 * gait)) * 0.035 * strength
     elif layer.motion_preset == "idle":
         y += math.sin(2 * math.pi * 0.8 * motion_time + phase) * 3 * strength
         rotation += math.sin(2 * math.pi * 0.8 * motion_time + phase) * 2 * strength

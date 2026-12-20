@@ -60,8 +60,10 @@ def render_image_motion(
         for index in range(frames):
             progress = index / max(frames - 1, 1)
             zoom = 1.0 + 0.10 * progress if motion in {"slow_zoom", "ken_burns"} else 1.0
-            crop_w = max(out_w, round(out_w / zoom))
-            crop_h = max(out_h, round(out_h / zoom))
+            # A zoom-in must crop a smaller source region, then scale it up.
+            # Keeping the crop at output size would silently produce no zoom.
+            crop_w = max(2, round(out_w / zoom))
+            crop_h = max(2, round(out_h / zoom))
             max_x, max_y = max(0, bw - crop_w), max(0, bh - crop_h)
             if motion == "pan_left":
                 x = round(max_x * (1 - progress))

@@ -766,3 +766,21 @@ Layered-character requests accept `facial_acting_cues` to author one coordinated
 ### Viseme transition stabilization
 
 Aligned speech lip-sync requests accept `min_viseme_duration_ms` (20–150 ms, default 45). After provider character timestamps are grouped into the six approximate mouth shapes, any shorter transient run is merged into an adjacent run: leading short runs merge forward, while later short runs merge backward. This reduces one-frame-like mouth flicker while preserving the original overall speech interval and contiguous cue timing. Increase the threshold for steadier, less detailed mouth motion; reduce it to retain brief shapes. This is temporal smoothing only and does not improve the underlying letter-to-viseme phonetic approximation.
+
+
+### Shot-to-shot crossfade transitions
+
+The episode render request accepts `transition_after_seconds` on each shot. A positive value creates a video crossfade into the following shot; zero preserves a hard cut and the existing concat path. The final shot cannot define a transition, and each overlap must be shorter than both adjacent shots. Episode duration is reduced by the sum of the overlaps, and SRT caption offsets follow the shortened timeline so captions remain aligned through transitions.
+
+Example:
+
+```json
+{
+  "shot_id": "shot-01",
+  "video_url": "/media/renders/shot-01.mp4",
+  "duration_seconds": 5,
+  "transition_after_seconds": 0.6
+}
+```
+
+Crossfades are rendered with FFmpeg's 2D video fade transition after normalizing the shot frame rate and dimensions. The episode soundtrack remains on its own timeline and is attached as before; this feature does not crossfade audio between separate shot files.

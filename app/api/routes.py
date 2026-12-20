@@ -27,6 +27,8 @@ from app.services.vector_scene import render_vector_scene
 from app.services.image_generation import generate_image
 from app.models.episode_assets import EpisodeAssetGenerationRequest, EpisodeAssetGenerationResponse
 from app.services.episode_assets import generate_episode_asset_pack
+from app.models.background_removal import BackgroundRemovalRequest, BackgroundRemovalResponse
+from app.services.background_removal import remove_image_background
 
 router = APIRouter()
 
@@ -247,6 +249,17 @@ async def generate_visual_image(request: ImageGenerationRequest):
 async def generate_episode_assets(request: EpisodeAssetGenerationRequest):
     try:
         return await generate_episode_asset_pack(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+
+@router.post("/episodes/assets/remove-background", response_model=BackgroundRemovalResponse)
+def remove_asset_background(request: BackgroundRemovalRequest):
+    try:
+        return remove_image_background(request.image_name)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:

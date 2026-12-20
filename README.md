@@ -747,3 +747,8 @@ The layered-character request accepts `blink_cues` for separated eye artwork lay
 ### Natural timed blink profiles
 
 A layered-character `blink_cues` item also accepts `hold_closed_fraction` (0–0.5, default 0). This controls the fraction of the cue interval spent at the fully closed eye scale, splitting the remaining time evenly between closing and reopening. Keep the default for a continuous symmetric blink; use a small positive fraction for a brief closed-eye hold. The value is validated and applies only to the named separated eye-art layer.
+
+
+### Target-aware timed eye gaze
+
+The layered-character request accepts `eye_target_cues` to make a separated eye-art layer track another named layer as their positions change. Each cue specifies the eye `layer`, a `target` layer, `start_time` and `end_time`, optional maximum horizontal/vertical offsets (`max_x` up to 30 px and `max_y` up to 20 px), a `reference_distance` (20–1000 px, default 160), and optional easing. The renderer derives a bounded screen-space offset from the live target-to-eye vector on each frame, so moving targets remain trackable. The eye layer must have `pose_role: "eyes"`; target names must exist; overlapping gaze tracks on the same eye layer are rejected. This is 2D layer-position tracking, not pupil segmentation, 3D gaze estimation or anatomical eye rotation.

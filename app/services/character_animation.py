@@ -191,6 +191,28 @@ def _apply_eye_gaze_cues(transforms, request, time_value):
 
 
 
+def _apply_eye_target_cues(transforms, request, time_value):
+    """Track target positions with bounded offsets on named eye-art layers."""
+    adjusted = dict(transforms)
+    for cue in request.eye_target_cues:
+        if not cue.start_time <= time_value < cue.end_time:
+            continue
+        progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
+        if cue.easing == "ease_in_out":
+            progress = progress * progress * (3 - 2 * progress)
+        eye_x, eye_y, rotation, scale = adjusted[cue.layer]
+        target_x, target_y = adjusted[cue.target][:2]
+        horizontal = max(-1.0, min(1.0, (target_x - eye_x) / cue.reference_distance))
+        vertical = max(-1.0, min(1.0, (target_y - eye_y) / cue.reference_distance))
+        adjusted[cue.layer] = (
+            eye_x + horizontal * cue.max_x * progress,
+            eye_y + vertical * cue.max_y * progress,
+            rotation,
+            scale,
+        )
+    return adjusted
+
+
 def _blink_vertical_scale(cues, layer_name, time_value):
     """Return the vertical eye-art scale for active blink cues, otherwise 1."""
     scale = 1.0
@@ -198,21 +220,19 @@ def _blink_vertical_scale(cues, layer_name, time_value):
         if cue.layer != layer_name or not cue.start_time <= time_value < cue.end_time:
             continue
         progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
-        if cue.hold_closed_fraction == 0:
-            closure = 1.0 - abs(2.0 * progress - 1.0)
+        rise_fraction = (1.0 - cue.hold_closed_fraction) / 2.0
+        if progress < rise_fraction:
+            phase = progress / rise_fraction
             if cue.easing == "ease_in_out":
-                eased = progress * progress * (3 - 2 * progress)
-                closure = 1.0 - abs(2.0 * eased - 1.0)
+                phase = phase * phase * (3 - 2 * phase)
+            closure = phase
+        elif progress <= 1.0 - rise_fraction:
+            closure = 1.0
         else:
-            rise_fraction = (1.0 - cue.hold_closed_fraction) / 2.0
-            if progress < rise_fraction:
-                closure = progress / rise_fraction
-            elif progress <= 1.0 - rise_fraction:
-                closure = 1.0
-            else:
-                closure = (1.0 - progress) / rise_fraction
-            if cue.easing == "ease_in_out" and closure < 1.0:
-                closure = closure * closure * (3 - 2 * closure)
+            phase = (1.0 - progress) / rise_fraction
+            if cue.easing == "ease_in_out":
+                phase = phase * phase * (3 - 2 * phase)
+            closure = phase
         closure = min(1.0, max(0.0, closure))
         scale = min(scale, 1.0 - closure * (1.0 - cue.closed_scale))
     return scale
@@ -235,6 +255,7 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
     transforms = _apply_interaction_cues(transforms, request, time_value)
     transforms = _apply_head_orientation_cues(transforms, request, time_value)
     transforms = _apply_eye_gaze_cues(transforms, request, time_value)
+    transforms = _apply_eye_target_cues(transforms, request, time_value)
     facing_overrides = _resolve_facing_overrides(layer_images, transforms, request, time_value)
     for layer, image in layer_images:
         x, y, rotation, scale = transforms[layer.name]

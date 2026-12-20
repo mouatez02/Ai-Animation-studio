@@ -654,3 +654,10 @@ Example request fragment:
 ~~~
 
 The cue artwork and frame-relative x/y position must already exist and be calibrated. This mapping stage does not synthesize speech or infer the face location; it connects externally generated character cues to the correct shot timelines.
+
+
+### Automatic aligned dialogue and visemes in full production
+
+The one-call `POST /api/v1/episodes/produce` pipeline now synthesizes each character dialogue line through the aligned ElevenLabs speech endpoint, creates six transparent mouth shapes once per character, and collects absolute episode-timeline viseme cues. Those cues are passed into the shot renderer, clipped to the shots where the character appears, and positioned relative to the AI-staged character center. Narration remains on the stable narrator voice path, while SFX are generated and mixed as before; no music is added.
+
+The full-production request accepts optional `mouth_positions` keyed by character ID. Each entry may contain `x`, `y`, and `z_index`; the default mouth offset is `x=0, y=-100` pixels relative to the character center. Calibrate these values for the generated character artwork because the current character cutout pipeline does not detect facial landmarks. The six viseme categories are approximate mappings from aligned written characters, not phoneme-level recognition, so review the result especially for Arabic speech and expressive acting.

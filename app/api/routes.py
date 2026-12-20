@@ -2,11 +2,13 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 
 from app.models.production import EpisodeRequest, EpisodePlan
 from app.models.assets import EpisodeAssetPack
+from app.models.character_animation import LayeredCharacterRequest
 from app.models.schemas import RenderRequest, RenderResponse
 from app.models.capabilities import CapabilityReport
 from app.services.asset_planner import build_asset_pack
 from app.services.asset_processor import prepare_image_asset
 from app.services.animation_engine import render_image_motion
+from app.services.character_animation import render_layered_character
 from app.services.production_agent import EpisodeProductionAgent
 from app.services.agent import AnimationAgent, demo_spec
 from app.services.renderer import render_video
@@ -52,6 +54,16 @@ async def upload_visual_asset(file: UploadFile = File(...), asset_id: str = Form
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     finally:
         await file.close()
+
+
+@router.post("/episodes/animate-character")
+def animate_character(request: LayeredCharacterRequest):
+    try:
+        return render_layered_character(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.post("/episodes/animate-still")

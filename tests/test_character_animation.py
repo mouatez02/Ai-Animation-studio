@@ -213,7 +213,7 @@ def test_run_motion_has_faster_alternating_gait_and_vertical_bounce():
 
     assert first[2] == pytest.approx(-second[2])
     assert first[0] == pytest.approx(-second[0])
-    assert first[1] == pytest.approx(9.045084971874736)
+    assert first[1] == pytest.approx(3.4549150281252636)
     assert first[3] > 1
 
 

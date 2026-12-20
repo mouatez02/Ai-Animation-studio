@@ -503,7 +503,7 @@ def test_blink_can_hold_eyes_closed_for_a_configured_fraction():
         "layer": "eyes", "start_time": 0, "end_time": 1,
         "closed_scale": 0.08, "hold_closed_fraction": 0.2,
     }])
-    scales = [_blink_vertical_scale(request.blink_cues, "eyes", t) for t in (0.2, 0.5, 0.8)]
+    scales = [_blink_vertical_scale(request.blink_cues, "eyes", t) for t in (0.4, 0.5, 0.6)]
     assert scales == pytest.approx([0.08, 0.08, 0.08])
     assert _blink_vertical_scale(request.blink_cues, "eyes", 0.9) > 0.08
 

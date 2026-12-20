@@ -1,0 +1,135 @@
+"""Render one composed shot from a background and transparent character cutouts."""
+import math
+import re
+import shutil
+import subprocess
+import uuid
+
+from PIL import Image
+
+from app.core.config import get_settings
+from app.models.shot_composition import ShotCompositionRequest
+
+MAX_PIXELS = 40_000_000
+
+
+def _load_asset(asset_dir, name, require_alpha=False):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+\\.(png|jpg|jpeg|webp)", name, re.IGNORECASE):
+        raise ValueError("Asset names must be supported image filenames.")
+    path = (asset_dir / name).resolve()
+    if path.parent != asset_dir or not path.is_file():
+        raise ValueError(f"Asset not found inside media/assets: {name}")
+    with Image.open(path) as source:
+        if source.width * source.height > MAX_PIXELS:
+            raise ValueError(f"Asset exceeds the 40 megapixel safety limit: {name}")
+        source.load()
+        image = source.convert("RGBA").copy()
+    if require_alpha and image.getchannel("A").getextrema() == (255, 255):
+        raise ValueError(f"Character asset must have transparent background: {name}. Run /episodes/assets/remove-background first.")
+    return image
+
+
+def _cover(image, width, height):
+    ratio = max(width / image.width, height / image.height)
+    size = (max(width, round(image.width * ratio)), max(height, round(image.height * ratio)))
+    resized = image.resize(size, Image.Resampling.LANCZOS)
+    left = (resized.width - width) // 2
+    top = (resized.height - height) // 2
+    return resized.crop((left, top, left + width, top + height))
+
+
+def _character_motion(item, t):
+    x, y, rotation = item.x, item.y, 0.0
+    strength = item.motion_strength
+    if item.motion == "idle":
+        y += math.sin(2 * math.pi * 0.8 * t) * 4 * strength
+        rotation += math.sin(2 * math.pi * 0.8 * t) * 1.5 * strength
+    elif item.motion == "walk":
+        y -= abs(math.sin(2 * math.pi * 2 * t)) * 7 * strength
+        rotation = math.sin(2 * math.pi * 2 * t) * 4 * strength
+    elif item.motion == "wave":
+        rotation = math.sin(2 * math.pi * 1.5 * t) * 8 * strength
+    return x, y, rotation
+
+
+def _compose_frame(background, character_images, request, t):
+    width, height = request.width, request.height
+    canvas = _cover(background, width, height).convert("RGBA")
+    for item, image in character_images:
+        x, y, rotation = _character_motion(item, t)
+        new_size = (max(1, round(image.width * item.scale)), max(1, round(image.height * item.scale)))
+        character = image.resize(new_size, Image.Resampling.LANCZOS)
+        if rotation:
+            character = character.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
+        px = round(width / 2 + x - character.width / 2)
+        py = round(height / 2 + y - character.height / 2)
+        canvas.alpha_composite(character, (px, py))
+
+    if request.camera_motion != "none":
+        progress = t / max(request.duration_seconds, 0.001)
+        zoom = 1.0 + (0.07 * progress if request.camera_motion == "slow_zoom" else 0.025 * progress)
+        scaled = canvas.resize((round(width * zoom), round(height * zoom)), Image.Resampling.LANCZOS)
+        excess_x, excess_y = scaled.width - width, scaled.height - height
+        if request.camera_motion == "pan_left":
+            left = round(excess_x * progress)
+        elif request.camera_motion == "pan_right":
+            left = round(excess_x * (1 - progress))
+        else:
+            left = excess_x // 2
+        top = excess_y // 2
+        canvas = scaled.crop((left, top, left + width, top + height))
+    return canvas.convert("RGB")
+
+
+def render_composed_shot(request: ShotCompositionRequest) -> dict:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("FFmpeg was not found. Install FFmpeg and add it to PATH.")
+
+    asset_dir = (get_settings().media_dir / "assets").resolve()
+    background = _load_asset(asset_dir, request.background_image)
+    character_images = []
+    for item in sorted(request.characters, key=lambda value: value.z_index):
+        character_images.append((item, _load_asset(asset_dir, item.image_name, require_alpha=True)))
+
+    frame_count = round(request.duration_seconds * request.fps)
+    output_dir = get_settings().media_dir / "renders"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_name = f"shot-{uuid.uuid4().hex[:12]}.mp4"
+    output_path = output_dir / output_name
+    command = [
+        ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-vcodec", "rawvideo",
+        "-pix_fmt", "rgb24", "-s", f"{request.width}x{request.height}", "-r", str(request.fps),
+        "-i", "-", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", str(output_path),
+    ]
+    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        assert process.stdin is not None
+        for index in range(frame_count):
+            frame = _compose_frame(background, character_images, request, index / request.fps)
+            process.stdin.write(frame.tobytes())
+        process.stdin.close()
+        stderr = process.stderr.read() if process.stderr else b""
+        code = process.wait()
+        if code:
+            raise RuntimeError(f"FFmpeg shot composition failed: {stderr.decode(errors='replace')[-1200:]}")
+    except Exception:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        if output_path.exists():
+            output_path.unlink()
+        raise
+
+    return {
+        "title": request.title,
+        "video_url": f"/media/renders/{output_name}",
+        "duration_seconds": request.duration_seconds,
+        "fps": request.fps,
+        "frame_count": frame_count,
+        "resolution": f"{request.width}x{request.height}",
+        "character_count": len(character_images),
+        "camera_motion": request.camera_motion,
+        "audio_included": False,
+    }

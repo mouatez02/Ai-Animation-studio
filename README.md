@@ -620,3 +620,10 @@ Example:
 ~~~
 
 Overlay coordinates are frame-relative, not automatically attached to the character's face. Align them manually to the generated character cutout. The one-call episode pipeline does not yet create and attach these cues automatically; this is a renderer capability for the next integration stage.
+
+
+### Passing facial cues through the episode shot renderer
+
+`EpisodeShotRenderRequest` now accepts `face_cues_by_shot`, a dictionary keyed by shot ID. Each value is a list of timed transparent overlay cues. The renderer validates that cue end times fit within the normalized shot duration, then forwards them to the compositor. This lets a speech-alignment stage supply mouth-shape cues without manually rebuilding each shot request.
+
+Cue times are relative to the beginning of the named shot. Overlay positions are relative to the video frame center and must be calibrated to the character's face. The interface is connected from the episode shot renderer to the compositor; automatic extraction of exact face coordinates and generation of cues from every dialogue track remain future integration work.

@@ -12,7 +12,7 @@ The user provides a story, script or episode brief. The agent is responsible for
 - LLM-backed episode planning endpoint: `POST /api/v1/episodes/plan`.
 - Normalized shot, dialogue, subtitle and sound-design output; shot timing is scaled to the requested runtime.
 - `POST /api/v1/episodes/assets` builds reusable character, location and shot asset prompts. This is planning, not image generation.
-- `POST /api/v1/episodes/assets/upload` validates and normalizes PNG, JPEG and WEBP uploads into PNG assets.
+- `POST /api/v1/episodes/assets/upload` validates and normalizes PNG, JPEG and WEBP uploads into PNG assets.\n- `POST /api/v1/episodes/assets/remove-background` optionally creates transparent character cutouts using the local `rembg` package; it never silently treats opaque artwork as transparent.
 - `POST /api/v1/episodes/images/generate` sends prompts to a local ComfyUI instance (not Gemini), downloads its generated image and normalizes it into the reusable asset library.\n- `POST /api/v1/episodes/assets/generate-pack` automatically generates all character reference sheets and reusable location backgrounds from an `EpisodePlan`, then links the generated files to every shot that uses them. Generation is limited to two simultaneous jobs; partial successes and failures are returned explicitly.
 - `POST /api/v1/episodes/speech` sends one text line to ElevenLabs and saves the returned MP3 under `media/audio`.
 - `POST /api/v1/episodes/speech/batch` synthesizes shot narration and character dialogue in one batch. A single stable `narrator_voice_id` is reused across the whole episode, while each speaking character uses its own stable voice ID from `voice_assignments`. It preserves shot/line order and timing hints, with up to three concurrent synthesis requests.
@@ -340,3 +340,25 @@ After `POST /api/v1/episodes/plan` returns an `EpisodePlan`, send that plan to `
 ```
 
 The service builds the asset bible, generates one canonical reference image for each character and one reusable background per unique location, and returns a shot-to-asset mapping. It runs at most two image jobs concurrently. If individual generations fail, the response retains successful assets, reports failures, and leaves missing asset links out of the affected shots. The generated character references are model-sheet images, not automatically separated rig layers; skeletal animation still requires transparent body-part layers or further segmentation/rigging. Shot compositions are supplied as grounded prompts and asset links; fully automatic per-shot compositing is the next pipeline stage.
+
+
+
+## Prepare generated character cutouts for scene compositing
+
+Character reference sheets and generated character images usually have opaque backgrounds, so they cannot be layered cleanly over a separate location image. The optional local cutout endpoint makes this explicit and produces a transparent PNG when the local segmentation model succeeds.
+
+Install the optional dependency in the same Python environment as the API:
+
+```bash
+pip install "rembg[cpu]"
+```
+
+Then call `POST /api/v1/episodes/assets/remove-background` with the generated asset filename (the filename portion of its `file_url`):
+
+```json
+{
+  "image_name": "lina-character-a1b2c3.png"
+}
+```
+
+The response contains a new transparent PNG and preview under `media/assets`. If `rembg` is not installed, the API returns a clear setup error; the core application does not force-install this large optional dependency. Inspect cutouts before using them because AI segmentation can remove fine details or leave edge artifacts.

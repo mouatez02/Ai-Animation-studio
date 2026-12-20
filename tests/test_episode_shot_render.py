@@ -81,3 +81,52 @@ def test_episode_shot_render_rejects_face_cue_with_invalid_interval():
                 }]
             },
         )
+
+
+def test_absolute_character_cues_are_split_at_shot_boundary():
+    from types import SimpleNamespace
+    from app.services.face_cue_timeline import map_character_cues_to_shots
+
+    mapped = map_character_cues_to_shots(
+        _plan(),
+        {
+            "lina": [
+                SimpleNamespace(
+                    image_name="lina-mouth-open.png",
+                    start_time=9.5,
+                    end_time=10.5,
+                    x=-120,
+                    y=-90,
+                    z_index=60,
+                )
+            ]
+        },
+    )
+    assert mapped["s1"][0].start_time == 9.5
+    assert mapped["s1"][0].end_time == 10
+    assert mapped["s2"][0].start_time == 0
+    assert mapped["s2"][0].end_time == 0.5
+
+
+def test_character_cues_are_not_attached_to_shots_where_character_is_absent():
+    from types import SimpleNamespace
+    from app.services.face_cue_timeline import map_character_cues_to_shots
+
+    plan = _plan()
+    plan.shots[1].character_ids = []
+    mapped = map_character_cues_to_shots(
+        plan,
+        {
+            "lina": [
+                SimpleNamespace(
+                    image_name="lina-mouth-open.png",
+                    start_time=12,
+                    end_time=13,
+                    x=0,
+                    y=0,
+                    z_index=60,
+                )
+            ]
+        },
+    )
+    assert "s2" not in mapped

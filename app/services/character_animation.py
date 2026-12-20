@@ -141,16 +141,37 @@ def _apply_interaction_cues(transforms, request, time_value):
     return adjusted
 
 
+def _resolve_facing_overrides(layer_images, transforms, request, time_value):
+    """Face active root characters toward their targets, including rig descendants."""
+    by_name = {layer.name: layer for layer, _ in layer_images}
+    overrides = {}
+    for cue in request.facing_cues:
+        if not cue.start_time <= time_value < cue.end_time:
+            continue
+        subject_x = transforms[cue.character][0]
+        target_x = transforms[cue.target][0]
+        direction = "left" if target_x < subject_x else "right"
+        for layer in by_name.values():
+            parent = layer
+            while parent.parent_layer is not None:
+                parent = by_name[parent.parent_layer]
+            if parent.name == cue.character:
+                overrides[layer.name] = direction
+    return overrides
+
+
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
     transforms = _resolve_layer_transforms(layer_images, time_value)
     transforms = _apply_interaction_cues(transforms, request, time_value)
+    facing_overrides = _resolve_facing_overrides(layer_images, transforms, request, time_value)
     for layer, image in layer_images:
         x, y, rotation, scale = transforms[layer.name]
         new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
         transformed = image.resize(new_size, Image.Resampling.LANCZOS)
-        if layer.facing == "left":
+        facing = facing_overrides.get(layer.name, layer.facing)
+        if facing == "left":
             transformed = transformed.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
             pivot_x = (1 - layer.pivot_x) * new_size[0]
         else:

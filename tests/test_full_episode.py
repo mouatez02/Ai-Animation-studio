@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.models.full_episode import FullEpisodeProductionRequest
-from app.models.production import EpisodeRequest
+from app.models.production import EpisodePlan, EpisodeRequest
 from app.services import full_episode
 
 
@@ -23,9 +23,25 @@ def _request():
 
 
 def _plan():
-    return SimpleNamespace(
+    return EpisodePlan(
         title="The Helpful Robot",
-        shots=[SimpleNamespace(id="shot-1", captions=[])],
+        logline="A helpful robot guides a lost child home.",
+        target_duration_seconds=15,
+        visual_style="stylized 2D cartoon",
+        characters=[{
+            "id": "robot",
+            "name": "Robot",
+            "role": "Helpful guide",
+            "appearance_prompt": "A friendly blue cartoon robot with expressive eyes.",
+        }],
+        shots=[{
+            "id": "shot-1",
+            "visual_prompt": "The robot meets a lost child on a quiet street.",
+            "action": "The robot waves and offers help.",
+            "character_ids": ["robot"],
+            "duration_hint_seconds": 15,
+            "captions": [],
+        }],
     )
 
 

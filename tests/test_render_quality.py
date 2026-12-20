@@ -178,3 +178,44 @@ def test_audio_video_duration_check_is_skipped_when_stream_duration_is_unavailab
     report = render_quality.inspect_render(RenderQualityRequest(video_url="/media/renders/episode.mp4"))
     assert report["audio_video_duration_delta_seconds"] is None
     assert not any(item["name"] == "audio_video_duration" for item in report["checks"])
+
+def test_subtitle_timing_detects_cues_beyond_video_end(monkeypatch, tmp_path):
+    subtitle_dir = tmp_path / "captions"
+    subtitle_dir.mkdir()
+    (subtitle_dir / "episode.srt").write_text(
+        "1\n00:00:01,000 --> 00:00:02,000\nHello\n\n"
+        "2\n00:00:09,500 --> 00:00:11,000\nBye",
+        encoding="utf-8",
+    )
+    probe = json.dumps({"format": {"duration": "10.0"}, "streams": [
+        {"codec_type": "video", "width": 1280, "height": 720, "avg_frame_rate": "24/1"},
+        {"codec_type": "audio"},
+    ]})
+    _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
+    report = render_quality.inspect_render(RenderQualityRequest(
+        video_url="/media/renders/episode.mp4",
+        subtitle_url="/media/captions/episode.srt",
+        duration_tolerance_seconds=0.2,
+    ))
+    assert report["subtitle_cue_count"] == 2
+    assert report["subtitle_malformed_cues"] == 0
+    assert report["subtitle_out_of_bounds_cues"] == 1
+    assert not next(item for item in report["checks"] if item["name"] == "subtitle_timing")["passed"]
+
+
+def test_subtitle_timing_rejects_malformed_blocks(monkeypatch, tmp_path):
+    subtitle_dir = tmp_path / "captions"
+    subtitle_dir.mkdir()
+    (subtitle_dir / "episode.srt").write_text("1\nnot-a-timecode\nMissing timestamp", encoding="utf-8")
+    probe = json.dumps({"format": {"duration": "5.0"}, "streams": [
+        {"codec_type": "video", "width": 640, "height": 360, "avg_frame_rate": "24/1"},
+        {"codec_type": "audio"},
+    ]})
+    _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
+    report = render_quality.inspect_render(RenderQualityRequest(
+        video_url="/media/renders/episode.mp4",
+        subtitle_url="/media/captions/episode.srt",
+    ))
+    assert report["subtitle_malformed_cues"] == 1
+    assert report["subtitle_cue_count"] == 0
+    assert not next(item for item in report["checks"] if item["name"] == "subtitle_timing")["passed"]

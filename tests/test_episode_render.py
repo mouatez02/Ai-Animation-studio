@@ -38,3 +38,76 @@ def test_srt_uses_cumulative_shot_offsets(tmp_path: Path):
     assert "00:00:01,000 --> 00:00:02,000" in content
     assert "00:00:03,500 --> 00:00:04,500" in content
     assert "Hello" in content and "Goodbye" in content
+
+
+def test_episode_request_accepts_crossfade_between_shots():
+    request = EpisodeRenderRequest(title="Transition", shots=[
+        {"shot_id": "one", "video_url": "/media/renders/a.mp4", "duration_seconds": 4,
+         "transition_after_seconds": 0.75},
+        {"shot_id": "two", "video_url": "/media/renders/b.mp4", "duration_seconds": 5},
+    ])
+    assert request.shots[0].transition_after_seconds == 0.75
+
+
+def test_final_shot_cannot_define_transition():
+    with pytest.raises(ValueError, match="final shot"):
+        EpisodeRenderRequest(title="Transition", shots=[
+            {"shot_id": "one", "video_url": "/media/renders/a.mp4", "duration_seconds": 4,
+             "transition_after_seconds": 0.5},
+        ])
+
+
+def test_transition_must_fit_both_adjacent_shots():
+    with pytest.raises(ValueError, match="following shot"):
+        EpisodeRenderRequest(title="Transition", shots=[
+            {"shot_id": "one", "video_url": "/media/renders/a.mp4", "duration_seconds": 4,
+             "transition_after_seconds": 1.5},
+            {"shot_id": "two", "video_url": "/media/renders/b.mp4", "duration_seconds": 1},
+        ])
+
+
+def test_srt_offsets_account_for_crossfade_overlap(tmp_path: Path):
+    from app.services.episode_render import _shot_offsets
+
+    request = EpisodeRenderRequest(title="Transition", shots=[
+        {"shot_id": "one", "video_url": "/media/renders/a.mp4", "duration_seconds": 4,
+         "transition_after_seconds": 0.75,
+         "captions": [{"text": "First", "start_hint_seconds": 3, "end_hint_seconds": 3.5}]},
+        {"shot_id": "two", "video_url": "/media/renders/b.mp4", "duration_seconds": 5,
+         "captions": [{"text": "Second", "start_hint_seconds": 0.25, "end_hint_seconds": 1}]},
+    ])
+    assert _shot_offsets(request) == [0, 3.25]
+    target = tmp_path / "transition.srt"
+    _write_srt(request, target)
+    content = target.read_text(encoding="utf-8")
+    assert "00:00:03,500 --> 00:00:04,000" in content
+
+
+def test_render_episode_builds_xfade_graph(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    (render_dir / "a.mp4").write_bytes(b"a")
+    (render_dir / "b.mp4").write_bytes(b"b")
+    monkeypatch.setattr(episode_render, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    request = EpisodeRenderRequest(title="Transition", shots=[
+        {"shot_id": "one", "video_url": "/media/renders/a.mp4", "duration_seconds": 4,
+         "transition_after_seconds": 0.75},
+        {"shot_id": "two", "video_url": "/media/renders/b.mp4", "duration_seconds": 5},
+    ])
+
+    result = episode_render.render_episode(request)
+
+    graph = captured["command"][captured["command"].index("-filter_complex") + 1]
+    assert "xfade=transition=fade:duration=0.750:offset=3.250" in graph
+    assert result["duration_seconds"] == 8.25

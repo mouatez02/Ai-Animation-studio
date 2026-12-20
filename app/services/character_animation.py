@@ -160,11 +160,27 @@ def _resolve_facing_overrides(layer_images, transforms, request, time_value):
     return overrides
 
 
+
+def _apply_head_orientation_cues(transforms, request, time_value):
+    """Add a smooth, temporary rotation to explicitly designated head layers only."""
+    adjusted = dict(transforms)
+    for cue in request.head_orientation_cues:
+        if time_value < cue.start_time or time_value >= cue.end_time:
+            continue
+        progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
+        if cue.easing == "ease_in_out":
+            progress = progress * progress * (3 - 2 * progress)
+        x, y, rotation, scale = adjusted[cue.layer]
+        adjusted[cue.layer] = (x, y, rotation + cue.angle_degrees * progress, scale)
+    return adjusted
+
+
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
     transforms = _resolve_layer_transforms(layer_images, time_value)
     transforms = _apply_interaction_cues(transforms, request, time_value)
+    transforms = _apply_head_orientation_cues(transforms, request, time_value)
     facing_overrides = _resolve_facing_overrides(layer_images, transforms, request, time_value)
     for layer, image in layer_images:
         x, y, rotation, scale = transforms[layer.name]

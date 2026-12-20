@@ -722,3 +722,8 @@ Each `CharacterLayer` accepts `facing` (`left` or `right`, default `right`). The
 ### Target-aware timed character facing
 
 The layered character request accepts `facing_cues` to temporarily orient a named root character toward another named root character. Each cue specifies `character`, `target`, `start_time` and `end_time`. During the cue, the compositor compares the characters' resolved horizontal positions on each frame and mirrors the subject's complete rig subtree (`left` when the target is to its left, otherwise `right`). The authored per-layer `facing` values resume outside the cue. Both names must identify distinct root layers, cue intervals for the same subject cannot overlap, and cue timing must fit the animation duration. This is screen-space horizontal facing only: it does not rotate eyes or head independently, estimate gaze, or infer physical contact.
+
+
+### Independent timed head orientation
+
+Each layered-character request may include `head_orientation_cues`. A cue names one rig layer explicitly marked with `pose_role: "head"`, and supplies `start_time`, `end_time`, `angle_degrees` (−75 to 75) and optional `easing` (`linear` or `ease_in_out`). The renderer applies a time-scaled rotation offset to that head layer only; torso, arms and legs retain their authored transforms. The offset returns to the authored head rotation outside the cue interval. Cues for the same head layer cannot overlap. This is a 2D pivot rotation for supplied separated artwork, not 3D neck articulation, eye tracking or automatic face landmark detection.

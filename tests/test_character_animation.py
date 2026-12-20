@@ -386,3 +386,39 @@ def test_facing_cues_validate_roots_targets_and_overlapping_tracks():
             {"character": "a", "target": "b", "start_time": 0, "end_time": 1},
             {"character": "a", "target": "c", "start_time": 0.5, "end_time": 1.5},
         ])
+
+
+def test_head_orientation_cue_rotates_only_head_layer_with_smooth_progress():
+    from app.services.character_animation import _apply_head_orientation_cues
+    request = base_request(layers=[
+        {"name": "body", "image_name": "body.png", "pose_role": "torso", "keyframes": [{"time": 0, "rotation": 5}]},
+        {"name": "head", "image_name": "head.png", "parent_layer": "body", "pose_role": "head", "keyframes": [{"time": 0, "rotation": 2}]},
+    ], head_orientation_cues=[{"layer": "head", "start_time": 0, "end_time": 2, "angle_degrees": 30, "easing": "ease_in_out"}])
+    transforms = {"body": (0, 0, 5, 1), "head": (0, -20, 7, 1)}
+    middle = _apply_head_orientation_cues(transforms, request, 1)
+    assert middle["head"] == pytest.approx((0, -20, 22, 1))
+    assert middle["body"] == transforms["body"]
+    assert transforms["head"][2] == 7
+
+
+def test_head_orientation_cue_is_inactive_before_and_after_its_interval():
+    from app.services.character_animation import _apply_head_orientation_cues
+    request = base_request(layers=[{"name": "head", "image_name": "head.png", "pose_role": "head", "keyframes": [{"time": 0}]}],
+        head_orientation_cues=[{"layer": "head", "start_time": 0.5, "end_time": 1.5, "angle_degrees": -20}])
+    transforms = {"head": (0, 0, 4, 1)}
+    assert _apply_head_orientation_cues(transforms, request, 0.49) == transforms
+    assert _apply_head_orientation_cues(transforms, request, 1.5) == transforms
+    assert _apply_head_orientation_cues(transforms, request, 1.0)["head"][2] == pytest.approx(-6)
+
+
+def test_head_orientation_cues_validate_head_layer_duration_and_overlap():
+    with pytest.raises(ValueError, match="pose_role='head'"):
+        base_request(head_orientation_cues=[{"layer": "body", "start_time": 0, "end_time": 1, "angle_degrees": 20}])
+    with pytest.raises(ValueError, match="Unknown head orientation layer"):
+        base_request(head_orientation_cues=[{"layer": "missing", "start_time": 0, "end_time": 1, "angle_degrees": 20}])
+    with pytest.raises(ValueError, match="cannot overlap"):
+        base_request(layers=[{"name": "head", "image_name": "head.png", "pose_role": "head", "keyframes": [{"time": 0}]}],
+            head_orientation_cues=[
+                {"layer": "head", "start_time": 0, "end_time": 1, "angle_degrees": 20},
+                {"layer": "head", "start_time": 0.5, "end_time": 1.5, "angle_degrees": -20},
+            ])

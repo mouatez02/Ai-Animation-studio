@@ -19,13 +19,14 @@ Do not claim that media has already been generated; this is a production plan, n
 class EpisodeProductionAgent:
     async def plan(self, request: EpisodeRequest) -> EpisodePlan:
         cfg = get_settings()
-        if not all((cfg.llm_base_url, cfg.llm_api_key, cfg.llm_model)):
+        api_key = cfg.gemini_api_key or cfg.llm_api_key
+        if not all((cfg.llm_base_url, api_key, cfg.llm_model)):
             return self.fallback(request)
         try:
             async with httpx.AsyncClient(timeout=cfg.llm_timeout_seconds) as client:
                 response = await client.post(
                     cfg.llm_base_url.rstrip("/") + "/chat/completions",
-                    headers={"Authorization": f"Bearer {cfg.llm_api_key}"},
+                    headers={"Authorization": f"Bearer {api_key}"},
                     json={
                         "model": cfg.llm_model,
                         "response_format": {"type": "json_object"},

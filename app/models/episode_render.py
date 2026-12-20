@@ -6,7 +6,7 @@ from app.models.production import CaptionCue
 
 class ShotRenderInput(BaseModel):
     shot_id: str = Field(min_length=1, max_length=80)
-    video_url: str = Field(pattern=r"^/media/renders/[A-Za-z0-9_.-]+\\.mp4$")
+    video_url: str = Field(pattern=r"^/media/renders/[A-Za-z0-9_.-]+\.mp4$")
     duration_seconds: float = Field(gt=0, le=120)
     transition_after_seconds: float = Field(default=0, ge=0, le=3, description="Crossfade overlap with the following shot; zero keeps a hard cut.")
     captions: list[CaptionCue] = Field(default_factory=list, max_length=100)
@@ -27,7 +27,7 @@ class EpisodeRenderRequest(BaseModel):
     fps: int = Field(default=24, ge=12, le=60)
     width: int = Field(default=1280, ge=320, le=1920)
     height: int = Field(default=720, ge=320, le=1920)
-    audio_url: str | None = Field(default=None, pattern=r"^/media/audio/[A-Za-z0-9_.-]+\\.mp3$")
+    audio_url: str | None = Field(default=None, pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$")
 
     @field_validator("width", "height")
     @classmethod

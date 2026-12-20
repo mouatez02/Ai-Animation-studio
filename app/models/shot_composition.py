@@ -10,6 +10,10 @@ class ShotCharacterPlacement(BaseModel):
     scale: float = Field(default=1, ge=0.05, le=4)
     z_index: int = Field(default=0, ge=-100, le=100)
     motion: Literal["none", "idle", "walk", "wave"] = "none"
+    facing: Literal["left", "right", "front"] = "front"
+    gaze: Literal["camera", "left", "right", "up", "down", "other_character"] = "camera"
+    expression: Literal["neutral", "happy", "sad", "angry", "surprised", "afraid", "curious"] = "neutral"
+    gesture: str = Field(default="", max_length=240)
     motion_strength: float = Field(default=1, ge=0, le=2)
 
     @model_validator(mode="after")

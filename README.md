@@ -826,3 +826,8 @@ Example:
 ~~~
 
 The mixer uses FFmpeg sidechain compression with a fixed speech-keyed attack/release profile. It is an automatic mix utility rather than a per-word or manually keyframed volume envelope.
+
+
+### Per-effect sound design controls
+
+Each planned `audio_cues` entry can specify `volume` (0–2, default 0.8), `fade_in_seconds` and `fade_out_seconds` (both default 0). These settings are preserved from the shot plan through sound-effect generation into the final FFmpeg mix, allowing quiet ambience, prominent one-shot effects, and softer effect tails without changing dialogue or character voice levels. Fade durations cannot exceed the effect duration. The episode soundtrack remains voice, narration and sound effects only; no background music is added.

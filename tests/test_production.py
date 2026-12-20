@@ -1,4 +1,7 @@
-from app.models.production import EpisodePlan, EpisodeRequest, ShotPlan
+import pytest
+from pydantic import ValidationError
+
+from app.models.production import AudioCue, EpisodePlan, EpisodeRequest, ShotPlan
 from app.services.asset_planner import build_asset_pack
 from app.services.production_agent import EpisodeProductionAgent, normalize_plan
 from app.services.provider_registry import get_capability_report
@@ -232,3 +235,37 @@ def test_normalized_shot_durations_sum_to_episode_runtime():
     assert len(durations) == 3
     assert round(sum(durations), 6) == 60
     assert durations[1] == 2 * durations[0]
+
+
+def test_audio_cue_accepts_per_effect_mix_controls():
+    cue = AudioCue(
+        kind="sfx",
+        description="A sharp cartoon impact.",
+        duration_hint_seconds=2,
+        volume=1.4,
+        fade_in_seconds=0.2,
+        fade_out_seconds=0.5,
+    )
+    assert cue.volume == 1.4
+    assert cue.fade_in_seconds == 0.2
+    assert cue.fade_out_seconds == 0.5
+
+
+def test_audio_cue_rejects_fades_longer_than_effect():
+    with pytest.raises(ValidationError, match="fade durations"):
+        AudioCue(
+            kind="sfx",
+            description="A short cartoon pop.",
+            duration_hint_seconds=1,
+            fade_in_seconds=0.7,
+            fade_out_seconds=0.5,
+        )
+
+
+def test_audio_cue_rejects_out_of_range_volume():
+    with pytest.raises(ValidationError, match="volume"):
+        AudioCue(
+            kind="sfx",
+            description="A loud cartoon crash.",
+            volume=2.5,
+        )

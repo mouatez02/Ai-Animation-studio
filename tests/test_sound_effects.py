@@ -26,6 +26,9 @@ def make_plan():
                         "description": "Three footsteps on wooden floor.",
                         "start_hint_seconds": 1,
                         "duration_hint_seconds": 2,
+                        "volume": 1.25,
+                        "fade_in_seconds": 0.2,
+                        "fade_out_seconds": 0.3,
                     }
                 ],
             },
@@ -64,6 +67,10 @@ def test_episode_sfx_uses_absolute_timeline_and_shot_mapping(monkeypatch):
     assert [item["shot_id"] for item in result] == ["shot-01", "shot-02"]
     assert [item["start_seconds"] for item in result] == [1, 7]
     assert [item["duration_seconds"] for item in result] == [2, 3]
+    assert result[0]["volume"] == 1.25
+    assert result[0]["fade_in_seconds"] == 0.2
+    assert result[0]["fade_out_seconds"] == 0.3
+    assert result[1]["volume"] == 0.8
     assert all(item["audio_url"].startswith("/media/audio/sfx-") for item in result)
     assert len(calls) == 2
     assert calls[0][2] == 0.7

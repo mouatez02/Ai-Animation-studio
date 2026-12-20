@@ -844,3 +844,8 @@ The final render QC endpoint analyzes embedded audio with FFmpeg. It reports mea
 ### Audio QC: trailing silence
 
 A final silence interval that continues to the end of the media is closed using the duration reported by FFprobe. The QC report therefore includes its measured duration instead of leaving the interval incomplete.
+
+
+### Audio/video stream duration QC
+
+When FFprobe reports durations for both the video and audio streams, final render QC reports each stream duration and their absolute difference. The `audio_video_duration` check fails when the streams differ by more than `duration_tolerance_seconds` (1 second by default). The check is omitted when either stream-level duration is unavailable; the overall container-duration check remains separate.

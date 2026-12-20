@@ -9,7 +9,6 @@ from app.models.episode_assets import (
     GeneratedEpisodeAsset,
     GeneratedShotAssetLinks,
 )
-from app.models.production import EpisodePlan
 from app.services.asset_planner import build_asset_pack
 from app.services.image_generation import generate_image
 
@@ -77,10 +76,5 @@ async def generate_episode_asset_pack(
         shot_assets=shot_links,
         generated_count=len(generated),
     )
-    if failures:
-        response.generated_assets  # retain partial successes for callers
-        raise RuntimeError(
-            "Some episode assets could not be generated: " + "; ".join(failures)
-            + f". Successfully generated {len(generated)} of {len(assets)} assets."
-        )
+    response.failures = failures
     return response

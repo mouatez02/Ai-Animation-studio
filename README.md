@@ -104,9 +104,11 @@ uvicorn app.main:app --reload
 Open http://127.0.0.1:8000/docs. Never commit or share `.env`.
 
 
-## Mix the episode soundtrack
+## Mix voices and sound effects
 
-After generating the narration and dialogue with `/episodes/speech/batch`, send their returned media URLs to `POST /api/v1/episodes/audio/mix`. Add music, ambience and sound-effect MP3 files generated or uploaded into `media/audio` as additional tracks. Track start times are absolute seconds from the beginning of the episode.
+The soundtrack contains only three kinds of audio: the consistent narrator voice, character dialogue voices, and scene-specific sound effects (SFX). No music or background score is used.
+
+After generating narration and dialogue with `/episodes/speech/batch`, send their returned media URLs to `POST /api/v1/episodes/audio/mix`. Add generated or uploaded sound-effect MP3 files from `media/audio` as additional tracks. Track start times are absolute seconds from the beginning of the episode.
 
 ```json
 {
@@ -127,17 +129,16 @@ After generating the narration and dialogue with `/episodes/speech/batch`, send 
       "track_type": "dialogue"
     },
     {
-      "audio_url": "/media/audio/forest-music.mp3",
-      "start_seconds": 0,
-      "volume": 0.22,
-      "track_type": "music"
+      "audio_url": "/media/audio/footsteps.mp3",
+      "start_seconds": 2.2,
+      "volume": 0.7,
+      "track_type": "sfx"
     }
   ]
 }
 ```
 
-The endpoint returns one MP3 soundtrack with the requested duration. Input audio files must already exist in the server's `media/audio` directory. This stage mixes supplied audio; automatic music/SFX generation and full video-plus-audio episode assembly remain separate upcoming stages.
-
+The endpoint returns one MP3 soundtrack with the requested duration. Input audio files must already exist in the server's `media/audio` directory. Sound effects will be generated or selected to match each shot; music is intentionally excluded.
 
 ## Attach the soundtrack to the rendered video
 

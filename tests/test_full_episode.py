@@ -64,7 +64,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         duration_seconds=15,
     )
 
-    async def plan_episode(_episode):
+    async def plan_episode(_self, _episode):
         calls.append("plan")
         return plan
 
@@ -135,7 +135,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
 
 
 def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):
-    async def plan_episode(_episode):
+    async def plan_episode(_self, _episode):
         return _plan()
 
     async def generate_assets(_request):

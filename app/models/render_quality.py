@@ -33,4 +33,5 @@ class RenderQualityResponse(BaseModel):
     sampled_frames: int
     black_frames: int
     black_frame_ratio: float
+    decode_valid: bool
     checks: list[RenderQualityCheck]

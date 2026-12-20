@@ -6,6 +6,7 @@ from app.models.character_animation import LayeredCharacterRequest
 from app.models.speech import SpeechRequest, SpeechResponse, EpisodeSpeechRequest, EpisodeSpeechResponse, AudioMixRequest, AudioMixResponse, VideoAudioMuxRequest, VideoAudioMuxResponse
 from app.models.sound_effects import EpisodeSfxRequest, EpisodeSfxResponse, EpisodeAudioProductionRequest, EpisodeAudioProductionResponse
 from app.models.schemas import RenderRequest, RenderResponse
+from app.models.episode_render import EpisodeRenderRequest, EpisodeRenderResponse
 from app.models.capabilities import CapabilityReport
 from app.services.asset_planner import build_asset_pack
 from app.services.asset_processor import prepare_image_asset
@@ -15,6 +16,7 @@ from app.services.speech import synthesize_with_elevenlabs, synthesize_episode_d
 from app.services.audio_mixer import mix_episode_audio, mux_video_with_audio
 from app.services.sound_effects import generate_episode_sound_effects
 from app.services.episode_audio import produce_episode_audio
+from app.services.episode_render import render_episode
 from app.services.production_agent import EpisodeProductionAgent
 from app.services.agent import AnimationAgent, demo_spec
 from app.services.renderer import render_video
@@ -198,6 +200,16 @@ async def produce_complete_episode_audio(request: EpisodeAudioProductionRequest)
             prompt_influence=request.prompt_influence,
             normalize=request.normalize,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/episodes/render", response_model=EpisodeRenderResponse)
+def render_complete_episode(request: EpisodeRenderRequest):
+    try:
+        return render_episode(request)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:

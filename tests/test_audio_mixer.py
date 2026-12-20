@@ -1,0 +1,79 @@
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from pydantic import ValidationError
+
+from app.models.speech import AudioMixRequest
+from app.services import audio_mixer
+
+
+def _request(**track_overrides):
+    track = {
+        "audio_url": "/media/audio/dialogue.mp3",
+        "start_seconds": 2,
+        "end_seconds": 8,
+        "volume": 0.9,
+        "track_type": "dialogue",
+    }
+    track.update(track_overrides)
+    return AudioMixRequest(
+        title="Fade test",
+        duration_seconds=12,
+        tracks=[track],
+        normalize=False,
+    )
+
+
+def test_audio_track_accepts_fades_and_absolute_end_time():
+    request = _request(fade_in_seconds=0.5, fade_out_seconds=1.25)
+
+    assert request.tracks[0].end_seconds == 8
+    assert request.tracks[0].fade_in_seconds == 0.5
+    assert request.tracks[0].fade_out_seconds == 1.25
+
+
+def test_audio_track_rejects_end_before_start():
+    with pytest.raises(ValidationError, match="end_seconds"):
+        _request(end_seconds=1)
+
+
+def test_audio_track_rejects_fades_longer_than_track_interval():
+    with pytest.raises(ValidationError, match="fade durations"):
+        _request(fade_in_seconds=3, fade_out_seconds=4)
+
+
+def test_audio_mix_rejects_track_ending_after_episode():
+    with pytest.raises(ValidationError, match="cannot exceed episode duration"):
+        AudioMixRequest(
+            duration_seconds=10,
+            tracks=[{"audio_url": "/media/audio/dialogue.mp3", "start_seconds": 2, "end_seconds": 11}],
+        )
+
+
+def test_mixer_builds_fade_filters_and_trims_track_timeline(tmp_path, monkeypatch):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    (audio_dir / "dialogue.mp3").write_bytes(b"audio")
+    monkeypatch.setattr(audio_mixer, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(audio_mixer.subprocess, "run", fake_run)
+
+    result = audio_mixer.mix_episode_audio(
+        _request(fade_in_seconds=0.5, fade_out_seconds=1.25)
+    )
+
+    filter_graph = captured["command"][captured["command"].index("-filter_complex") + 1]
+    assert "atrim=0:6.000" in filter_graph
+    assert "afade=t=in:st=0:d=0.500" in filter_graph
+    assert "afade=t=out:st=4.750:d=1.250" in filter_graph
+    assert "adelay=2000|2000" in filter_graph
+    assert result["duration_seconds"] == 12
+    assert result["track_count"] == 1

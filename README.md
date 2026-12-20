@@ -702,3 +702,8 @@ The quality gate also performs a full FFmpeg decode pass over the final video an
 ### Role-aware layered character poses
 
 The layered character endpoint supports static `pose_preset` values `standing`, `sitting`, `bending`, `kneeling` and `lying` (default `none`). Set `pose_role` on each separated rig layer to `torso`, `head`, `left_arm`, `right_arm`, `left_leg` or `right_leg`; `other` is the default and receives no pose offset. `pose_strength` blends the authored pose from neutral (0) to full preset (1). Pose offsets are applied locally before parent hierarchy composition, so child layers follow their parent. These are procedural transform presets for separated artwork, not automatic skeleton detection, mesh deformation or contact-aware inverse kinematics. For credible results, supply correctly pivoted and parented body-part PNGs and calibrate each layer.
+
+
+### Timed smooth character-pose transitions
+
+Each rig layer can define `pose_keyframes`, a time-ordered list of target poses. Entries contain `time`, `preset` (`none`, `standing`, `sitting`, `bending`, `kneeling` or `lying`), optional `strength` (0–1), and optional `easing` (`linear` or `ease_in_out`, default `ease_in_out`). The renderer interpolates local translation and rotation offsets between adjacent targets; the later keyframe selects the easing curve. Before the first keyframe the authored transform is retained, and after the last keyframe the final pose is held. A supplied pose track takes precedence over static pose fields. This is transform interpolation for separated artwork, not inverse kinematics or collision-aware contact solving.

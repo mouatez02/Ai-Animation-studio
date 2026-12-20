@@ -103,10 +103,11 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
                 gesture=gesture,
             ))
 
-        composition = ShotCompositionRequest(
+        shot_face_cues = request.face_cues_by_shot.get(shot.id, [])\n        if any(cue.end_time > duration for cue in shot_face_cues):\n            failures.append(f"{shot.id}: facial overlay cue extends beyond normalized shot duration")\n            continue\n\n        composition = ShotCompositionRequest(
             title=f"{request.plan.title} - {shot.id}",
             background_image=location.file_url.rsplit("/", 1)[-1],
             characters=placements,
+            face_cues=request.face_cues_by_shot.get(shot.id, []),
             duration_seconds=max(1, duration),
             fps=request.fps,
             width=request.width,
@@ -117,7 +118,7 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
             result = render_composed_shot(composition)
             notes = missing_characters + [
                 "Position, scale, facing and body-motion presets use the structured AI acting cues when supplied.",
-                "Gaze, expression and gesture metadata are retained in the composition request; rendered facial changes require matching transparent overlay artwork and are not yet drawn by this compositor.",
+                "Timed transparent mouth/expression overlays are composited when supplied in face_cues_by_shot; coordinates are frame-relative and must be aligned to the character face.",
             ]
             rendered.append(RenderedEpisodeShot(
                 shot_id=shot.id,

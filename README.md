@@ -238,6 +238,61 @@ After rendering each shot with `/episodes/animate-still` or `/episodes/animate-c
 
 The response provides the final MP4 URL and a separate SRT subtitle URL. Captions are currently delivered as a subtitle file, not burned into the video. Shot clips must already exist in `media/renders`; this endpoint assembles and normalizes them rather than generating missing artwork or animation.
 
+## Code-driven vector scene rendering (no image/video generation provider)
+
+Use `POST /api/v1/episodes/visual-scene/render` to render a scene directly from declarative vector primitives. It draws ellipses, rectangles, rounded rectangles, polygons and lines with Pillow, applies deterministic motion (`float`, `walk_bob`, `sway`, `pulse`), and encodes a silent MP4 with FFmpeg. No image-generation or video-generation API is called. This is the first procedural visual-engine layer; richer character rigs, reusable props, scene lighting and camera composition can build on it.
+
+```json
+{
+  "title": "A sunny park",
+  "duration_seconds": 5,
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "background": "#8CC7F0",
+  "objects": [
+    {
+      "id": "sun",
+      "kind": "ellipse",
+      "x": 1030,
+      "y": 70,
+      "width": 120,
+      "height": 120,
+      "fill": "#FFD45A",
+      "motion": "pulse"
+    },
+    {
+      "id": "ground",
+      "kind": "rectangle",
+      "x": 0,
+      "y": 520,
+      "width": 1280,
+      "height": 200,
+      "fill": "#65A85D"
+    },
+    {
+      "id": "tree-canopy",
+      "kind": "ellipse",
+      "x": 180,
+      "y": 180,
+      "width": 220,
+      "height": 210,
+      "fill": "#31865B",
+      "motion": "sway"
+    },
+    {
+      "id": "trunk",
+      "kind": "rounded_rectangle",
+      "x": 265,
+      "y": 330,
+      "width": 55,
+      "height": 210,
+      "fill": "#805334"
+    }
+  ]
+}
+```
+
 ## Generate episode visuals with Gemini
 
 Configure `GEMINI_API_KEY` and `GEMINI_IMAGE_MODEL` in the local `.env`. The model value must be an image-generation model enabled for your Gemini account and support image output. Then call `POST /api/v1/episodes/images/generate` with an `EpisodePlan`. The endpoint generates reusable character design sheets and location backgrounds first, then generates each shot image using the available character/location images as visual references.

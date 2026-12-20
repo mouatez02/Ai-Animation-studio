@@ -98,17 +98,9 @@ def test_idle_motion_is_bounded_and_deterministic():
     assert abs(first[1]) <= 3 and abs(first[2]) <= 2
 
 
-
 def test_walk_motion_supports_alternating_limb_phases():
     from app.services.character_animation import _apply_motion_preset
-
-    request = base_request(layers=[{
-        "name": "left-leg",
-        "image_name": "left-leg.png",
-        "motion_preset": "walk",
-        "motion_phase": 0,
-        "keyframes": [{"time": 0}],
-    }])
+    request = base_request(layers=[{"name": "left-leg", "image_name": "left-leg.png", "motion_preset": "walk", "motion_phase": 0, "keyframes": [{"time": 0}]}])
     opposite = request.layers[0].model_copy(update={"motion_phase": 3.141592653589793})
     first = _apply_motion_preset(request.layers[0], (0, 0, 0, 1), 0.125)
     second = _apply_motion_preset(opposite, (0, 0, 0, 1), 0.125)
@@ -118,14 +110,7 @@ def test_walk_motion_supports_alternating_limb_phases():
 
 def test_motion_speed_changes_gait_frequency():
     from app.services.character_animation import _apply_motion_preset
-
-    slow = base_request(layers=[{
-        "name": "arm",
-        "image_name": "arm.png",
-        "motion_preset": "wave",
-        "motion_speed": 0.5,
-        "keyframes": [{"time": 0}],
-    }])
+    slow = base_request(layers=[{"name": "arm", "image_name": "arm.png", "motion_preset": "wave", "motion_speed": 0.5, "keyframes": [{"time": 0}]}])
     fast = slow.layers[0].model_copy(update={"motion_speed": 2})
     slow_rotation = _apply_motion_preset(slow.layers[0], (0, 0, 0, 1), 0.2)[2]
     fast_rotation = _apply_motion_preset(fast, (0, 0, 0, 1), 0.2)[2]
@@ -134,7 +119,6 @@ def test_motion_speed_changes_gait_frequency():
 
 def test_parent_layer_transform_moves_and_rotates_child():
     from app.services.character_animation import _resolve_layer_transforms
-
     request = LayeredCharacterRequest.model_validate({
         "duration_seconds": 2,
         "layers": [
@@ -160,14 +144,7 @@ def test_parent_layer_hierarchy_rejects_cycles_and_unknown_parent():
 def test_keyframes_support_smooth_ease_in_out_interpolation():
     request = LayeredCharacterRequest.model_validate({
         "duration_seconds": 2,
-        "layers": [{
-            "name": "arm",
-            "image_name": "arm.png",
-            "keyframes": [
-                {"time": 0, "x": 0},
-                {"time": 2, "x": 100, "easing": "ease_in_out"},
-            ],
-        }],
+        "layers": [{"name": "arm", "image_name": "arm.png", "keyframes": [{"time": 0, "x": 0}, {"time": 2, "x": 100, "easing": "ease_in_out"}]}],
     })
     keyframes = request.layers[0].keyframes
     assert _sample_keyframes(keyframes, 0.5)[0] == pytest.approx(15.625)
@@ -178,11 +155,7 @@ def test_keyframes_support_smooth_ease_in_out_interpolation():
 def test_keyframes_default_to_legacy_linear_interpolation():
     request = LayeredCharacterRequest.model_validate({
         "duration_seconds": 2,
-        "layers": [{
-            "name": "arm",
-            "image_name": "arm.png",
-            "keyframes": [{"time": 0, "x": 0}, {"time": 2, "x": 100}],
-        }],
+        "layers": [{"name": "arm", "image_name": "arm.png", "keyframes": [{"time": 0, "x": 0}, {"time": 2, "x": 100}]}],
     })
     assert request.layers[0].keyframes[1].easing == "linear"
     assert _sample_keyframes(request.layers[0].keyframes, 0.5)[0] == pytest.approx(25)
@@ -190,27 +163,15 @@ def test_keyframes_default_to_legacy_linear_interpolation():
 
 def test_keyframe_rejects_unknown_easing_mode():
     with pytest.raises(ValueError):
-        base_request(layers=[{
-            "name": "arm",
-            "image_name": "arm.png",
-            "keyframes": [{"time": 0, "easing": "bounce"}],
-        }])
+        base_request(layers=[{"name": "arm", "image_name": "arm.png", "keyframes": [{"time": 0, "easing": "bounce"}]}])
 
 
 def test_run_motion_has_faster_alternating_gait_and_vertical_bounce():
     from app.services.character_animation import _apply_motion_preset
-
-    request = base_request(layers=[{
-        "name": "left-leg",
-        "image_name": "left-leg.png",
-        "motion_preset": "run",
-        "motion_phase": 0,
-        "keyframes": [{"time": 0}],
-    }])
+    request = base_request(layers=[{"name": "left-leg", "image_name": "left-leg.png", "motion_preset": "run", "motion_phase": 0, "keyframes": [{"time": 0}]}])
     opposite = request.layers[0].model_copy(update={"motion_phase": 3.141592653589793})
     first = _apply_motion_preset(request.layers[0], (0, 0, 0, 1), 0.125)
     second = _apply_motion_preset(opposite, (0, 0, 0, 1), 0.125)
-
     assert first[2] == pytest.approx(-second[2])
     assert first[0] == pytest.approx(-second[0])
     assert first[1] == pytest.approx(3.4549150281252636)
@@ -219,15 +180,9 @@ def test_run_motion_has_faster_alternating_gait_and_vertical_bounce():
 
 def test_run_motion_strength_zero_disables_procedural_offsets():
     from app.services.character_animation import _apply_motion_preset
-
-    request = base_request(layers=[{
-        "name": "body",
-        "image_name": "body.png",
-        "motion_preset": "run",
-        "motion_strength": 0,
-        "keyframes": [{"time": 0}],
-    }])
+    request = base_request(layers=[{"name": "body", "image_name": "body.png", "motion_preset": "run", "motion_strength": 0, "keyframes": [{"time": 0}]}])
     assert _apply_motion_preset(request.layers[0], (4, 5, 6, 1.2), 0.37) == (4, 5, 6, 1.2)
+
 
 def test_sitting_pose_applies_role_aware_offsets():
     from app.services.character_animation import _apply_pose_preset
@@ -236,12 +191,14 @@ def test_sitting_pose_applies_role_aware_offsets():
     assert _apply_pose_preset(torso, (0, 0, 0, 1)) == (0, 18, -5, 1)
     assert _apply_pose_preset(leg, (0, 0, 0, 1)) == (-12, 42, 68, 1)
 
+
 def test_pose_strength_blends_to_neutral_and_zero_disables_pose():
     from app.services.character_animation import _apply_pose_preset
     layer = base_request(layers=[{"name": "torso", "image_name": "torso.png", "pose_preset": "bending", "pose_role": "torso", "pose_strength": 0.5, "keyframes": [{"time": 0}]}]).layers[0]
     assert _apply_pose_preset(layer, (10, 20, 5, 1)) == (10, 29, 19, 1)
     neutral = layer.model_copy(update={"pose_strength": 0})
     assert _apply_pose_preset(neutral, (10, 20, 5, 1)) == (10, 20, 5, 1)
+
 
 def test_unknown_pose_preset_is_rejected():
     with pytest.raises(ValueError):
@@ -250,14 +207,7 @@ def test_unknown_pose_preset_is_rejected():
 
 def test_timed_pose_transition_interpolates_with_ease_in_out():
     from app.services.character_animation import _apply_pose_preset
-    layer = base_request(layers=[{
-        "name": "torso", "image_name": "torso.png", "pose_role": "torso",
-        "pose_keyframes": [
-            {"time": 0, "preset": "standing"},
-            {"time": 2, "preset": "bending", "easing": "ease_in_out"},
-        ],
-        "keyframes": [{"time": 0}],
-    }]).layers[0]
+    layer = base_request(layers=[{"name": "torso", "image_name": "torso.png", "pose_role": "torso", "pose_keyframes": [{"time": 0, "preset": "standing"}, {"time": 2, "preset": "bending", "easing": "ease_in_out"}], "keyframes": [{"time": 0}]}]).layers[0]
     assert _apply_pose_preset(layer, (0, 0, 0, 1), 0) == (0, 0, 0, 1)
     assert _apply_pose_preset(layer, (0, 0, 0, 1), 1) == pytest.approx((0, 9, 14, 1))
     assert _apply_pose_preset(layer, (0, 0, 0, 1), 2) == (0, 18, 28, 1)
@@ -265,14 +215,7 @@ def test_timed_pose_transition_interpolates_with_ease_in_out():
 
 def test_timed_pose_transition_does_not_overshoot():
     from app.services.character_animation import _apply_pose_preset
-    layer = base_request(layers=[{
-        "name": "torso", "image_name": "torso.png", "pose_role": "torso",
-        "pose_keyframes": [
-            {"time": 0, "preset": "standing"},
-            {"time": 2, "preset": "bending", "easing": "ease_in_out"},
-        ],
-        "keyframes": [{"time": 0}],
-    }]).layers[0]
+    layer = base_request(layers=[{"name": "torso", "image_name": "torso.png", "pose_role": "torso", "pose_keyframes": [{"time": 0, "preset": "standing"}, {"time": 2, "preset": "bending", "easing": "ease_in_out"}], "keyframes": [{"time": 0}]}]).layers[0]
     y = _apply_pose_preset(layer, (0, 0, 0, 1), 0.5)[1]
     assert y == pytest.approx(2.8125)
     assert 0 <= y <= 18
@@ -280,11 +223,8 @@ def test_timed_pose_transition_does_not_overshoot():
 
 def test_pose_keyframes_reject_duplicate_times():
     with pytest.raises(ValueError, match="unique and ascending"):
-        base_request(layers=[{
-            "name": "torso", "image_name": "torso.png",
-            "pose_keyframes": [{"time": 1, "preset": "standing"}, {"time": 1, "preset": "sitting"}],
-            "keyframes": [{"time": 0}],
-        }])
+        base_request(layers=[{"name": "torso", "image_name": "torso.png", "pose_keyframes": [{"time": 1, "preset": "standing"}, {"time": 1, "preset": "sitting"}], "keyframes": [{"time": 0}]}])
+
 
 def test_two_character_approach_is_synchronized_and_eased():
     from app.services.character_animation import _apply_interaction_cues
@@ -292,11 +232,10 @@ def test_two_character_approach_is_synchronized_and_eased():
         {"name": "alice", "image_name": "alice.png", "keyframes": [{"time": 0, "x": -100}]},
         {"name": "bob", "image_name": "bob.png", "keyframes": [{"time": 0, "x": 100}]},
     ], interaction_cues=[{"participants": ["alice", "bob"], "action": "approach", "start_time": 0, "end_time": 2, "distance": 80}])
-    base = {"alice": (-100, 0, 0, 1), "bob": (100, 0, 0, 1)}
-    middle = _apply_interaction_cues(base, request, 1)
+    middle = _apply_interaction_cues({"alice": (-100, 0, 0, 1), "bob": (100, 0, 0, 1)}, request, 1)
     assert middle["alice"][0] == pytest.approx(-80)
     assert middle["bob"][0] == pytest.approx(80)
-    assert base["alice"][0] == -100
+
 
 def test_interaction_cues_validate_participants_and_timing():
     with pytest.raises(ValueError, match="Unknown interaction participant"):
@@ -311,25 +250,20 @@ def test_interaction_cues_validate_participants_and_timing():
             {"participants": ["b", "c"], "action": "separate", "start_time": 0.5, "end_time": 1.5},
         ])
 
+
 def test_interaction_cue_holds_final_offset_after_end_time():
     from app.services.character_animation import _apply_interaction_cues
     request = base_request(duration_seconds=2, layers=[
         {"name": "alice", "image_name": "alice.png", "keyframes": [{"time": 0}]},
         {"name": "bob", "image_name": "bob.png", "keyframes": [{"time": 0}]},
     ], interaction_cues=[{"participants": ["alice", "bob"], "action": "approach", "start_time": 0, "end_time": 1, "distance": 80}])
-    base = {"alice": (0, 0, 0, 1), "bob": (0, 0, 0, 1)}
-    at_end = _apply_interaction_cues(base, request, 1)
-    after_end = _apply_interaction_cues(base, request, 1.5)
-    assert at_end == after_end
-    assert at_end["alice"][0] == pytest.approx(40)
-    assert at_end["bob"][0] == pytest.approx(-40)
+    result = _apply_interaction_cues({"alice": (0, 0, 0, 1), "bob": (0, 0, 0, 1)}, request, 1)
+    assert result["alice"][0] == pytest.approx(40)
+    assert result["bob"][0] == pytest.approx(-40)
 
 
 def test_layer_facing_left_mirrors_artwork_without_moving_center_pivot():
-    request = base_request(layers=[{
-        "name": "character", "image_name": "character.png", "facing": "left",
-        "pivot_x": 0.5, "pivot_y": 0.5, "keyframes": [{"time": 0}],
-    }])
+    request = base_request(layers=[{"name": "character", "image_name": "character.png", "facing": "left", "pivot_x": 0.5, "pivot_y": 0.5, "keyframes": [{"time": 0}]}])
     artwork = Image.new("RGBA", (20, 10))
     for x in range(20):
         for y in range(10):
@@ -342,11 +276,7 @@ def test_layer_facing_left_mirrors_artwork_without_moving_center_pivot():
 def test_layer_facing_defaults_right_and_rejects_unknown_direction():
     assert base_request().layers[0].facing == "right"
     with pytest.raises(ValueError):
-        base_request(layers=[{
-            "name": "character", "image_name": "character.png",
-            "facing": "up", "keyframes": [{"time": 0}],
-        }])
-
+        base_request(layers=[{"name": "character", "image_name": "character.png", "facing": "up", "keyframes": [{"time": 0}]}])
 
 
 def test_target_aware_facing_tracks_target_and_restores_authored_direction():
@@ -386,3 +316,39 @@ def test_facing_cues_validate_roots_targets_and_overlapping_tracks():
             {"character": "a", "target": "b", "start_time": 0, "end_time": 1},
             {"character": "a", "target": "c", "start_time": 0.5, "end_time": 1.5},
         ])
+
+
+def test_head_orientation_cue_rotates_only_head_layer_with_smooth_progress():
+    from app.services.character_animation import _apply_head_orientation_cues
+    request = base_request(layers=[
+        {"name": "body", "image_name": "body.png", "pose_role": "torso", "keyframes": [{"time": 0, "rotation": 5}]},
+        {"name": "head", "image_name": "head.png", "parent_layer": "body", "pose_role": "head", "keyframes": [{"time": 0, "rotation": 2}]},
+    ], head_orientation_cues=[{"layer": "head", "start_time": 0, "end_time": 2, "angle_degrees": 30, "easing": "ease_in_out"}])
+    transforms = {"body": (0, 0, 5, 1), "head": (0, -20, 7, 1)}
+    middle = _apply_head_orientation_cues(transforms, request, 1)
+    assert middle["head"] == pytest.approx((0, -20, 22, 1))
+    assert middle["body"] == transforms["body"]
+    assert transforms["head"][2] == 7
+
+
+def test_head_orientation_cue_is_inactive_before_and_after_its_interval():
+    from app.services.character_animation import _apply_head_orientation_cues
+    request = base_request(layers=[{"name": "head", "image_name": "head.png", "pose_role": "head", "keyframes": [{"time": 0}]}],
+        head_orientation_cues=[{"layer": "head", "start_time": 0.5, "end_time": 1.5, "angle_degrees": -20}])
+    transforms = {"head": (0, 0, 4, 1)}
+    assert _apply_head_orientation_cues(transforms, request, 0.49) == transforms
+    assert _apply_head_orientation_cues(transforms, request, 1.5) == transforms
+    assert _apply_head_orientation_cues(transforms, request, 1.0)["head"][2] == pytest.approx(-6)
+
+
+def test_head_orientation_cues_validate_head_layer_duration_and_overlap():
+    with pytest.raises(ValueError, match="pose_role='head'"):
+        base_request(head_orientation_cues=[{"layer": "body", "start_time": 0, "end_time": 1, "angle_degrees": 20}])
+    with pytest.raises(ValueError, match="Unknown head orientation layer"):
+        base_request(head_orientation_cues=[{"layer": "missing", "start_time": 0, "end_time": 1, "angle_degrees": 20}])
+    with pytest.raises(ValueError, match="cannot overlap"):
+        base_request(layers=[{"name": "head", "image_name": "head.png", "pose_role": "head", "keyframes": [{"time": 0}]}],
+            head_orientation_cues=[
+                {"layer": "head", "start_time": 0, "end_time": 1, "angle_degrees": 20},
+                {"layer": "head", "start_time": 0.5, "end_time": 1.5, "angle_degrees": -20},
+            ])

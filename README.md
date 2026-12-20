@@ -23,7 +23,9 @@ The agent should make sensible creative decisions itself. The user should not ha
 ## Current implementation status
 
 - FastAPI service and configuration.
-- LLM-backed episode planning endpoint: `POST /api/v1/episodes/plan`.
+- LLM-backed episode planning endpoint: `POST /api/v1/episodes/plan`, with a showrunner prompt for story structure, pacing, dialogue, camera direction and audio cues.
+- Output normalization that maps common model variations (scene/shot naming, dialogue, subtitles and sound design) into the validated production schema.
+- Planning errors preserve the upstream provider diagnostic while redacting the API key.
 - Runtime capability report: `GET /api/v1/capabilities`, which distinguishes configured services from missing integrations.
 - Provider-neutral contracts for image generation, speech synthesis, audio generation and shot rendering.
 - Validated production blueprint models for character bibles, shots, dialogue, captions and audio cues.
@@ -68,7 +70,7 @@ Send `POST /api/v1/episodes/plan`:
       "visual_style": "stylized 2D cartoon"
     }
 
-The response contains a character bible and shot-by-shot instructions, including dialogue, captions, camera direction and audio cues.
+The response contains a character bible and a shot-by-shot blueprint, including dialogue, captions, camera direction and audio cues. For a 60-second episode, the planner is instructed to create roughly 8–12 story-driven shots; the exact count depends on the brief and model output.
 
 ## Architecture roadmap
 

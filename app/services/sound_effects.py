@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 
 from app.core.config import get_settings
-from app.models.production import EpisodePlan
+from app.models.production import EpisodePlan, normalized_shot_durations
 
 
 async def generate_sound_effect(
@@ -59,6 +59,7 @@ async def generate_episode_sound_effects(
     """Generate each planned SFX cue and place it on the absolute episode timeline."""
     cues = []
     shot_offset = 0.0
+    normalized_durations = normalized_shot_durations(plan)
     for shot_index, shot in enumerate(plan.shots):
         for cue_index, cue in enumerate(shot.audio_cues):
             cues.append({
@@ -69,7 +70,7 @@ async def generate_episode_sound_effects(
                 "start_seconds": round(shot_offset + cue.start_hint_seconds, 3),
                 "duration_seconds": min(22.0, max(0.5, cue.duration_hint_seconds)),
             })
-        shot_offset += shot.duration_hint_seconds
+        shot_offset += normalized_durations[shot_index]
 
     if not cues:
         return []

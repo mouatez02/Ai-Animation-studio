@@ -1,7 +1,7 @@
 import asyncio
 
 from app.models.production import EpisodePlan
-from app.services import audio_mixer, episode_audio, lip_sync, sound_effects, speech, viseme_assets
+from app.services import episode_audio, lip_sync, sound_effects, speech, viseme_assets
 
 
 def _plan():

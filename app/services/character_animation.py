@@ -31,11 +31,25 @@ def _sample_keyframes(keyframes, time_value):
     raise ValueError("Could not interpolate layer keyframes.")
 
 
+def _apply_motion_preset(layer, values, time_value):
+    x, y, rotation, scale = values
+    strength = layer.motion_strength
+    if layer.motion_preset == "wave":
+        rotation += math.sin(2 * math.pi * 1.5 * time_value) * 28 * strength
+    elif layer.motion_preset == "walk":
+        rotation += math.sin(2 * math.pi * 2.0 * time_value) * 22 * strength
+        y += abs(math.sin(2 * math.pi * 2.0 * time_value)) * 5 * strength
+    elif layer.motion_preset == "idle":
+        y += math.sin(2 * math.pi * 0.8 * time_value) * 3 * strength
+        rotation += math.sin(2 * math.pi * 0.8 * time_value) * 2 * strength
+    return x, y, rotation, scale
+
+
 def _compose_character_frame(layer_images, request, time_value):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 0)
     canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
     for layer, image in layer_images:
-        x, y, rotation, scale = _sample_keyframes(layer.keyframes, time_value)
+        x, y, rotation, scale = _apply_motion_preset(layer, _sample_keyframes(layer.keyframes, time_value), time_value)
         new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
         transformed = image.resize(new_size, Image.Resampling.LANCZOS)
         pivot_x = layer.pivot_x * new_size[0]
@@ -46,7 +60,7 @@ def _compose_character_frame(layer_images, request, time_value):
             dx = pivot_x - new_size[0] / 2
             dy = pivot_y - new_size[1] / 2
             rotated_pivot_x = transformed.width / 2 + dx * math.cos(angle) + dy * math.sin(angle)
-            rotated_pivot_y = transformed.height / 2 - dx * __import__("math").sin(angle) + dy * __import__("math").cos(angle)
+            rotated_pivot_y = transformed.height / 2 - dx * math.sin(angle) + dy * math.cos(angle)
         else:
             rotated_pivot_x, rotated_pivot_y = pivot_x, pivot_y
         target_x = WIDTH / 2 + x
@@ -112,5 +126,6 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
         "resolution": f"{WIDTH}x{HEIGHT}",
         "layer_count": len(layer_images),
         "audio_included": False,
-        "note": "Layer-based 2D transform animation. Character layers must be transparent PNG files; facial rigging and lip-sync are not included.",
+        "motion_presets": sorted({layer.motion_preset for layer, _ in layer_images if layer.motion_preset != "none"}),
+        "note": "Layer-based 2D transform animation with reusable motion presets. Facial rigging and lip-sync are not included.",
     }

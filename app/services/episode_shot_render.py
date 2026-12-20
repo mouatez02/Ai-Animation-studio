@@ -114,7 +114,7 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
             title=f"{request.plan.title} - {shot.id}",
             background_image=location.file_url.rsplit("/", 1)[-1],
             characters=placements,
-            face_cues=request.face_cues_by_shot.get(shot.id, []),
+            face_cues=shot_face_cues,
             duration_seconds=max(1, duration),
             fps=request.fps,
             width=request.width,

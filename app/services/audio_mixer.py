@@ -33,7 +33,7 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
         command.extend(["-i", str(path)])
 
     filters = []
-    labels = []
+    labels = []\n    labels_by_type = {"narration": [], "dialogue": [], "music": [], "sfx": []}
     for index, track in enumerate(request.tracks):
         label = f"a{index}"
         delay_ms = round(track.start_seconds * 1000)
@@ -55,17 +55,51 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
             f"atrim=0:{request.duration_seconds:.3f}",
         ])
         filters.append(f"[{index}:a]{','.join(chain)}[{label}]")
-        labels.append(f"[{label}]")
+        labels.append(f"[{label}]")\n        labels_by_type[track.track_type].append(f"[{label}]")
 
-    mix_filter = "".join(labels) + f"amix=inputs={len(labels)}:duration=longest:dropout_transition=2"
+    voice_labels = labels_by_type["narration"] + labels_by_type["dialogue"]
+    music_labels = labels_by_type["music"]
+    sfx_labels = labels_by_type["sfx"]
+    final_inputs = []
+
+    def add_bus(bus_labels: list[str], bus_name: str) -> str | None:
+        if not bus_labels:
+            return None
+        if len(bus_labels) == 1:
+            return bus_labels[0]
+        filters.append(
+            "".join(bus_labels)
+            + f"amix=inputs={len(bus_labels)}:duration=longest:dropout_transition=2[{bus_name}]"
+        )
+        return f"[{bus_name}]"
+
+    if request.duck_music_under_speech and voice_labels and music_labels:
+        voice_bus = add_bus(voice_labels, "voicebus")
+        music_bus = add_bus(music_labels, "musicbus")
+        filters.append(
+            f"{music_bus}{voice_bus}sidechaincompress=threshold=0.03:ratio=8:"
+            "attack=20:release=350[duckedmusic]"
+        )
+        final_inputs.extend(["[duckedmusic]", voice_bus])
+        if sfx_labels:
+            final_inputs.append(add_bus(sfx_labels, "sfxbus"))
+    else:
+        final_inputs.extend(labels)
+
+    if len(final_inputs) == 1:
+        filters.append(f"{final_inputs[0]}anull[mixed]")
+    else:
+        mix_filter = "".join(final_inputs) + f"amix=inputs={len(final_inputs)}:duration=longest:dropout_transition=2"
+        filters.append(mix_filter + "[mixed]")
     if request.normalize:
-        mix_filter += ",loudnorm=I=-16:TP=-1.5:LRA=11"
-    mix_filter += "[mixed]"
-    filters.append(mix_filter)
+        filters.append("[mixed]loudnorm=I=-16:TP=-1.5:LRA=11[normalized]")
+        output_label = "[normalized]"
+    else:
+        output_label = "[mixed]"
 
     command.extend([
         "-filter_complex", ";".join(filters),
-        "-map", "[mixed]", "-t", str(request.duration_seconds),
+        "-map", output_label, "-t", str(request.duration_seconds),
         "-vn", "-codec:a", "libmp3lame", "-b:a", "192k",
         "-metadata", f"title={request.title}", str(output_path),
     ])

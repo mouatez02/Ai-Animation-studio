@@ -787,3 +787,21 @@ Example SFX track:
 ```
 
 Use these controls for gentle SFX entrances/exits and to shape dialogue or narration clips without editing the source MP3. They are deterministic per-track fades; automatic speech-driven ducking and loudness automation remain separate future work.
+
+
+### Shot-to-shot crossfade transitions
+
+The episode render request accepts the transition_after_seconds field on each shot. A positive value creates a video crossfade into the following shot; zero preserves a hard cut and the existing concat path. The final shot cannot define a transition, and each overlap must be shorter than both adjacent shots. Episode duration is reduced by the sum of the overlaps, and SRT caption offsets follow the shortened timeline so captions remain aligned through transitions.
+
+Example:
+
+~~~json
+{
+  "shot_id": "shot-01",
+  "video_url": "/media/renders/shot-01.mp4",
+  "duration_seconds": 5,
+  "transition_after_seconds": 0.6
+}
+~~~
+
+Crossfades are rendered with FFmpeg's 2D video fade transition after normalizing the shot frame rate and dimensions. The episode soundtrack remains on its own timeline and is attached as before; this feature does not crossfade audio between separate shot files.

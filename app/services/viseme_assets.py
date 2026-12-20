@@ -5,7 +5,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from app.core.config import get_settings
-from app.models.viseme_assets import VisemeAssetRequest
+from app.models.viseme_assets import VisemeAssetRequest, CharacterLipSyncRequest
+from app.models.lip_sync import AlignedSpeechLipSyncRequest
+from app.services.lip_sync import synthesize_aligned_visemes
 
 
 def _hex(value: str) -> tuple[int, int, int, int]:
@@ -79,4 +81,28 @@ def generate_viseme_assets(request: VisemeAssetRequest) -> dict:
         "assets": assets,
         "count": len(assets),
         "note": "Procedural transparent mouth overlays are generic shapes; adjust placement and artwork to match the character's face before production use.",
+    }
+
+
+async def create_character_lip_sync(request: CharacterLipSyncRequest) -> dict:
+    """Generate the character's six mouth assets, then synthesize aligned speech."""
+    assets = generate_viseme_assets(request)
+    viseme_images = {item["viseme"]: item["image_name"] for item in assets["assets"]}
+    aligned_request = AlignedSpeechLipSyncRequest(
+        text=request.text,
+        voice_id=request.voice_id,
+        model_id=request.model_id,
+        output_format=request.output_format,
+        viseme_images=viseme_images,
+        x=request.x,
+        y=request.y,
+        z_index=request.z_index,
+        start_offset_seconds=request.start_offset_seconds,
+    )
+    speech = await synthesize_aligned_visemes(aligned_request)
+    return {
+        "character_id": request.character_id,
+        **speech,
+        "viseme_assets": assets["assets"],
+        "note": speech["note"] + " Mouth artwork was generated procedurally for this character; inspect its placement and style before final rendering.",
     }

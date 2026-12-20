@@ -237,3 +237,35 @@ After rendering each shot with `/episodes/animate-still` or `/episodes/animate-c
 ```
 
 The response provides the final MP4 URL and a separate SRT subtitle URL. Captions are currently delivered as a subtitle file, not burned into the video. Shot clips must already exist in `media/renders`; this endpoint assembles and normalizes them rather than generating missing artwork or animation.
+
+## Generate episode visuals with Gemini
+
+Configure `GEMINI_API_KEY` and `GEMINI_IMAGE_MODEL` in the local `.env`. The model value must be an image-generation model enabled for your Gemini account and support image output. Then call `POST /api/v1/episodes/images/generate` with an `EpisodePlan`. The endpoint generates reusable character design sheets and location backgrounds first, then generates each shot image using the available character/location images as visual references.
+
+```json
+{
+  "plan": {
+    "title": "The First Meeting",
+    "target_duration_seconds": 30,
+    "visual_style": "stylized 2D cartoon",
+    "characters": [{
+      "id": "lina",
+      "name": "Lina",
+      "appearance_prompt": "A curious young explorer with a red jacket and dark braid."
+    }],
+    "shots": [{
+      "id": "shot-01",
+      "location": "A sunny forest clearing",
+      "visual_prompt": "Lina notices a tiny fox beside a fallen log.",
+      "character_ids": ["lina"],
+      "duration_hint_seconds": 5
+    }]
+  },
+  "generate_characters": true,
+  "generate_locations": true,
+  "generate_shots": true,
+  "max_shots": 30
+}
+```
+
+Generated PNG assets are saved under `media/assets`. Character and location references are reused when composing shot prompts. Image generation is subject to the selected Gemini model's availability, supported image input/output, account quota and billing. This endpoint creates still images; it does not by itself create character motion or a finished episode.

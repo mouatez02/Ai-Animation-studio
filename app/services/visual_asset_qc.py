@@ -21,7 +21,7 @@ def inspect_episode_visual_assets(plan, assets, character_cutouts: dict[str, str
             not filename
             or "/" in filename
             or "\\" in filename
-            or not re.fullmatch(r"[A-Za-z0-9_.-]+\\.png", filename, re.IGNORECASE)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]+\.png", filename, re.IGNORECASE)
         ):
             raise ValueError("unsafe or unsupported asset filename")
         path = (asset_dir / filename).resolve()

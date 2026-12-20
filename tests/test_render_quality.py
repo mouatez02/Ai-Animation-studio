@@ -43,8 +43,8 @@ def test_inspect_render_reports_streams_and_expected_metadata(monkeypatch, tmp_p
     probe = json.dumps({
         "format": {"duration": "10.0"},
         "streams": [
-            {"codec_type": "video", "width": 1280, "height": 720, "avg_frame_rate": "24/1"},
-            {"codec_type": "audio"},
+            {"codec_type": "video", "width": 1280, "height": 720, "avg_frame_rate": "24/1", "duration": "10.0"},
+            {"codec_type": "audio", "duration": "10.0"},
         ],
     })
     _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
@@ -61,6 +61,10 @@ def test_inspect_render_reports_streams_and_expected_metadata(monkeypatch, tmp_p
     assert report["sampled_frames"] == 1
     assert report["black_frames"] == 0
     assert report["decode_valid"] is True
+    assert report["video_duration_seconds"] == 10.0
+    assert report["audio_duration_seconds"] == 10.0
+    assert report["audio_video_duration_delta_seconds"] == 0.0
+    assert next(item for item in report["checks"] if item["name"] == "audio_video_duration")["passed"] is True
     assert all(item["passed"] for item in report["checks"])
 
 
@@ -148,3 +152,29 @@ def test_audio_trailing_silence_is_closed_at_end_of_render(monkeypatch):
         "end_seconds": 10.0,
         "duration_seconds": 2.0,
     }]
+
+
+def test_audio_video_duration_mismatch_fails_quality_gate(monkeypatch, tmp_path):
+    probe = json.dumps({"format": {"duration": "10.0"}, "streams": [
+        {"codec_type": "video", "width": 1280, "height": 720, "avg_frame_rate": "24/1", "duration": "10.0"},
+        {"codec_type": "audio", "duration": "8.5"},
+    ]})
+    _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
+    report = render_quality.inspect_render(RenderQualityRequest(
+        video_url="/media/renders/episode.mp4", duration_tolerance_seconds=1.0
+    ))
+    assert report["audio_video_duration_delta_seconds"] == 1.5
+    check = next(item for item in report["checks"] if item["name"] == "audio_video_duration")
+    assert check["passed"] is False
+    assert report["passed"] is False
+
+
+def test_audio_video_duration_check_is_skipped_when_stream_duration_is_unavailable(monkeypatch, tmp_path):
+    probe = json.dumps({"format": {"duration": "10.0"}, "streams": [
+        {"codec_type": "video", "width": 1280, "height": 720, "avg_frame_rate": "24/1"},
+        {"codec_type": "audio"},
+    ]})
+    _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
+    report = render_quality.inspect_render(RenderQualityRequest(video_url="/media/renders/episode.mp4"))
+    assert report["audio_video_duration_delta_seconds"] is None
+    assert not any(item["name"] == "audio_video_duration" for item in report["checks"])

@@ -1,9 +1,8 @@
 """End-to-end episode production orchestration."""
-from app.models.production import EpisodeRequest
 from app.models.episode_assets import EpisodeAssetGenerationRequest
 from app.models.episode_shot_render import EpisodeShotRenderRequest
 from app.models.episode_render import EpisodeRenderRequest, ShotRenderInput
-from app.models.sound_effects import EpisodeAudioProductionRequest
+from app.models.full_episode import FullEpisodeProductionRequest
 from app.services.production_agent import EpisodeProductionAgent
 from app.services.episode_assets import generate_episode_asset_pack
 from app.services.background_removal import remove_image_background
@@ -12,7 +11,7 @@ from app.services.episode_audio import produce_episode_audio
 from app.services.episode_render import render_episode
 
 
-async def produce_episode(request) -> dict:
+async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
     """Run planning, asset generation, cutouts, shot rendering, audio and final assembly."""
     plan = await EpisodeProductionAgent().plan(request.episode)
     assets = await generate_episode_asset_pack(EpisodeAssetGenerationRequest(

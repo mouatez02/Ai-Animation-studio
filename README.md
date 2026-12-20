@@ -687,3 +687,6 @@ The standalone `POST /api/v1/episodes/qc` endpoint can inspect an existing rende
 ~~~
 
 This gate validates media structure and delivery metadata; it does not yet score visual storytelling, detect character identity drift, inspect lip-sync accuracy, or measure silence/black-frame defects.
+
+
+The final render quality gate also samples the rendered video at a configurable low rate (default 1 frame/second, capped at 120 samples) and measures near-black frames. The default threshold flags a sampled frame when its average grayscale luminance is at or below 8; the default allowed near-black ratio is 15%. These thresholds are configurable on the standalone QC request. This is a heuristic for detecting blank/black output, not a semantic visual-quality or character-consistency model.

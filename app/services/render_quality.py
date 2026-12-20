@@ -86,15 +86,17 @@ def _stream_duration(stream: dict | None) -> float | None:
     return value if value >= 0 else None
 
 
-def _inspect_subtitle_timing(subtitle_path, media_duration: float, tolerance: float) -> tuple[int, int, int]:
-    """Return valid cue count, malformed blocks, and out-of-bounds cues."""
+def _inspect_subtitle_timing(subtitle_path, media_duration: float, tolerance: float) -> tuple[int, int, int, int, int]:
+    """Return valid cues, malformed blocks, out-of-bounds, overlapping and out-of-order cues."""
     content = subtitle_path.read_text(encoding="utf-8-sig")
     blocks = [block for block in re.split(r"\n\s*\n", content.replace("\r\n", "\n").replace("\r", "\n")) if block.strip()]
     pattern = re.compile(r"^(\d{2,}:\d{2}:\d{2}[,.]\d{3})\s+-->\s+(\d{2,}:\d{2}:\d{2}[,.]\d{3})(?:\s+.*)?$")
     def to_seconds(value: str) -> float:
         hours, minutes, rest = value.replace(",", ".").split(":")
         return int(hours) * 3600 + int(minutes) * 60 + float(rest)
-    valid = malformed = outside = 0
+    valid = malformed = outside = overlapping = out_of_order = 0
+    previous_start = -1.0
+    latest_end = -1.0
     for block in blocks:
         lines = [line.strip() for line in block.splitlines() if line.strip()]
         line = next((item for item in lines if "-->" in item), None)
@@ -106,7 +108,13 @@ def _inspect_subtitle_timing(subtitle_path, media_duration: float, tolerance: fl
         start, end = map(to_seconds, match.groups())
         if start < 0 or end <= start or end > media_duration + tolerance:
             outside += 1
-    return valid, malformed, outside
+        if start < previous_start:
+            out_of_order += 1
+        if start < latest_end:
+            overlapping += 1
+        previous_start = start
+        latest_end = max(latest_end, end)
+    return valid, malformed, outside, overlapping, out_of_order
 
 
 def inspect_render(request: RenderQualityRequest) -> dict:
@@ -119,6 +127,7 @@ def inspect_render(request: RenderQualityRequest) -> dict:
 
     subtitle_present = False
     subtitle_cue_count = subtitle_malformed_cues = subtitle_out_of_bounds_cues = 0
+    subtitle_overlapping_cues = subtitle_out_of_order_cues = 0
     if request.subtitle_url:
         subtitle_dir = (media_dir / "captions").resolve()
         subtitle_name = request.subtitle_url.rsplit("/", 1)[-1]
@@ -148,7 +157,7 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         raise RuntimeError("FFprobe returned incomplete or invalid media metadata.") from exc
 
     if request.subtitle_url and subtitle_present:
-        subtitle_cue_count, subtitle_malformed_cues, subtitle_out_of_bounds_cues = _inspect_subtitle_timing(subtitle_path, duration, request.duration_tolerance_seconds)
+        subtitle_cue_count, subtitle_malformed_cues, subtitle_out_of_bounds_cues, subtitle_overlapping_cues, subtitle_out_of_order_cues = _inspect_subtitle_timing(subtitle_path, duration, request.duration_tolerance_seconds)
 
     video_stream = next((item for item in streams if item.get("codec_type") == "video"), None)
     audio_stream = next((item for item in streams if item.get("codec_type") == "audio"), None)
@@ -219,8 +228,8 @@ def inspect_render(request: RenderQualityRequest) -> dict:
             "details": "Subtitle file exists." if subtitle_present else "Subtitle file is missing.",
         })
         if subtitle_present:
-            subtitle_ok = subtitle_cue_count > 0 and subtitle_malformed_cues == 0 and subtitle_out_of_bounds_cues == 0
-            checks.append({"name": "subtitle_timing", "passed": subtitle_ok, "details": f"{subtitle_cue_count} valid cue(s); {subtitle_malformed_cues} malformed block(s); {subtitle_out_of_bounds_cues} cue(s) outside media duration."})
+            subtitle_ok = subtitle_cue_count > 0 and subtitle_malformed_cues == 0 and subtitle_out_of_bounds_cues == 0 and subtitle_out_of_order_cues == 0
+            checks.append({"name": "subtitle_timing", "passed": subtitle_ok, "details": f"{subtitle_cue_count} valid cue(s); {subtitle_malformed_cues} malformed block(s); {subtitle_out_of_bounds_cues} cue(s) outside media duration; {subtitle_overlapping_cues} overlapping cue(s); {subtitle_out_of_order_cues} out-of-order cue(s)."})
 
     return {
         "video_url": request.video_url,
@@ -238,6 +247,8 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         "subtitle_cue_count": subtitle_cue_count,
         "subtitle_malformed_cues": subtitle_malformed_cues,
         "subtitle_out_of_bounds_cues": subtitle_out_of_bounds_cues,
+        "subtitle_overlapping_cues": subtitle_overlapping_cues,
+        "subtitle_out_of_order_cues": subtitle_out_of_order_cues,
         "sampled_frames": sampled_frames,
         "black_frames": black_frames,
         "black_frame_ratio": round(black_ratio, 4),

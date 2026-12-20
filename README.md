@@ -834,3 +834,8 @@ Each planned `audio_cues` entry can specify `volume` (0–2, default 0.8), `fade
 
 
 Sound-effect cue offsets are authored relative to their shot's duration hint. When the episode planner normalizes shot lengths to the target runtime, each cue's local start offset is scaled by the same shot-specific factor before it is placed on the absolute episode timeline. This keeps effects synchronized with the rendered shot timing when the overall episode duration differs from the sum of authored shot durations.
+
+
+### Audio quality inspection
+
+The final render QC endpoint analyzes embedded audio with FFmpeg. It reports measured mean and peak levels, fails the quality gate when peak level reaches the clipping threshold (-0.10 dBFS), and reports silence intervals lasting at least two seconds below -50 dBFS for human review. Silence is informational rather than an automatic failure because pauses may be intentional. The check covers narrator, character dialogue and SFX; no background music is added.

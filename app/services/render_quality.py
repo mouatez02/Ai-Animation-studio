@@ -1,5 +1,6 @@
 """Probe rendered episode files and report objective delivery checks."""
 import json
+import re
 import shutil
 import subprocess
 
@@ -40,6 +41,25 @@ def _verify_full_decode(ffmpeg: str, video_path) -> tuple[bool, str]:
     if result.returncode == 0:
         return True, "Full video/audio decode completed without FFmpeg errors."
     return False, details or "FFmpeg reported a decode failure."
+
+def _inspect_audio_levels(ffmpeg: str, video_path) -> tuple[float | None, float | None, list[dict], str]:
+    command = [ffmpeg, "-hide_banner", "-i", str(video_path), "-map", "0:a:0", "-af", "volumedetect,silencedetect=noise=-50dB:d=2", "-f", "null", "-"]
+    result = subprocess.run(command, capture_output=True, check=False)
+    output = result.stderr.decode(errors="replace")
+    if result.returncode != 0:
+        return None, None, [], output[-1200:] or "FFmpeg could not analyze audio."
+    peak_match = re.search(r"max_volume:\s*(-?inf|-?\d+(?:\.\d+)?)\s*dB", output)
+    mean_match = re.search(r"mean_volume:\s*(-?inf|-?\d+(?:\.\d+)?)\s*dB", output)
+    peak = float(peak_match.group(1)) if peak_match and peak_match.group(1) != "-inf" else None
+    mean = float(mean_match.group(1)) if mean_match and mean_match.group(1) != "-inf" else None
+    starts = list(re.finditer(r"silence_start:\s*([\d.]+)", output))
+    ends = list(re.finditer(r"silence_end:\s*([\d.]+)", output))
+    segments = []
+    for index, start in enumerate(starts):
+        begin = float(start.group(1))
+        end = float(ends[index].group(1)) if index < len(ends) else None
+        segments.append({"start_seconds": round(begin, 3), "end_seconds": round(end, 3) if end is not None else None, "duration_seconds": round(end - begin, 3) if end is not None else None})
+    return peak, mean, segments, output[-1200:]
 
 def inspect_render(request: RenderQualityRequest) -> dict:
     media_dir = get_settings().media_dir.resolve()
@@ -92,6 +112,10 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         fps = 0.0
 
     decode_valid, decode_details = _verify_full_decode(ffmpeg, video_path) if has_video else (False, "No video stream to decode.")
+    audio_peak, audio_mean, silence_segments = (None, None, [])
+    audio_analysis_details = "No audio stream to analyze."
+    if has_audio:
+        audio_peak, audio_mean, silence_segments, audio_analysis_details = _inspect_audio_levels(ffmpeg, video_path)
     sampled_frames, black_frames = (0, 0)
     if has_video:
         sampled_frames, black_frames = _sample_black_frames(
@@ -109,6 +133,10 @@ def inspect_render(request: RenderQualityRequest) -> dict:
             "details": f"{black_frames} of {sampled_frames} sampled frames were near-black ({black_ratio:.1%}); allowed maximum {request.max_black_frame_ratio:.1%}.",
         },
     ]
+    if has_audio:
+        analysis_ok = audio_peak is not None or "max_volume: -inf dB" in audio_analysis_details
+        checks.append({"name": "audio_peak", "passed": analysis_ok and (audio_peak is None or audio_peak < -0.1), "details": (f"Peak level {audio_peak:.2f} dBFS; clipping threshold is -0.10 dBFS." if audio_peak is not None else ("Audio stream is silent (peak -inf dBFS)." if analysis_ok else "Audio level analysis failed."))})
+        checks.append({"name": "audio_silence", "passed": True, "details": (f"Detected {len(silence_segments)} silence interval(s) at or below -50 dBFS for at least 2 seconds; review whether intentional." if silence_segments else "No silence intervals of 2 seconds or longer were detected at -50 dBFS.")})
     if request.expected_duration_seconds is not None:
         delta = abs(duration - request.expected_duration_seconds)
         checks.append({
@@ -144,5 +172,8 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         "black_frames": black_frames,
         "black_frame_ratio": round(black_ratio, 4),
         "decode_valid": decode_valid,
+        "audio_peak_dbfs": round(audio_peak, 3) if audio_peak is not None else None,
+        "audio_mean_dbfs": round(audio_mean, 3) if audio_mean is not None else None,
+        "silence_segments": silence_segments,
         "checks": checks,
     }

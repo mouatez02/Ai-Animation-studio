@@ -34,4 +34,7 @@ class RenderQualityResponse(BaseModel):
     black_frames: int
     black_frame_ratio: float
     decode_valid: bool
+    audio_peak_dbfs: float | None = None
+    audio_mean_dbfs: float | None = None
+    silence_segments: list[dict] = Field(default_factory=list)
     checks: list[RenderQualityCheck]

@@ -12,6 +12,7 @@ from app.services.episode_render import render_episode
 from app.models.render_quality import RenderQualityRequest
 from app.services.render_quality import inspect_render
 from app.services.visual_asset_qc import inspect_episode_visual_assets
+from app.services.shot_composition_qc import inspect_shot_composition
 
 
 async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
@@ -43,6 +44,9 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
     visual_qc = inspect_episode_visual_assets(plan, assets, cutouts)
     if not visual_qc["passed"]:
         raise RuntimeError("Pre-render visual asset QC failed: " + "; ".join(visual_qc["failures"][:8]))
+    composition_qc = inspect_shot_composition(plan, cutouts, request.width, request.height)
+    if not composition_qc["passed"]:
+        raise RuntimeError("Pre-render composition QC failed: " + "; ".join(composition_qc["failures"][:8]))
 
     audio = await produce_episode_audio_with_lipsync(
         plan,
@@ -115,6 +119,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         "resolution": final["resolution"],
         "quality_check": quality,
         "visual_asset_check": visual_qc,
+        "composition_check": composition_qc,
         "notes": [
             "This pipeline requires ComfyUI, ElevenLabs, FFmpeg and the optional rembg[cpu] package.",
             "Character cutouts are automatically extracted from generated character reference images; inspect cutout quality.",

@@ -117,15 +117,15 @@ def _viseme_for_character(character: str) -> str:
     char = character.lower()
     if not char.isalpha():
         return "rest"
-    if char in "bmp":
+    if char in "bmpبم":
         return "closed"
-    if char in "fv":
+    if char in "fvف":
         return "teeth"
-    if char in "ouw":
+    if char in "ouwو":
         return "round"
-    if char in "iy":
+    if char in "iyي":
         return "wide"
-    if char in "ae":
+    if char in "aeآاأإةهحع":
         return "open"
     return "open"
 

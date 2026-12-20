@@ -49,6 +49,9 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
     durations = _shot_durations(request.plan)
 
     for shot, duration in zip(request.plan.shots, durations):
+        if duration > 30:
+            failures.append(f"{shot.id}: normalized duration {duration:.2f}s exceeds the 30s per-shot render limit")
+            continue
         location_id = f"location-{_slug(shot.location.strip() or 'Unspecified story location')}"
         location = generated.get(location_id)
         if location is None:
@@ -83,7 +86,7 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
             title=f"{request.plan.title} - {shot.id}",
             background_image=location.file_url.rsplit("/", 1)[-1],
             characters=placements,
-            duration_seconds=max(1, min(30, duration)),
+            duration_seconds=max(1, duration),
             fps=request.fps,
             width=request.width,
             height=request.height,

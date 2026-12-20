@@ -95,3 +95,53 @@ def test_face_overlay_scale_changes_composited_size():
     frame = shot_compositor._compose_frame(background, [], [(cue, overlay)], request, 0.5)
     assert frame.getpixel((329, 180)) == (255, 0, 0)
     assert frame.getpixel((331, 180)) == (255, 255, 255)
+
+
+def test_timed_camera_cue_eases_from_center_and_holds_final_framing():
+    from app.services.shot_compositor import _camera_transform
+
+    request = ShotCompositionRequest(
+        background_image="background.png",
+        duration_seconds=4,
+        camera_cues=[{
+            "start_time": 1,
+            "end_time": 3,
+            "zoom": 1.2,
+            "pan_x": 0.5,
+            "pan_y": -0.25,
+            "easing": "ease_in_out",
+        }],
+    )
+    assert _camera_transform(request.camera_cues, 0.5) == (1, 0, 0)
+    middle = _camera_transform(request.camera_cues, 2)
+    assert middle == pytest.approx((1.1, 0.25, -0.125))
+    assert _camera_transform(request.camera_cues, 3.5) == (1.2, 0.5, -0.25)
+
+
+def test_timed_camera_cues_reject_overlaps_and_out_of_shot_timing():
+    with pytest.raises(ValueError, match="cannot overlap"):
+        ShotCompositionRequest(
+            background_image="background.png",
+            duration_seconds=4,
+            camera_cues=[
+                {"start_time": 0, "end_time": 2, "zoom": 1.1},
+                {"start_time": 1.5, "end_time": 3, "zoom": 1.2},
+            ],
+        )
+    with pytest.raises(ValueError, match="shot duration"):
+        ShotCompositionRequest(
+            background_image="background.png",
+            duration_seconds=2,
+            camera_cues=[{"start_time": 1, "end_time": 2.5, "zoom": 1.1}],
+        )
+
+
+def test_camera_transform_preserves_output_dimensions_and_moves_crop():
+    canvas = Image.new("RGBA", (100, 60), "white")
+    for x in range(5, 25):
+        for y in range(20, 40):
+            canvas.putpixel((x, y), (255, 0, 0, 255))
+    centered = shot_compositor._apply_camera_transform(canvas, 1.5, 0, 0)
+    shifted = shot_compositor._apply_camera_transform(canvas, 1.5, 1, 0)
+    assert centered.size == shifted.size == (100, 60)
+    assert centered.tobytes() != shifted.tobytes()

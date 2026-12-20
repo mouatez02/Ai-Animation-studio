@@ -52,6 +52,42 @@ def _character_motion(item, t):
     return x, y, rotation
 
 
+
+def _camera_transform(camera_cues, time_value):
+    """Resolve eased camera zoom/pan, holding the last framing between cues."""
+    zoom, pan_x, pan_y = 1.0, 0.0, 0.0
+    for cue in camera_cues:
+        if time_value < cue.start_time:
+            break
+        start_zoom, start_x, start_y = zoom, pan_x, pan_y
+        if time_value >= cue.end_time:
+            zoom, pan_x, pan_y = cue.zoom, cue.pan_x, cue.pan_y
+            continue
+        progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
+        if cue.easing == "ease_in_out":
+            progress = progress * progress * (3 - 2 * progress)
+        return (
+            start_zoom + (cue.zoom - start_zoom) * progress,
+            start_x + (cue.pan_x - start_x) * progress,
+            start_y + (cue.pan_y - start_y) * progress,
+        )
+    return zoom, pan_x, pan_y
+
+
+def _apply_camera_transform(canvas, zoom, pan_x, pan_y):
+    """Apply a virtual-camera crop while keeping output dimensions unchanged."""
+    width, height = canvas.size
+    scaled_width = max(width, round(width * zoom))
+    scaled_height = max(height, round(height * zoom))
+    if (scaled_width, scaled_height) == (width, height):
+        return canvas
+    scaled = canvas.resize((scaled_width, scaled_height), Image.Resampling.LANCZOS)
+    excess_x, excess_y = scaled_width - width, scaled_height - height
+    left = round(excess_x * (0.5 + 0.5 * pan_x))
+    top = round(excess_y * (0.5 + 0.5 * pan_y))
+    return scaled.crop((left, top, left + width, top + height))
+
+
 def _compose_frame(background, character_images, face_images, request, t):
     width, height = request.width, request.height
     canvas = _cover(background, width, height).convert("RGBA")
@@ -80,19 +116,19 @@ def _compose_frame(background, character_images, face_images, request, t):
             py = round(height / 2 + cue.y - face.height / 2)
             canvas.alpha_composite(face, (px, py))
 
-    if request.camera_motion != "none":
+    if request.camera_cues:
+        zoom, pan_x, pan_y = _camera_transform(request.camera_cues, t)
+        canvas = _apply_camera_transform(canvas, zoom, pan_x, pan_y)
+    elif request.camera_motion != "none":
         progress = t / max(request.duration_seconds, 0.001)
         zoom = 1.0 + (0.07 * progress if request.camera_motion == "slow_zoom" else 0.025 * progress)
-        scaled = canvas.resize((round(width * zoom), round(height * zoom)), Image.Resampling.LANCZOS)
-        excess_x, excess_y = scaled.width - width, scaled.height - height
         if request.camera_motion == "pan_left":
-            left = round(excess_x * progress)
+            pan_x = 2 * progress - 1
         elif request.camera_motion == "pan_right":
-            left = round(excess_x * (1 - progress))
+            pan_x = 1 - 2 * progress
         else:
-            left = excess_x // 2
-        top = excess_y // 2
-        canvas = scaled.crop((left, top, left + width, top + height))
+            pan_x = 0
+        canvas = _apply_camera_transform(canvas, zoom, pan_x, 0)
     return canvas.convert("RGB")
 
 

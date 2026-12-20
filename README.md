@@ -712,3 +712,8 @@ Each rig layer can define `pose_keyframes`, a time-ordered list of target poses.
 ### Coordinated two-character staging cues
 
 The layered character request accepts `interaction_cues` for synchronized horizontal staging between two named root character layers. Each cue specifies `participants`, `action` (`approach` or `separate`), `start_time`, `end_time`, optional `distance` (total relative distance change, default 80 pixels) and `easing` (`linear` or `ease_in_out`). Both participants move symmetrically over the same interval, preserving their individual keyframed transforms and all child-layer hierarchies. Cues for a shared participant cannot overlap. These cues coordinate screen-space spacing only; they do not create physical contact, handshakes, object transfer, gaze targeting or collision-aware interaction.
+
+
+### Explicit layered-character facing direction
+
+Each `CharacterLayer` accepts `facing` (`left` or `right`, default `right`). The compositor mirrors the supplied transparent artwork horizontally for `left` while preserving its configured pivot position, rotation and scale. Set the direction on each separated rig layer that should mirror; this is a deterministic artwork flip, not automatic gaze tracking, head-only eye direction or a dynamically inferred target. For a complete articulated character, keep the facing value consistent across its body-part layers.

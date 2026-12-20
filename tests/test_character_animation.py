@@ -323,3 +323,26 @@ def test_interaction_cue_holds_final_offset_after_end_time():
     assert at_end == after_end
     assert at_end["alice"][0] == pytest.approx(40)
     assert at_end["bob"][0] == pytest.approx(-40)
+
+
+def test_layer_facing_left_mirrors_artwork_without_moving_center_pivot():
+    request = base_request(layers=[{
+        "name": "character", "image_name": "character.png", "facing": "left",
+        "pivot_x": 0.5, "pivot_y": 0.5, "keyframes": [{"time": 0}],
+    }])
+    artwork = Image.new("RGBA", (20, 10))
+    for x in range(20):
+        for y in range(10):
+            artwork.putpixel((x, y), (255, 0, 0, 255) if x < 10 else (0, 0, 255, 255))
+    frame = _compose_character_frame([(request.layers[0], artwork)], request, 0)
+    assert frame.getpixel((632, 360)) == (0, 0, 255)
+    assert frame.getpixel((647, 360)) == (255, 0, 0)
+
+
+def test_layer_facing_defaults_right_and_rejects_unknown_direction():
+    assert base_request().layers[0].facing == "right"
+    with pytest.raises(ValueError):
+        base_request(layers=[{
+            "name": "character", "image_name": "character.png",
+            "facing": "up", "keyframes": [{"time": 0}],
+        }])

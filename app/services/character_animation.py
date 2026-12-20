@@ -150,7 +150,11 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
         x, y, rotation, scale = transforms[layer.name]
         new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
         transformed = image.resize(new_size, Image.Resampling.LANCZOS)
-        pivot_x = layer.pivot_x * new_size[0]
+        if layer.facing == "left":
+            transformed = transformed.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            pivot_x = (1 - layer.pivot_x) * new_size[0]
+        else:
+            pivot_x = layer.pivot_x * new_size[0]
         pivot_y = layer.pivot_y * new_size[1]
         if rotation:
             transformed = transformed.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)

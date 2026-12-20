@@ -2,7 +2,6 @@
 import asyncio
 import base64
 import re
-import uuid
 from pathlib import Path
 
 import httpx
@@ -93,7 +92,7 @@ async def generate_episode_images(request: EpisodeImageGenerationRequest) -> dic
                     "file_url": prepared["file_url"],
                     "width": prepared["width"],
                     "height": prepared["height"],
-                    "reference_asset_ids": [p.stem for p in refs],
+                    "reference_asset_ids": [key for key, value in paths_by_id.items() if value in refs],
                 }
 
         base_assets: list[VisualAsset] = []

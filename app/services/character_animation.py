@@ -220,7 +220,6 @@ def _blink_vertical_scale(cues, layer_name, time_value):
 
 def _face_cue_opacity(cue, time_value):
     """Return the cue opacity after applying linear fade-in and fade-out envelopes."""
-    duration = cue.end_time - cue.start_time
     opacity = cue.opacity
     if cue.fade_in_seconds > 0:
         opacity *= min(1.0, max(0.0, (time_value - cue.start_time) / cue.fade_in_seconds))

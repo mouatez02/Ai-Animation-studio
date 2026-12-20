@@ -52,7 +52,7 @@ def _character_motion(item, t):
     return x, y, rotation
 
 
-def _compose_frame(background, character_images, request, t):
+def _compose_frame(background, character_images, face_images, request, t):
     width, height = request.width, request.height
     canvas = _cover(background, width, height).convert("RGBA")
     for item, image in character_images:
@@ -66,6 +66,12 @@ def _compose_frame(background, character_images, request, t):
         px = round(width / 2 + x - character.width / 2)
         py = round(height / 2 + y - character.height / 2)
         canvas.alpha_composite(character, (px, py))
+
+    for cue, overlay in face_images:
+        if cue.start_time <= t < cue.end_time:
+            px = round(width / 2 + cue.x - overlay.width / 2)
+            py = round(height / 2 + cue.y - overlay.height / 2)
+            canvas.alpha_composite(overlay, (px, py))
 
     if request.camera_motion != "none":
         progress = t / max(request.duration_seconds, 0.001)
@@ -94,6 +100,11 @@ def render_composed_shot(request: ShotCompositionRequest) -> dict:
     for item in sorted(request.characters, key=lambda value: value.z_index):
         character_images.append((item, _load_asset(asset_dir, item.image_name, require_alpha=True)))
 
+    face_images = [
+        (cue, _load_asset(asset_dir, cue.image_name, require_alpha=True))
+        for cue in sorted(request.face_cues, key=lambda value: value.z_index)
+    ]
+
     frame_count = round(request.duration_seconds * request.fps)
     output_dir = get_settings().media_dir / "renders"
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -109,7 +120,7 @@ def render_composed_shot(request: ShotCompositionRequest) -> dict:
     try:
         assert process.stdin is not None
         for index in range(frame_count):
-            frame = _compose_frame(background, character_images, request, index / request.fps)
+            frame = _compose_frame(background, character_images, face_images, request, index / request.fps)
             process.stdin.write(frame.tobytes())
         process.stdin.close()
         stderr = process.stderr.read() if process.stderr else b""

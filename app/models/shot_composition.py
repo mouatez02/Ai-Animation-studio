@@ -30,6 +30,7 @@ class ShotFaceOverlayCue(BaseModel):
     x: float = Field(default=0, ge=-1280, le=1280, description="Overlay center relative to frame center.")
     y: float = Field(default=0, ge=-720, le=720, description="Overlay center relative to frame center.")
     z_index: int = Field(default=60, ge=-100, le=100)
+    scale: float = Field(default=1, ge=0.1, le=4, description="Scale relative to the generated face overlay artwork.")
 
     @model_validator(mode="after")
     def validate_interval_and_name(self):

@@ -54,7 +54,7 @@ def _inspect_audio_levels(ffmpeg: str, video_path, duration_seconds: float) -> t
     mean = float(mean_match.group(1)) if mean_match and mean_match.group(1) != "-inf" else None
     segments = []
     active_silence = None
-    events = re.finditer(r"silence_(start|end):\\s*([\\d.]+)", output)
+    events = re.finditer(r"silence_(start|end):\s*([\d.]+)", output)
     for event in events:
         event_type, timestamp = event.groups()
         point = float(timestamp)

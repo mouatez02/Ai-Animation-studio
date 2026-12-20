@@ -19,7 +19,7 @@ Each character: id, name, role, appearance_prompt, voice_profile, personality.
 Each shot: id, location, visual_prompt, action, camera, character_ids, narration, narration_start_hint_seconds, dialogue, captions, audio_cues, duration_hint_seconds.
 Each dialogue item: character_id, text, delivery, start_hint_seconds.
 Each caption item: text, start_hint_seconds, end_hint_seconds.
-Each audio cue: kind (exactly "sfx", "music", or "ambience"), description, start_hint_seconds, duration_hint_seconds.
+Each audio cue: kind (exactly "sfx"), description, start_hint_seconds, duration_hint_seconds.
 
 STORY AND PACING
 - Write a real beginning, escalating middle, climax and satisfying ending or deliberate next-episode hook.
@@ -30,7 +30,7 @@ STORY AND PACING
 - Include dialogue in natural, speakable lines when the story benefits from it. Give each line to a character id that exists.
 - Include meaningful facial expressions, gestures, body movement, reactions, staging and camera changes.
 - Add concise captions only when useful; do not use captions as a substitute for dialogue.
-- Include ambience and music continuity plus specific sound effects for important actions.
+- Add only story-relevant sound effects: footsteps, doors, impacts, object handling, environmental events and creature sounds. Do not add music or background score.
 - Keep character appearance, costume, colors, props, geography and screen direction consistent.
 - Give every character a distinctive reusable visual design and voice profile.
 - Use the requested language for story text and dialogue.
@@ -146,12 +146,7 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
                 if not description:
                     continue
                 raw_kind = _text(_first(cue, "kind", "type", "category"), "ambience").lower()
-                if raw_kind in {"sfx", "effect", "sound_effect", "sound effect"}:
-                    kind = "sfx"
-                elif raw_kind in {"music", "score", "theme"}:
-                    kind = "music"
-                else:
-                    kind = "ambience"
+                kind = "sfx"
                 audio_cues.append({
                     "kind": kind,
                     "description": description,
@@ -199,7 +194,7 @@ def normalize_plan(data: dict[str, Any], request: EpisodeRequest) -> dict[str, A
             "narration_start_hint_seconds": 0,
             "dialogue": [],
             "captions": [],
-            "audio_cues": [{"kind": "ambience", "description": "Environmental ambience matching the opening location."}],
+            "audio_cues": [{"kind": "sfx", "description": "Soft environmental sounds matching the opening location."}],
             "duration_hint_seconds": float(request.target_duration_seconds),
         }]
 
@@ -302,8 +297,7 @@ class EpisodeProductionAgent:
                 "dialogue": [],
                 "captions": [],
                 "audio_cues": [
-                    {"kind": "ambience", "description": "Subtle environmental ambience matching the location."},
-                    {"kind": "music", "description": "Original understated opening theme."},
+                    {"kind": "sfx", "description": "Subtle environmental sounds matching the location."},
                 ],
                 "duration_hint_seconds": min(8, request.target_duration_seconds),
             }],

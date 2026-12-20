@@ -56,6 +56,22 @@ def _apply_motion_preset(layer, values, time_value):
     return x, y, rotation, scale
 
 
+def _apply_pose_preset(layer, values):
+    """Apply a static, role-aware body pose before parent transforms."""
+    x, y, rotation, scale = values
+    strength = layer.pose_strength
+    if strength == 0 or layer.pose_preset == "none" or layer.pose_role == "other":
+        return values
+    poses = {
+        "standing": {"torso": (0, 0, 0), "head": (0, 0, 0), "left_arm": (0, 0, 0), "right_arm": (0, 0, 0), "left_leg": (0, 0, 0), "right_leg": (0, 0, 0)},
+        "sitting": {"torso": (0, 18, -5), "head": (0, 12, -4), "left_arm": (-4, 8, -18), "right_arm": (4, 8, 18), "left_leg": (-12, 42, 68), "right_leg": (12, 42, -68)},
+        "bending": {"torso": (0, 18, 28), "head": (8, 22, 18), "left_arm": (-8, 18, 18), "right_arm": (8, 18, 18), "left_leg": (-3, 4, -8), "right_leg": (3, 4, -8)},
+        "kneeling": {"torso": (0, 12, -4), "head": (0, 8, 0), "left_arm": (-4, 8, -12), "right_arm": (4, 8, 12), "left_leg": (-12, 38, 82), "right_leg": (12, 38, -82)},
+        "lying": {"torso": (0, 0, 90), "head": (0, -4, 90), "left_arm": (-4, 4, 82), "right_arm": (4, 4, 98), "left_leg": (-8, 10, 90), "right_leg": (8, 10, 90)},
+    }
+    dx, dy, dr = poses[layer.pose_preset][layer.pose_role]
+    return x + dx * strength, y + dy * strength, rotation + dr * strength, scale
+
 def _resolve_layer_transforms(layer_images, time_value):
     """Resolve local layer transforms through the optional parent hierarchy."""
     layers = {layer.name: (layer, image) for layer, image in layer_images}
@@ -65,7 +81,7 @@ def _resolve_layer_transforms(layer_images, time_value):
         if name in resolved:
             return resolved[name]
         layer, _ = layers[name]
-        local = _apply_motion_preset(layer, _sample_keyframes(layer.keyframes, time_value), time_value)
+        local = _apply_pose_preset(layer, _apply_motion_preset(layer, _sample_keyframes(layer.keyframes, time_value), time_value))
         x, y, rotation, scale = local
         if layer.parent_layer is not None:
             parent_x, parent_y, parent_rotation, parent_scale = resolve(layer.parent_layer)

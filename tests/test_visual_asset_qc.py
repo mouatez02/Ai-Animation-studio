@@ -40,6 +40,7 @@ def test_visual_asset_qc_accepts_valid_background_and_transparent_cutout(tmp_pat
     asset_dir.mkdir()
     background = Image.new("RGBA", (320, 180), (180, 190, 200, 255))
     background.save(asset_dir / "room.png")
+    Image.new("RGB", (256, 256), (220, 180, 160)).save(asset_dir / "lina.png")
     cutout = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     for x in range(40, 216):
         for y in range(20, 240):
@@ -51,7 +52,7 @@ def test_visual_asset_qc_accepts_valid_background_and_transparent_cutout(tmp_pat
     )
 
     assert result["passed"] is True
-    assert result["checked_count"] == 2
+    assert result["checked_count"] == 3
     assert all(item["passed"] for item in result["checks"])
 
 
@@ -64,6 +65,7 @@ def test_visual_asset_qc_rejects_missing_character_cutout(tmp_path, monkeypatch)
     asset_dir = tmp_path / "assets"
     asset_dir.mkdir()
     Image.new("RGBA", (320, 180), (180, 190, 200, 255)).save(asset_dir / "room.png")
+    Image.new("RGB", (256, 256), (220, 180, 160)).save(asset_dir / "lina.png")
 
     result = visual_asset_qc.inspect_episode_visual_assets(_plan(), _assets(), {})
 

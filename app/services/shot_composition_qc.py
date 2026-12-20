@@ -22,7 +22,7 @@ def inspect_shot_composition(plan, character_cutouts, width=1280, height=720):
             if not filename:
                 failures.append(f"{shot.id}/{character_id}: character cutout is missing")
                 continue
-            if "/" in filename or "\\\\" in filename:
+            if "/" in filename or "\\" in filename:
                 failures.append(f"{shot.id}/{character_id}: unsafe character cutout filename")
                 continue
             path = (asset_dir / filename).resolve()

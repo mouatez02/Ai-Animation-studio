@@ -137,6 +137,21 @@ class EyeGazeCue(BaseModel):
         return self
 
 
+class BlinkCue(BaseModel):
+    """A timed blink applied to one separated eye artwork layer."""
+    layer: str = Field(min_length=1, max_length=80)
+    start_time: float = Field(ge=0, le=30)
+    end_time: float = Field(gt=0, le=30)
+    closed_scale: float = Field(default=0.08, ge=0.01, le=0.5)
+    easing: Literal["linear", "ease_in_out"] = "ease_in_out"
+
+    @model_validator(mode="after")
+    def validate_blink_interval(self):
+        if self.end_time <= self.start_time:
+            raise ValueError("Blink cue end_time must be greater than start_time.")
+        return self
+
+
 class LayeredCharacterRequest(BaseModel):
     duration_seconds: float = Field(default=5, ge=1, le=30)
     fps: int = Field(default=24, ge=12, le=30)
@@ -147,6 +162,7 @@ class LayeredCharacterRequest(BaseModel):
     facing_cues: list[CharacterFacingCue] = Field(default_factory=list, max_length=100)
     head_orientation_cues: list[HeadOrientationCue] = Field(default_factory=list, max_length=100)
     eye_gaze_cues: list[EyeGazeCue] = Field(default_factory=list, max_length=200)
+    blink_cues: list[BlinkCue] = Field(default_factory=list, max_length=200)
 
     @model_validator(mode="after")
     def validate_timeline(self):
@@ -219,6 +235,17 @@ class LayeredCharacterRequest(BaseModel):
             for other in self.eye_gaze_cues[index + 1:]:
                 if cue.layer == other.layer and max(cue.start_time, other.start_time) < min(cue.end_time, other.end_time):
                     raise ValueError("Eye gaze cues for the same layer cannot overlap.")
+        for cue in self.blink_cues:
+            if cue.end_time > self.duration_seconds:
+                raise ValueError("Blink cue cannot exceed duration_seconds.")
+            if cue.layer not in by_name:
+                raise ValueError(f"Unknown blink layer: {cue.layer}")
+            if by_name[cue.layer].pose_role != "eyes":
+                raise ValueError("Blink cue must target a layer with pose_role='eyes'.")
+        for index, cue in enumerate(self.blink_cues):
+            for other in self.blink_cues[index + 1:]:
+                if cue.layer == other.layer and max(cue.start_time, other.start_time) < min(cue.end_time, other.end_time):
+                    raise ValueError("Blink cues for the same layer cannot overlap.")
         for cue in self.face_cues:
             if cue.end_time > self.duration_seconds:
                 raise ValueError("Face overlay cue cannot exceed duration_seconds.")

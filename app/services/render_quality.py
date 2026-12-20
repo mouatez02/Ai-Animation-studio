@@ -48,8 +48,8 @@ def _inspect_audio_levels(ffmpeg: str, video_path) -> tuple[float | None, float 
     output = result.stderr.decode(errors="replace")
     if result.returncode != 0:
         return None, None, [], output[-1200:] or "FFmpeg could not analyze audio."
-    peak_match = re.search(r"max_volume:\s*(-?inf|-?\d+(?:\\.\d+)?)\s*dB", output)
-    mean_match = re.search(r"mean_volume:\s*(-?inf|-?\d+(?:\\.\d+)?)\s*dB", output)
+    peak_match = re.search(r"max_volume:\s*(-?inf|-?\d+(?:\.\d+)?)\s*dB", output)
+    mean_match = re.search(r"mean_volume:\s*(-?inf|-?\d+(?:\.\d+)?)\s*dB", output)
     peak = float(peak_match.group(1)) if peak_match and peak_match.group(1) != "-inf" else None
     mean = float(mean_match.group(1)) if mean_match and mean_match.group(1) != "-inf" else None
     starts = list(re.finditer(r"silence_start:\s*([\d.]+)", output))

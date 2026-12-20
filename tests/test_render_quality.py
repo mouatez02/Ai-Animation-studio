@@ -134,7 +134,7 @@ def test_audio_peak_clipping_and_silence_are_reported(monkeypatch, tmp_path):
 
 
 def test_audio_trailing_silence_is_closed_at_end_of_render(monkeypatch):
-    audio_output = b"mean_volume: -24.0 dB\\nmax_volume: -1.0 dB\\nsilence_start: 8.0\\n"
+    audio_output = b"mean_volume: -24.0 dB\nmax_volume: -1.0 dB\nsilence_start: 8.0\n"
 
     def fake_run(command, **kwargs):
         return type("AudioResult", (), {

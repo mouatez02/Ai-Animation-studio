@@ -54,3 +54,15 @@ class AudioMixResponse(BaseModel):
     duration_seconds: float
     track_count: int
     format: str = "mp3"
+
+
+class VideoAudioMuxRequest(BaseModel):
+    video_url: str = Field(pattern=r"^/media/renders/[A-Za-z0-9_.-]+\\.mp4$")
+    audio_url: str = Field(pattern=r"^/media/audio/[A-Za-z0-9_.-]+\\.mp3$")
+    title: str = Field(default="episode-final", min_length=1, max_length=120)
+
+
+class VideoAudioMuxResponse(BaseModel):
+    video_url: str
+    format: str = "mp4"
+    audio_included: bool = True

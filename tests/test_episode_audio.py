@@ -1,4 +1,4 @@
-import pytest
+import asyncio
 
 from app.models.production import EpisodePlan
 from app.services import audio_mixer, episode_audio, lip_sync, sound_effects, speech, viseme_assets
@@ -27,8 +27,7 @@ def _plan():
     )
 
 
-@pytest.mark.asyncio
-async def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
+def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     monkeypatch.setattr(
         viseme_assets,
         "generate_viseme_assets",
@@ -69,11 +68,11 @@ async def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     monkeypatch.setattr(sound_effects, "generate_episode_sound_effects", sfx)
     monkeypatch.setattr(audio_mixer, "mix_episode_audio", mix)
 
-    result = await episode_audio.produce_episode_audio_with_lipsync(
+    result = asyncio.run(episode_audio.produce_episode_audio_with_lipsync(
         _plan(),
         {"lina": "voice-lina"},
         narrator_voice_id="voice-narrator",
-    )
+    ))
 
     assert result["audio_url"] == "/media/audio/mixed.mp3"
     assert result["character_lip_sync_cues"]["lina"][0]["start_time"] == 2.1

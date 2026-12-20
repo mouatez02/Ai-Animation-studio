@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Bot,Clapperboard,Film,FolderOpen,Headphones,Image,LoaderCircle,Play,Plus,Settings2,Sparkles,WandSparkles} from 'lucide-react';
+import {Clapperboard,Film,FolderOpen,Headphones,Image,LoaderCircle,Play,Plus,Settings2,Sparkles,WandSparkles} from 'lucide-react';
 type Result={title:string;media_url:string;duration_seconds:number;scene_count:number};
 const API=import.meta.env.VITE_API_URL??'http://127.0.0.1:8000';
 export default function App(){

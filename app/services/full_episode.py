@@ -7,7 +7,7 @@ from app.services.production_agent import EpisodeProductionAgent
 from app.services.episode_assets import generate_episode_asset_pack
 from app.services.background_removal import remove_image_background
 from app.services.episode_shot_render import render_episode_shots
-from app.services.episode_audio import produce_episode_audio
+from app.services.episode_audio import produce_episode_audio_with_lipsync
 from app.services.episode_render import render_episode
 
 
@@ -37,10 +37,21 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         cutout = remove_image_background(source_name)
         cutouts[asset.asset_id] = cutout["file_url"].rsplit("/", 1)[-1]
 
+    audio = await produce_episode_audio_with_lipsync(
+        plan,
+        request.voice_assignments,
+        narrator_voice_id=request.narrator_voice_id,
+        mouth_positions=request.mouth_positions,
+        max_effects=request.max_effects,
+        prompt_influence=request.prompt_influence,
+        normalize=True,
+    )
+
     shot_result = render_episode_shots(EpisodeShotRenderRequest(
         plan=plan,
         assets=assets,
         character_cutouts=cutouts,
+        character_lip_sync_cues=audio["character_lip_sync_cues"],
         fps=request.fps,
         width=request.width,
         height=request.height,
@@ -51,15 +62,6 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         raise RuntimeError(
             f"Only {shot_result.rendered_count} of {len(plan.shots)} shots were rendered; final assembly stopped."
         )
-
-    audio = await produce_episode_audio(
-        plan,
-        request.voice_assignments,
-        narrator_voice_id=request.narrator_voice_id,
-        max_effects=request.max_effects,
-        prompt_influence=request.prompt_influence,
-        normalize=True,
-    )
 
     shot_inputs = []
     rendered_by_id = {item.shot_id: item for item in shot_result.rendered_shots}
@@ -95,7 +97,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         "notes": [
             "This pipeline requires ComfyUI, ElevenLabs, FFmpeg and the optional rembg[cpu] package.",
             "Character cutouts are automatically extracted from generated character reference images; inspect cutout quality.",
-            "The current shot compositor uses whole-character cutouts and procedural body motion. Detailed facial acting and per-character viseme overlays are not yet automatically composited into these shots.",
+            "Character dialogue uses aligned speech cues and generated six-shape mouth overlays; inspect mouth placement per character because default offsets are centered and may need calibration.",
             "No music is generated or mixed; the audio contains narration, character dialogue and story-specific SFX only.",
         ],
     }

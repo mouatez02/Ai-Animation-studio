@@ -9,7 +9,7 @@ from app.services import visual_asset_qc
 def _plan():
     return EpisodePlan(
         title="QC episode",
-        target_duration_seconds=10,
+        target_duration_seconds=15,
         visual_style="2D cartoon",
         characters=[{"id": "lina", "name": "Lina", "appearance_prompt": "Cartoon girl"}],
         shots=[{
@@ -18,7 +18,7 @@ def _plan():
             "action": "Lina waves",
             "character_ids": ["lina"],
             "location": "Room",
-            "duration_hint_seconds": 10,
+            "duration_hint_seconds": 15,
         }],
     )
 

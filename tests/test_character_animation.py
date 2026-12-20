@@ -285,3 +285,28 @@ def test_pose_keyframes_reject_duplicate_times():
             "pose_keyframes": [{"time": 1, "preset": "standing"}, {"time": 1, "preset": "sitting"}],
             "keyframes": [{"time": 0}],
         }])
+
+def test_two_character_approach_is_synchronized_and_eased():
+    from app.services.character_animation import _apply_interaction_cues
+    request = base_request(duration_seconds=2, layers=[
+        {"name": "alice", "image_name": "alice.png", "keyframes": [{"time": 0, "x": -100}]},
+        {"name": "bob", "image_name": "bob.png", "keyframes": [{"time": 0, "x": 100}]},
+    ], interaction_cues=[{"participants": ["alice", "bob"], "action": "approach", "start_time": 0, "end_time": 2, "distance": 80}])
+    base = {"alice": (-100, 0, 0, 1), "bob": (100, 0, 0, 1)}
+    middle = _apply_interaction_cues(base, request, 1)
+    assert middle["alice"][0] == pytest.approx(-60)
+    assert middle["bob"][0] == pytest.approx(60)
+    assert base["alice"][0] == -100
+
+def test_interaction_cues_validate_participants_and_timing():
+    with pytest.raises(ValueError, match="Unknown interaction participant"):
+        base_request(interaction_cues=[{"participants": ["body", "missing"], "action": "approach", "start_time": 0, "end_time": 1}])
+    with pytest.raises(ValueError, match="cannot overlap"):
+        base_request(duration_seconds=2, layers=[
+            {"name": "a", "image_name": "a.png", "keyframes": [{"time": 0}]},
+            {"name": "b", "image_name": "b.png", "keyframes": [{"time": 0}]},
+            {"name": "c", "image_name": "c.png", "keyframes": [{"time": 0}]},
+        ], interaction_cues=[
+            {"participants": ["a", "b"], "action": "approach", "start_time": 0, "end_time": 1},
+            {"participants": ["b", "c"], "action": "separate", "start_time": 0.5, "end_time": 1.5},
+        ])

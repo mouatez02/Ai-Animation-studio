@@ -51,7 +51,7 @@ def test_face_overlay_cue_requires_valid_interval_and_shot_bounds():
 def test_face_overlay_is_composited_only_during_its_time_window():
     from app.models.shot_composition import ShotFaceOverlayCue
 
-    background = Image.new("RGBA", (64, 64), "white")
+    background = Image.new("RGBA", (640, 360), "white")
     overlay = Image.new("RGBA", (10, 10), (255, 0, 0, 255))
     cue = ShotFaceOverlayCue(
         image_name="mouth-open.png",
@@ -63,11 +63,11 @@ def test_face_overlay_is_composited_only_during_its_time_window():
     request = ShotCompositionRequest(
         background_image="background.png",
         duration_seconds=2,
-        width=64,
-        height=64,
+        width=640,
+        height=360,
         face_cues=[cue],
     )
     before = shot_compositor._compose_frame(background, [], [(cue, overlay)], request, 0.25)
     active = shot_compositor._compose_frame(background, [], [(cue, overlay)], request, 0.75)
-    assert before.getpixel((32, 32)) == (255, 255, 255)
-    assert active.getpixel((32, 32)) == (255, 0, 0)
+    assert before.getpixel((320, 180)) == (255, 255, 255)
+    assert active.getpixel((320, 180)) == (255, 0, 0)

@@ -25,6 +25,8 @@ def prepare_image_asset(data: bytes, asset_id: str) -> dict:
         with Image.open(BytesIO(data)) as source:
             if source.format not in ALLOWED_FORMATS:
                 raise ValueError("Only PNG, JPEG and WEBP images are supported.")
+            if source.width * source.height > 40_000_000:
+                raise ValueError("Image dimensions exceed the 40 megapixel safety limit.")
             source.load()
             image = ImageOps.exif_transpose(source).convert("RGBA")
     except (OSError, Image.DecompressionBombError) as exc:

@@ -9,10 +9,6 @@ from app.models.render_quality import RenderQualityRequest
 
 
 def inspect_render(request: RenderQualityRequest) -> dict:
-    ffprobe = shutil.which("ffprobe")
-    if not ffprobe:
-        raise RuntimeError("FFprobe was not found. Install FFmpeg (including FFprobe) and add it to PATH.")
-
     media_dir = get_settings().media_dir.resolve()
     render_dir = (media_dir / "renders").resolve()
     video_name = request.video_url.rsplit("/", 1)[-1]
@@ -28,6 +24,10 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         if subtitle_path.parent != subtitle_dir:
             raise ValueError("Invalid subtitle path.")
         subtitle_present = subtitle_path.is_file()
+
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise RuntimeError("FFprobe was not found. Install FFmpeg (including FFprobe) and add it to PATH.")
 
     command = [
         ffprobe, "-v", "error", "-show_entries",

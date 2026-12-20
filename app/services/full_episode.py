@@ -52,6 +52,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         assets=assets,
         character_cutouts=cutouts,
         character_lip_sync_cues=audio["character_lip_sync_cues"],
+        character_face_positions=request.mouth_positions,
         fps=request.fps,
         width=request.width,
         height=request.height,

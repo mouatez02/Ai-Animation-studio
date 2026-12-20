@@ -7,6 +7,10 @@ from PIL import Image
 from app.core.config import get_settings
 
 
+def _slug(value: str) -> str:
+    return re.sub("[^a-zA-Z0-9]+", "-", value.strip().lower()).strip("-")[:64] or "asset"
+
+
 def inspect_episode_visual_assets(plan, assets, character_cutouts: dict[str, str]) -> dict:
     asset_dir = (get_settings().media_dir / "assets").resolve()
     generated = {item.asset_id: item for item in assets.generated_assets}
@@ -18,7 +22,7 @@ def inspect_episode_visual_assets(plan, assets, character_cutouts: dict[str, str
             not filename
             or "/" in filename
             or "\\" in filename
-            or not re.fullmatch(r"[A-Za-z0-9_.-]+\\.png", filename, re.IGNORECASE)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]+\.png", filename, re.IGNORECASE)
         ):
             raise ValueError("unsafe or unsupported asset filename")
         path = (asset_dir / filename).resolve()
@@ -52,7 +56,7 @@ def inspect_episode_visual_assets(plan, assets, character_cutouts: dict[str, str
                 checks.append({"asset_id": asset.asset_id, "kind": "location", "passed": False, "details": str(exc)})
 
     required_characters = {
-        f"character-{re.sub(r'[^a-zA-Z0-9]+', '-', character.id.strip().lower()).strip('-')[:64] or 'asset'}"
+        f"character-{_slug(character.id)}"
         for shot in plan.shots for character_id in shot.character_ids
         for character in plan.characters if character.id == character_id
     }
@@ -70,10 +74,7 @@ def inspect_episode_visual_assets(plan, assets, character_cutouts: dict[str, str
             failures.append(f"{asset_id}: {exc}")
             checks.append({"asset_id": asset_id, "kind": "character_cutout", "passed": False, "details": str(exc)})
 
-    required_locations = {
-        f"location-{re.sub(r'[^a-zA-Z0-9]+', '-', shot.location.strip().lower()).strip('-')[:64] or 'asset'}"
-        for shot in plan.shots
-    }
+    required_locations = {f"location-{_slug(shot.location)}" for shot in plan.shots}
     for asset_id in sorted(required_locations):
         if asset_id not in generated:
             failures.append(f"{asset_id}: generated location reference is missing")

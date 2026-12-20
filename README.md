@@ -717,3 +717,8 @@ The layered character request accepts `interaction_cues` for synchronized horizo
 ### Explicit layered-character facing direction
 
 Each `CharacterLayer` accepts `facing` (`left` or `right`, default `right`). The compositor mirrors the supplied transparent artwork horizontally for `left` while preserving its configured pivot position, rotation and scale. Set the direction on each separated rig layer that should mirror; this is a deterministic artwork flip, not automatic gaze tracking, head-only eye direction or a dynamically inferred target. For a complete articulated character, keep the facing value consistent across its body-part layers.
+
+
+### Target-aware timed character facing
+
+The layered character request accepts `facing_cues` to temporarily orient a named root character toward another named root character. Each cue specifies `character`, `target`, `start_time` and `end_time`. During the cue, the compositor compares the characters' resolved horizontal positions on each frame and mirrors the subject's complete rig subtree (`left` when the target is to its left, otherwise `right`). The authored per-layer `facing` values resume outside the cue. Both names must identify distinct root layers, cue intervals for the same subject cannot overlap, and cue timing must fit the animation duration. This is screen-space horizontal facing only: it does not rotate eyes or head independently, estimate gaze, or infer physical contact.

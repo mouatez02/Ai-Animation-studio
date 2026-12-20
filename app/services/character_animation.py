@@ -126,9 +126,9 @@ def _apply_interaction_cues(transforms, request, time_value):
     """Apply synchronized horizontal staging offsets to two root character layers."""
     adjusted = dict(transforms)
     for cue in request.interaction_cues:
-        if not cue.start_time <= time_value < cue.end_time:
+        if time_value < cue.start_time:
             continue
-        progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
+        progress = min(1.0, (time_value - cue.start_time) / (cue.end_time - cue.start_time))
         if cue.easing == "ease_in_out":
             progress = progress * progress * (3 - 2 * progress)
         direction = 1 if cue.action == "approach" else -1

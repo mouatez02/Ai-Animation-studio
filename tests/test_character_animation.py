@@ -459,3 +459,23 @@ def test_eye_gaze_cues_validate_role_layer_duration_and_overlap():
                 {"layer": "eyes", "start_time": 0, "end_time": 1, "x": 10},
                 {"layer": "eyes", "start_time": 0.5, "end_time": 1.5, "x": -10},
             ])
+
+
+
+def test_face_overlay_opacity_fades_in_and_out_linearly():
+    from app.services.character_animation import _face_cue_opacity
+    from app.models.character_animation import FaceOverlayCue
+    cue = FaceOverlayCue(kind="expression", image_name="smile.png", start_time=1, end_time=5,
+                         opacity=0.8, fade_in_seconds=1, fade_out_seconds=2)
+    assert _face_cue_opacity(cue, 1) == pytest.approx(0)
+    assert _face_cue_opacity(cue, 1.5) == pytest.approx(0.4)
+    assert _face_cue_opacity(cue, 2.5) == pytest.approx(0.8)
+    assert _face_cue_opacity(cue, 4) == pytest.approx(0.4)
+    assert _face_cue_opacity(cue, 5) == pytest.approx(0)
+
+
+def test_face_overlay_fade_durations_cannot_exceed_interval():
+    from app.models.character_animation import FaceOverlayCue
+    with pytest.raises(ValueError, match="fade durations cannot exceed"):
+        FaceOverlayCue(kind="mouth", image_name="mouth.png", start_time=1, end_time=2,
+                       fade_in_seconds=0.7, fade_out_seconds=0.5)

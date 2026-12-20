@@ -638,6 +638,7 @@ def test_facial_acting_cues_validate_rig_roles_ownership_and_conflicts():
         {"name": "head", "image_name": "head.png", "parent_layer": "character", "pose_role": "head", "keyframes": [{"time": 0}]},
         {"name": "eyes", "image_name": "eyes.png", "parent_layer": "head", "pose_role": "eyes", "keyframes": [{"time": 0}]},
         {"name": "other", "image_name": "other.png", "keyframes": [{"time": 0}]},
+        {"name": "other-eyes", "image_name": "other-eyes.png", "parent_layer": "other", "pose_role": "eyes", "keyframes": [{"time": 0}]},
     ]
     cue = {
         "character": "character", "start_time": 0, "end_time": 1,
@@ -646,7 +647,7 @@ def test_facial_acting_cues_validate_rig_roles_ownership_and_conflicts():
     with pytest.raises(ValueError, match="root character"):
         base_request(facial_acting_cues=[{**cue, "character": "head"}], layers=layers)
     with pytest.raises(ValueError, match="belong to the named root"):
-        base_request(facial_acting_cues=[{**cue, "eye_layer": "other"}], layers=layers)
+        base_request(facial_acting_cues=[{**cue, "eye_layer": "other-eyes"}], layers=layers)
     with pytest.raises(ValueError, match="conflicts with an existing"):
         base_request(
             layers=layers,

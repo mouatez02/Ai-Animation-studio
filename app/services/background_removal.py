@@ -15,7 +15,7 @@ def remove_image_background(image_name: str) -> dict:
         or image_name in {".", ".."}
         or "/" in image_name
         or "\\" in image_name
-        or not re.fullmatch(r"[A-Za-z0-9_.-]+\\.(png|jpg|jpeg|webp)", image_name, re.IGNORECASE)
+        or not re.fullmatch(r"[A-Za-z0-9_.-]+\.(png|jpg|jpeg|webp)", image_name, re.IGNORECASE)
     ):
         raise ValueError("image_name must be a supported image filename inside media/assets.")
 

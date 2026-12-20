@@ -115,6 +115,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         "audio_url": audio["audio_url"],
         "voice_track_count": audio["voice_track_count"],
         "sound_effect_count": audio["sound_effect_count"],
+        "music_included": request.background_music_url is not None,
         "video_url": final["video_url"],
         "subtitle_url": final["subtitle_url"],
         "duration_seconds": final["duration_seconds"],

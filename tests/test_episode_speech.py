@@ -77,3 +77,40 @@ def test_episode_dialogue_rejects_unknown_character_voice_ids():
                 {"a": "voice-a", "b": "voice-b", "ghost": "voice-x"},
             )
         )
+
+
+
+def test_episode_speech_uses_one_narrator_voice_and_character_voice_ids(monkeypatch):
+    calls = []
+
+    async def fake_synthesize(text, *, voice_id, model_id, output_format):
+        calls.append((text, voice_id))
+        return Path("generated.mp3")
+
+    monkeypatch.setattr(speech, "synthesize_with_elevenlabs", fake_synthesize)
+    plan = make_plan()
+    plan.shots[0].narration = "One quiet morning, two friends met."
+    plan.shots[0].narration_start_hint_seconds = 0.25
+
+    result = asyncio.run(
+        speech.synthesize_episode_dialogue(
+            plan,
+            {"a": "voice-a", "b": "voice-b"},
+            narrator_voice_id="narrator-voice",
+        )
+    )
+
+    assert result[0]["track_type"] == "narration"
+    assert result[0]["voice_id"] == "narrator-voice"
+    assert result[0]["start_hint_seconds"] == 0.25
+    assert result[1]["track_type"] == "character_dialogue"
+    assert result[1]["voice_id"] == "voice-a"
+    assert calls[0] == ("One quiet morning, two friends met.", "narrator-voice")
+
+
+def test_episode_narration_requires_a_narrator_voice(monkeypatch):
+    plan = make_plan()
+    plan.shots[0].narration = "The story begins."
+
+    with pytest.raises(ValueError, match="narrator voice ID is required"):
+        asyncio.run(speech.synthesize_episode_dialogue(plan, {"a": "voice-a", "b": "voice-b"}))

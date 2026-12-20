@@ -100,6 +100,7 @@ The following is a handoff summary of notable merged work. Confirm exact state o
 - PR #26: final render audio peak/mean analysis and silence detection, merged on 2026-12-20. Merge commit: `f92e24a2585c17067b2e3bd3b14330c6adb018ce`. Python CI and tests passed.
 - PR #28: trailing-silence intervals are closed at the FFprobe media duration, merged on 2026-12-20. Merge commit: `0c7f29d1ba7b0dffb004ab67457325e56e77f5ac`. Python CI and tests passed.
 - PR #29: audio/video stream duration mismatch detection, merged on 2026-12-20. Merge commit: `61b0635298a34e24729544d24b5a118e01837b4a`. Python tests passed.
+- PR #30: subtitle cue timing QC (valid, malformed and out-of-bounds SRT cues), merged on 2026-12-20. Merge commit: `47cb266` (short SHA).
 
 ## 7. Latest completed work
 

@@ -8,18 +8,23 @@ SYSTEM = '''Return JSON only: {title,width,height,fps,duration_seconds,scenes}. 
 class AnimationAgent:
     async def create(self, prompt: str, duration: int) -> AnimationSpec:
         cfg = get_settings()
-        if not all((cfg.llm_base_url, cfg.llm_api_key, cfg.llm_model)):
+        api_key = cfg.gemini_api_key or cfg.llm_api_key
+        if not all((cfg.llm_base_url, api_key, cfg.llm_model)):
             return self.fallback(prompt, duration)
         try:
             async with httpx.AsyncClient(timeout=cfg.llm_timeout_seconds) as client:
                 response = await client.post(cfg.llm_base_url.rstrip('/') + '/chat/completions',
-                    headers={'Authorization': f'Bearer {cfg.llm_api_key}'}, json={
+                    headers={'Authorization': f'Bearer {api_key}'}, json={
                     'model': cfg.llm_model, 'response_format': {'type': 'json_object'},
                     'messages': [{'role':'system','content':SYSTEM}, {'role':'user','content':f'{duration}s: {prompt}'}]})
-                response.raise_for_status()
+                if response.is_error:
+                    detail = response.text[:1000].replace(api_key, '[REDACTED]')
+                    raise RuntimeError(f'LLM provider returned HTTP {response.status_code}: {detail}')
                 data = json.loads(response.json()['choices'][0]['message']['content'])
                 data['duration_seconds'] = duration
                 return AnimationSpec.model_validate(data)
+        except RuntimeError:
+            raise
         except (httpx.HTTPError, KeyError, IndexError, json.JSONDecodeError) as exc:
             raise RuntimeError(f'AI planning failed: {exc}') from exc
 

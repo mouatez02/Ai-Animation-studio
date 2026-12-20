@@ -742,3 +742,8 @@ Each layered-character `face_cues` item now supports `opacity` (0–1, default 1
 ### Timed procedural eye blinks
 
 The layered-character request accepts `blink_cues` for separated eye artwork layers marked with `pose_role: "eyes"`. Each cue specifies `layer`, `start_time`, `end_time`, optional `closed_scale` (0.01–0.5, default 0.08) and `easing` (`linear` or `ease_in_out`). The compositor vertically compresses only the named eye artwork toward its configured pivot and restores its authored scale by the end of the cue. Blink cues for the same layer cannot overlap and must fit inside the animation duration. This is a 2D squash of supplied eye artwork, not eyelid generation, eye detection or automatic blink prediction.
+
+
+### Natural timed blink profiles
+
+A layered-character `blink_cues` item also accepts `hold_closed_fraction` (0–0.5, default 0). This controls the fraction of the cue interval spent at the fully closed eye scale, splitting the remaining time evenly between closing and reopening. Keep the default for a continuous symmetric blink; use a small positive fraction for a brief closed-eye hold. The value is validated and applies only to the named separated eye-art layer.

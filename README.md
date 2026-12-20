@@ -555,3 +555,46 @@ Example:
 ~~~
 
 This removes the manual six-image preparation step for a prototype character. It does not automatically identify the character's face coordinates or recolor the mouth to match the face; those details still need visual review.
+
+
+## One-call full episode production pipeline
+
+POST /api/v1/episodes/produce orchestrates the current production stages in sequence:
+
+1. Create the episode plan from the brief.
+2. Generate canonical character reference sheets and reusable location backgrounds with ComfyUI.
+3. Automatically extract transparent character cutouts using the optional local rembg package.
+4. Render each shot from its location plate and character cutouts with the current 2D compositor.
+5. Generate narrator and character speech plus story-specific sound effects with ElevenLabs, then mix them.
+6. Assemble the ordered shot clips, soundtrack and SRT captions into the final MP4.
+
+The endpoint requires the same ComfyUI API workflow settings as the image-generation endpoint, a narrator voice ID, and one ElevenLabs voice ID for every character that has dialogue. It requires FFmpeg and the optional background-removal dependency:
+
+~~~bash
+pip install "rembg[cpu]"
+~~~
+
+Example request shape:
+
+~~~json
+{
+  "episode": {
+    "brief": "A curious young inventor discovers a tiny robot in an abandoned workshop and helps it find its way home.",
+    "target_duration_seconds": 60,
+    "language": "en",
+    "visual_style": "expressive stylized 2D cartoon"
+  },
+  "workflow": {},
+  "positive_node_id": "6",
+  "negative_node_id": "7",
+  "narrator_voice_id": "YOUR_NARRATOR_VOICE_ID",
+  "voice_assignments": {
+    "inventor": "YOUR_INVENTOR_VOICE_ID",
+    "robot": "YOUR_ROBOT_VOICE_ID"
+  }
+}
+~~~
+
+Replace the empty workflow with an exported ComfyUI API-format workflow and use the actual prompt node IDs from that workflow. The API returns the final MP4 URL, subtitle URL, production counts and the generated plan.
+
+Current limitations: the generated character model sheet is used as the source for automatic background removal, so cutout quality can vary and may require review. The current compositor animates whole-character cutouts with simple procedural body motion; it does not yet automatically rig limbs or composite per-character viseme/expression overlays into every shot. This is an integrated first-pass pipeline, not yet a fully polished autonomous animation studio. No music is added.

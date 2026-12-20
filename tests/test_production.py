@@ -1,5 +1,5 @@
 from app.models.production import EpisodePlan, EpisodeRequest, ShotPlan
-from app.services.production_agent import EpisodeProductionAgent
+from app.services.production_agent import EpisodeProductionAgent, normalize_plan
 from app.services.provider_registry import get_capability_report
 
 
@@ -21,6 +21,63 @@ def test_shot_plan_has_safe_defaults():
     assert shot.dialogue == []
     assert shot.audio_cues == []
     assert shot.duration_hint_seconds == 5
+
+
+def test_normalize_plan_accepts_common_llm_field_variants():
+    request = EpisodeRequest(
+        brief="A girl discovers a secret door in a forest and meets a tiny fox.",
+        target_duration_seconds=60,
+        language="en",
+        visual_style="expressive 2D cartoon",
+    )
+    raw = {
+        "episode_title": "The Hidden Door",
+        "summary": "A girl discovers a magical world.",
+        "characters": [
+            {
+                "character_id": "lina",
+                "character_name": "Lina",
+                "appearance": "A young girl with a red coat, dark braid and green eyes.",
+                "voice": "Bright curious young voice",
+            },
+            {
+                "id": "fox",
+                "name": "Pip",
+                "visual_description": "A tiny orange fox with a blue scarf and oversized ears.",
+            },
+        ],
+        "shots": [
+            {
+                "shot_number": 1,
+                "setting": "Moonlit forest",
+                "visual_description": "Lina notices a glowing door between two ancient trees.",
+                "action": "She steps closer and reaches toward the handle.",
+                "camera_direction": "Wide shot, then close-up on her hand.",
+                "characters": ["lina"],
+                "dialogue": [{"speaker": "lina", "line": "Who is there?"}],
+                "subtitles": ["Who is there?"],
+                "sound_design": ["Forest night ambience", "A magical chime sound effect"],
+                "duration_seconds": 6,
+            }
+        ],
+    }
+
+    plan = EpisodePlan.model_validate(normalize_plan(raw, request))
+    assert plan.title == "The Hidden Door"
+    assert len(plan.characters) == 2
+    assert plan.shots[0].id == "shot-01"
+    assert plan.shots[0].dialogue[0].character_id == "lina"
+    assert plan.shots[0].captions[0].text == "Who is there?"
+    assert {cue.kind for cue in plan.shots[0].audio_cues} == {"ambience", "sfx"}
+
+
+def test_normalize_plan_supplies_safe_values_for_sparse_output():
+    request = EpisodeRequest(brief="A robot learns how to make a friend.", target_duration_seconds=30)
+    plan = EpisodePlan.model_validate(normalize_plan({"title": "A New Friend", "shots": [{}]}, request))
+    assert plan.title == "A New Friend"
+    assert len(plan.characters) == 1
+    assert len(plan.shots) == 1
+    assert plan.shots[0].visual_prompt
 
 
 def test_capability_report_is_explicit_about_unconfigured_services():

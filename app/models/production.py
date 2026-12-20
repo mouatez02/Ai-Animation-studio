@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class EpisodeRequest(BaseModel):
@@ -35,7 +35,16 @@ class AudioCue(BaseModel):
     kind: Literal["sfx"]
     description: str = Field(min_length=3, max_length=500)
     start_hint_seconds: float = Field(default=0, ge=0)
-    duration_hint_seconds: float = Field(default=2, gt=0)
+    duration_hint_seconds: float = Field(default=2, gt=0, le=22)
+    volume: float = Field(default=0.8, ge=0, le=2, description="Relative sound-effect gain in the final episode mix.")
+    fade_in_seconds: float = Field(default=0, ge=0, le=10)
+    fade_out_seconds: float = Field(default=0, ge=0, le=10)
+
+    @model_validator(mode="after")
+    def validate_fades_fit_effect(self):
+        if self.fade_in_seconds + self.fade_out_seconds > self.duration_hint_seconds:
+            raise ValueError("Sound-effect fade durations cannot exceed its duration.")
+        return self
 
 
 

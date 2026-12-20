@@ -50,6 +50,7 @@ async def produce_episode_audio(
         duration_seconds=float(plan.target_duration_seconds),
         tracks=mix_tracks,
         normalize=normalize,
+        duck_music_under_speech=duck_music_under_speech and background_music_url is not None,
     ))
     return {
         "title": plan.title,
@@ -69,6 +70,8 @@ async def produce_episode_audio_with_lipsync(
     max_effects: int = 60,
     prompt_influence: float = 0.5,
     normalize: bool = True,
+    background_music_url: str | None = None,
+    duck_music_under_speech: bool = True,
 ) -> dict:
     """Synthesize dialogue with aligned visemes and return cues on episode timeline."""
     from app.models.viseme_assets import VisemeAssetRequest
@@ -143,6 +146,13 @@ async def produce_episode_audio_with_lipsync(
         "volume": 0.8,
         "track_type": "sfx",
     } for item in sfx_tracks)
+    if background_music_url:
+        mix_tracks.append({
+            "audio_url": background_music_url,
+            "start_seconds": 0,
+            "volume": 0.65,
+            "track_type": "music",
+        })
     if not mix_tracks:
         raise ValueError("The episode plan contains no voice or sound-effect tracks.")
 

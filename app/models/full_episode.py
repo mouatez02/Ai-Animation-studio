@@ -45,6 +45,7 @@ class FullEpisodeProductionResponse(BaseModel):
     audio_url: str
     voice_track_count: int
     sound_effect_count: int
+    music_included: bool = False
     video_url: str
     subtitle_url: str
     duration_seconds: float

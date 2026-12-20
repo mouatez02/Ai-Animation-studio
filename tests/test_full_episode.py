@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.models.episode_assets import EpisodeAssetGenerationResponse
 from app.models.full_episode import FullEpisodeProductionRequest
 from app.models.production import EpisodePlan, EpisodeRequest
 from app.services import full_episode
@@ -46,20 +47,31 @@ def _plan():
 
 
 def _assets():
-    return SimpleNamespace(
-        failures=[],
+    return EpisodeAssetGenerationResponse(
+        episode_title="The Helpful Robot",
         generated_count=2,
+        shot_assets=[],
         generated_assets=[
-            SimpleNamespace(
-                asset_id="character-robot",
-                kind="character",
-                file_url="/media/assets/robot.png",
-            ),
-            SimpleNamespace(
-                asset_id="location-street",
-                kind="location",
-                file_url="/media/assets/street.png",
-            ),
+            {
+                "asset_id": "character-robot",
+                "name": "Robot",
+                "kind": "character",
+                "prompt_id": "prompt-robot",
+                "file_url": "/media/assets/robot.png",
+                "preview_url": "/media/assets/robot-preview.png",
+                "width": 1024,
+                "height": 1024,
+            },
+            {
+                "asset_id": "location-street",
+                "name": "Street",
+                "kind": "location",
+                "prompt_id": "prompt-street",
+                "file_url": "/media/assets/street.png",
+                "preview_url": "/media/assets/street-preview.png",
+                "width": 1280,
+                "height": 720,
+            },
         ],
     )
 

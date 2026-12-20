@@ -78,7 +78,7 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
     if audio_path:
         command.extend(["-i", str(audio_path)])
 
-    if any(shot.transition_after_seconds for shot in request.shots):
+    has_transitions = any(shot.transition_after_seconds for shot in request.shots)\n    if has_transitions:
         filters = []
         for index in range(len(shot_paths)):
             filters.append(
@@ -133,7 +133,7 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
         "-t", f"{duration:.3f}",
     ])
     if audio_path:
-        audio_input_index = len(shot_paths) if any(shot.transition_after_seconds for shot in request.shots) else 1
+        audio_input_index = len(shot_paths) if has_transitions else 1
         command.extend(["-map", f"{audio_input_index}:a:0", "-c:a", "aac", "-b:a", "192k", "-shortest"])
     else:
         command.append("-an")

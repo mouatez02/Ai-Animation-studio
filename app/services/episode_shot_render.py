@@ -73,6 +73,29 @@ def _position_face_cues(request, shot, width: int, height: int, cues):
     return adjusted
 
 
+def _expression_cues_for_shot(shot, character_ids, duration: float, face_positions: dict):
+    """Build one static eye/brow overlay cue for each non-neutral acting expression."""
+    cues = []
+    visible = set(character_ids)
+    for acting in shot.acting_cues:
+        if acting.expression == "neutral" or acting.character_id not in visible:
+            continue
+        asset = generate_expression_asset(ExpressionAssetRequest(
+            character_id=acting.character_id,
+            expression=acting.expression,
+        ))
+        position = face_positions.get(acting.character_id, {})
+        cues.append(ShotFaceOverlayCue(
+            image_name=asset["image_name"],
+            start_time=0,
+            end_time=duration,
+            x=float(position.get("x", 0)),
+            y=float(position.get("y", -100)) - 55,
+            z_index=int(position.get("z_index", 50)) - 10,
+        ))
+    return cues
+
+
 def _shot_durations(plan):
     return normalized_shot_durations(plan)
 
@@ -140,22 +163,9 @@ def render_episode_shots(request: EpisodeShotRenderRequest) -> EpisodeShotRender
             ))
 
         shot_face_cues = request.face_cues_by_shot.get(shot.id, []) + mapped_face_cues.get(shot.id, [])
-        for acting in shot.acting_cues:
-            if acting.expression == "neutral" or acting.character_id not in character_ids:
-                continue
-            expression_asset = generate_expression_asset(ExpressionAssetRequest(
-                character_id=acting.character_id,
-                expression=acting.expression,
-            ))
-            face_position = request.character_face_positions.get(acting.character_id, {})
-            shot_face_cues.append(ShotFaceOverlayCue(
-                image_name=expression_asset["image_name"],
-                start_time=0,
-                end_time=duration,
-                x=float(face_position.get("x", 0)),
-                y=float(face_position.get("y", -100)) - 55,
-                z_index=int(face_position.get("z_index", 50)) - 10,
-            ))
+        shot_face_cues.extend(_expression_cues_for_shot(
+            shot, character_ids, duration, request.character_face_positions
+        ))
         shot_face_cues = _position_face_cues(request, shot, request.width, request.height, shot_face_cues)
         if any(cue.end_time > duration for cue in shot_face_cues):
             failures.append(f"{shot.id}: facial overlay cue extends beyond normalized shot duration")

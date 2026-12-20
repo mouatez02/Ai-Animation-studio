@@ -14,8 +14,8 @@ The user provides a story, script or episode brief. The agent is responsible for
 - `POST /api/v1/episodes/assets` builds reusable character, location and shot asset prompts. This is planning, not image generation.
 - `POST /api/v1/episodes/assets/upload` validates and normalizes PNG, JPEG and WEBP uploads into PNG assets.
 - `POST /api/v1/episodes/speech` sends one text line to ElevenLabs and saves the returned MP3 under `media/audio`.
-- `POST /api/v1/episodes/speech/batch` synthesizes every dialogue line in an EpisodePlan using a stable voice ID mapped to each character ID. It preserves shot/dialogue order and timing hints in the response, with up to three concurrent synthesis requests.
-- Batch speech returns separate audio tracks; it does not yet mix them into a single episode soundtrack or automatically align mouth shapes to audio.
+- `POST /api/v1/episodes/speech/batch` synthesizes shot narration and character dialogue in one batch. A single stable `narrator_voice_id` is reused across the whole episode, while each speaking character uses its own stable voice ID from `voice_assignments`. It preserves shot/line order and timing hints, with up to three concurrent synthesis requests.
+- Batch speech returns separate narration and dialogue audio tracks; it does not yet mix them into a single episode soundtrack or automatically align mouth shapes to audio.
 - Configure `ELEVENLABS_API_KEY` in local `.env`. Never commit or share the key. The endpoint uses the key only on the server.
 - Default speech model is `eleven_multilingual_v2`; voice and language availability depend on the ElevenLabs account and selected voice.
 - `POST /api/v1/episodes/animate-still` creates camera motion from still images (`slow_zoom`, `pan_left`, `pan_right`, `ken_burns`).
@@ -78,6 +78,7 @@ Send `POST /api/v1/episodes/speech/batch` with the complete `EpisodePlan` return
       }
     ]
   },
+  "narrator_voice_id": "ONE_STABLE_NARRATOR_VOICE_ID",
   "voice_assignments": {
     "lina": "ELEVENLABS_VOICE_ID_FOR_LINA",
     "pip": "ELEVENLABS_VOICE_ID_FOR_PIP"
@@ -85,7 +86,7 @@ Send `POST /api/v1/episodes/speech/batch` with the complete `EpisodePlan` return
 }
 ```
 
-The response contains one audio track per dialogue line, including its character ID, shot ID, original order, timing hint and media URL. Assignments are required for every character who speaks in the plan.
+The response contains one audio track for each narration or dialogue segment, including its track type, character ID (for dialogue), shot ID, original order, timing hint and media URL. A narrator voice ID is required when any shot has narration; character voice assignments are required for every character who speaks.
 
 ## Requirements and run
 

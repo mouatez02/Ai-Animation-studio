@@ -3,7 +3,7 @@ import httpx
 from app.core.config import get_settings
 from app.models.schemas import AnimationSpec, Character, Scene
 
-SYSTEM = '''Return JSON only: {title,width,height,fps,duration_seconds,scenes}. Each scene has caption, background (hex), character {name,x,shirt_color,emotion}. Use 720x1280, 20 fps, 1-5 scenes. emotion is happy, neutral or surprised. Create a simple 2D cartoon storyboard. No code.'''
+SYSTEM = '''Return JSON only: {title,width,height,fps,duration_seconds,scenes}. Each scene has narration (spoken text, may be empty), caption, background (hex), character {name,x,shirt_color,emotion}. Use 720x1280, 20 fps, 1-5 scenes. emotion is happy, neutral or surprised. Create a simple 2D cartoon storyboard. No code.'''
 
 class AnimationAgent:
     async def create(self, prompt: str, duration: int) -> AnimationSpec:
@@ -26,10 +26,10 @@ class AnimationAgent:
     @staticmethod
     def fallback(prompt: str, duration: int) -> AnimationSpec:
         return AnimationSpec(title='First story', duration_seconds=duration, scenes=[
-            Scene(caption=prompt[:65], background='#DCEAF7', character=Character()),
-            Scene(caption='The story continues', background='#F7E6D5', character=Character(x=.68, emotion='surprised'))])
+            Scene(narration=prompt, caption=prompt[:65], background='#DCEAF7', character=Character()),
+            Scene(narration='The story continues.', caption='The story continues', background='#F7E6D5', character=Character(x=.68, emotion='surprised'))])
 
 def demo_spec() -> AnimationSpec:
     return AnimationSpec(title='Milo says hello', duration_seconds=4, scenes=[
-        Scene(caption='Hello, world!', background='#DCEAF7'),
-        Scene(caption='Let us create!', background='#F7E6D5', character=Character(x=.65))])
+        Scene(narration='Hello! Welcome to my little world.', caption='Hello, world!', background='#DCEAF7'),
+        Scene(narration='Let us create something wonderful.', caption='Let us create!', background='#F7E6D5', character=Character(x=.65))])

@@ -85,6 +85,22 @@ class CharacterInteractionCue(BaseModel):
         return self
 
 
+class CharacterFacingCue(BaseModel):
+    """Temporarily orient one root character toward another root character."""
+    character: str = Field(min_length=1, max_length=80)
+    target: str = Field(min_length=1, max_length=80)
+    start_time: float = Field(ge=0, le=30)
+    end_time: float = Field(gt=0, le=30)
+
+    @model_validator(mode="after")
+    def validate_facing_cue(self):
+        if self.character == self.target:
+            raise ValueError("A character cannot face itself.")
+        if self.end_time <= self.start_time:
+            raise ValueError("Facing cue end_time must be greater than start_time.")
+        return self
+
+
 class LayeredCharacterRequest(BaseModel):
     duration_seconds: float = Field(default=5, ge=1, le=30)
     fps: int = Field(default=24, ge=12, le=30)
@@ -92,6 +108,7 @@ class LayeredCharacterRequest(BaseModel):
     layers: list[CharacterLayer] = Field(min_length=1, max_length=20)
     face_cues: list[FaceOverlayCue] = Field(default_factory=list, max_length=300)
     interaction_cues: list[CharacterInteractionCue] = Field(default_factory=list, max_length=100)
+    facing_cues: list[CharacterFacingCue] = Field(default_factory=list, max_length=100)
 
     @model_validator(mode="after")
     def validate_timeline(self):
@@ -118,6 +135,18 @@ class LayeredCharacterRequest(BaseModel):
                 raise ValueError("Pose keyframe time cannot exceed duration_seconds.")
             if "/" in layer.image_name or "\\" in layer.image_name or layer.image_name in {".", ".."}:
                 raise ValueError("image_name must be a filename inside the assets directory.")
+        for cue in self.facing_cues:
+            if cue.end_time > self.duration_seconds:
+                raise ValueError("Character facing cue cannot exceed duration_seconds.")
+            for name in (cue.character, cue.target):
+                if name not in by_name:
+                    raise ValueError(f"Unknown facing cue character: {name}")
+                if by_name[name].parent_layer is not None:
+                    raise ValueError("Facing cue characters must be root character layers.")
+        for index, cue in enumerate(self.facing_cues):
+            for other in self.facing_cues[index + 1:]:
+                if cue.character == other.character and max(cue.start_time, other.start_time) < min(cue.end_time, other.end_time):
+                    raise ValueError("Facing cues for the same character cannot overlap.")
         for cue in self.interaction_cues:
             if cue.end_time > self.duration_seconds:
                 raise ValueError("Character interaction cue cannot exceed duration_seconds.")

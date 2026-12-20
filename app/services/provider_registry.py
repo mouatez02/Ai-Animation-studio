@@ -34,7 +34,8 @@ def _cap(provider: str, state: str, detail: str) -> ProviderCapability:
 
 def get_capability_report() -> CapabilityReport:
     cfg = get_settings()
-    has_llm = bool(cfg.llm_base_url and cfg.llm_api_key and cfg.llm_model)
+    api_key = cfg.gemini_api_key or cfg.llm_api_key
+    has_llm = bool(cfg.llm_base_url and api_key and cfg.llm_model)
     piper_path = Path(cfg.piper_executable)
     piper_installed = piper_path.is_file() or shutil.which(cfg.piper_executable) is not None
     piper_ready = piper_installed and bool(cfg.piper_voice_model) and Path(cfg.piper_voice_model).is_file()
@@ -42,7 +43,7 @@ def get_capability_report() -> CapabilityReport:
 
     steps: list[str] = []
     if not has_llm:
-        steps.append("Configure LLM_BASE_URL, LLM_API_KEY and LLM_MODEL for full episode planning.")
+        steps.append("Configure LLM_BASE_URL, GEMINI_API_KEY (or LLM_API_KEY) and LLM_MODEL for full episode planning.")
     steps.append("Choose and configure an image-generation provider before character and environment assets can be generated.")
     if not piper_ready:
         steps.append("Install Piper and set PIPER_VOICE_MODEL to a compatible downloaded voice model to enable local speech synthesis.")

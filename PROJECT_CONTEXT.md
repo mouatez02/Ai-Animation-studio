@@ -142,3 +142,9 @@ This file is the persistent project handoff. Treat live repository state and CI 
 
 - Active work: strengthen pre-render shot composition QC so every staged character must have a safe, readable, non-empty cutout. Missing mappings/files, unsafe paths, unreadable images and fully transparent images are reported as failures rather than silently skipped.
 - Severe frame clipping remains a failure. Moderate clipping and heavy overlap remain advisory because intentional interaction can overlap.
+
+
+## 13. Subtitle continuity QC
+
+- Adds reporting for overlapping subtitle cues and subtitle cues whose start timestamps move backwards relative to the preceding cue.
+- Overlaps are informational because simultaneous captions may be intentional. Out-of-order cues fail subtitle timing QC to catch timeline ordering mistakes.

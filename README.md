@@ -859,3 +859,6 @@ When an SRT subtitle file is supplied to final render QC, cue timestamp lines ar
 ### Shot composition integrity checks
 
 The pre-render shot composition QC verifies that every staged character has a safe, readable, non-empty transparent cutout before estimating its visible alpha bounds in frame. Missing, unsafe, unreadable and fully transparent cutouts now fail the check instead of being silently skipped. Severe frame clipping fails QC; moderate clipping and heavy character overlap remain warnings because overlap may be intentional in acted scenes.
+
+
+Subtitle QC also reports overlapping cues and cues whose start times are out of sequence. Overlaps are surfaced for editorial review because simultaneous captions can be intentional; out-of-order cue timing fails the subtitle timing gate.

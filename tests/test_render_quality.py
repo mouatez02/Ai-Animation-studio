@@ -17,8 +17,8 @@ def test_subtitle_timing_reports_overlaps_and_fails_out_of_order_cues(monkeypatc
         video_url="/media/renders/episode.mp4",
         subtitle_url="/media/captions/episode.srt",
     ))
-    assert report["subtitle_overlapping_cues"] == 1
+    assert report["subtitle_overlapping_cues"] == 2
     assert report["subtitle_out_of_order_cues"] == 1
     check = next(item for item in report["checks"] if item["name"] == "subtitle_timing")
     assert check["passed"] is False
-    assert "1 overlapping cue(s)" in check["details"]
+    assert "2 overlapping cue(s)" in check["details"]

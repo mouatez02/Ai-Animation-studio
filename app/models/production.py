@@ -1,11 +1,13 @@
 from typing import Literal
 from pydantic import BaseModel, Field
 
+
 class EpisodeRequest(BaseModel):
     brief: str = Field(min_length=20, max_length=12000)
     target_duration_seconds: int = Field(default=60, ge=15, le=600)
     language: str = Field(default="en", min_length=2, max_length=12)
     visual_style: str = Field(default="stylized 2D cartoon", max_length=160)
+
 
 class CharacterBible(BaseModel):
     id: str = Field(min_length=1, max_length=40)
@@ -15,22 +17,26 @@ class CharacterBible(BaseModel):
     voice_profile: str = Field(default="", max_length=500)
     personality: str = Field(default="", max_length=500)
 
+
 class DialogueLine(BaseModel):
     character_id: str = Field(min_length=1, max_length=40)
     text: str = Field(min_length=1, max_length=1600)
     delivery: str = Field(default="natural", max_length=120)
     start_hint_seconds: float = Field(default=0, ge=0)
 
+
 class CaptionCue(BaseModel):
     text: str = Field(min_length=1, max_length=300)
     start_hint_seconds: float = Field(default=0, ge=0)
     end_hint_seconds: float = Field(default=1, gt=0)
+
 
 class AudioCue(BaseModel):
     kind: Literal["sfx", "music", "ambience"]
     description: str = Field(min_length=3, max_length=500)
     start_hint_seconds: float = Field(default=0, ge=0)
     duration_hint_seconds: float = Field(default=2, gt=0)
+
 
 class ShotPlan(BaseModel):
     id: str
@@ -39,10 +45,13 @@ class ShotPlan(BaseModel):
     action: str = Field(default="", max_length=1000)
     camera: str = Field(default="medium shot", max_length=300)
     character_ids: list[str] = Field(default_factory=list, max_length=12)
+    narration: str = Field(default="", max_length=1600)
+    narration_start_hint_seconds: float = Field(default=0, ge=0)
     dialogue: list[DialogueLine] = Field(default_factory=list, max_length=30)
     captions: list[CaptionCue] = Field(default_factory=list, max_length=40)
     audio_cues: list[AudioCue] = Field(default_factory=list, max_length=30)
     duration_hint_seconds: float = Field(default=5, gt=0, le=60)
+
 
 class EpisodePlan(BaseModel):
     title: str = Field(min_length=1, max_length=160)

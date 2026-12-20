@@ -3,8 +3,34 @@ import json
 import shutil
 import subprocess
 
+from PIL import Image, ImageStat
+
 from app.core.config import get_settings
 from app.models.render_quality import RenderQualityRequest
+
+
+def _sample_black_frames(ffmpeg: str, video_path, sample_fps: float, threshold: int) -> tuple[int, int]:
+    width, height = 64, 36
+    command = [
+        ffmpeg, "-v", "error", "-i", str(video_path), "-vf",
+        f"fps={sample_fps},scale={width}:{height}:flags=area",
+        "-frames:v", "120", "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+    ]
+    result = subprocess.run(command, capture_output=True, check=False)
+    if result.returncode != 0:
+        message = result.stderr.decode(errors="replace")[-1000:]
+        raise RuntimeError(f"FFmpeg could not sample video frames: {message}")
+    frame_size = width * height * 3
+    if len(result.stdout) % frame_size:
+        raise RuntimeError("FFmpeg returned incomplete sampled frame data.")
+    frame_count = len(result.stdout) // frame_size
+    black_count = 0
+    for index in range(frame_count):
+        start = index * frame_size
+        frame = Image.frombytes("RGB", (width, height), result.stdout[start:start + frame_size])
+        if ImageStat.Stat(frame.convert("L")).mean[0] <= threshold:
+            black_count += 1
+    return frame_count, black_count
 
 
 def inspect_render(request: RenderQualityRequest) -> dict:
@@ -25,8 +51,9 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         subtitle_present = subtitle_path.is_file()
 
     ffprobe = shutil.which("ffprobe")
-    if not ffprobe:
-        raise RuntimeError("FFprobe was not found. Install FFmpeg (including FFprobe) and add it to PATH.")
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffprobe or not ffmpeg:
+        raise RuntimeError("FFmpeg and FFprobe are required for render quality inspection.")
 
     command = [
         ffprobe, "-v", "error", "-show_entries",
@@ -56,9 +83,21 @@ def inspect_render(request: RenderQualityRequest) -> dict:
     except (ValueError, ZeroDivisionError):
         fps = 0.0
 
+    sampled_frames, black_frames = (0, 0)
+    if has_video:
+        sampled_frames, black_frames = _sample_black_frames(
+            ffmpeg, video_path, request.sample_fps, request.black_luma_threshold
+        )
+    black_ratio = black_frames / sampled_frames if sampled_frames else 0.0
+
     checks = [
         {"name": "video_stream", "passed": has_video, "details": "Video stream detected." if has_video else "No video stream found."},
         {"name": "audio_stream", "passed": has_audio, "details": "Audio stream detected." if has_audio else "No audio stream found."},
+        {
+            "name": "black_frames",
+            "passed": sampled_frames > 0 and black_ratio <= request.max_black_frame_ratio,
+            "details": f"{black_frames} of {sampled_frames} sampled frames were near-black ({black_ratio:.1%}); allowed maximum {request.max_black_frame_ratio:.1%}.",
+        },
     ]
     if request.expected_duration_seconds is not None:
         delta = abs(duration - request.expected_duration_seconds)
@@ -91,5 +130,8 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         "has_video": has_video,
         "has_audio": has_audio,
         "subtitle_present": subtitle_present,
+        "sampled_frames": sampled_frames,
+        "black_frames": black_frames,
+        "black_frame_ratio": round(black_ratio, 4),
         "checks": checks,
     }

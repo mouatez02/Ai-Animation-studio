@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from app.models.production import EpisodeRequest, EpisodePlan
 from app.models.assets import EpisodeAssetPack
 from app.models.character_animation import LayeredCharacterRequest
-from app.models.speech import SpeechRequest, SpeechResponse, EpisodeSpeechRequest, EpisodeSpeechResponse, AudioMixRequest, AudioMixResponse
+from app.models.speech import SpeechRequest, SpeechResponse, EpisodeSpeechRequest, EpisodeSpeechResponse, AudioMixRequest, AudioMixResponse, VideoAudioMuxRequest, VideoAudioMuxResponse
 from app.models.schemas import RenderRequest, RenderResponse
 from app.models.capabilities import CapabilityReport
 from app.services.asset_planner import build_asset_pack
@@ -11,7 +11,7 @@ from app.services.asset_processor import prepare_image_asset
 from app.services.animation_engine import render_image_motion
 from app.services.character_animation import render_layered_character
 from app.services.speech import synthesize_with_elevenlabs, synthesize_episode_dialogue
-from app.services.audio_mixer import mix_episode_audio
+from app.services.audio_mixer import mix_episode_audio, mux_video_with_audio
 from app.services.production_agent import EpisodeProductionAgent
 from app.services.agent import AnimationAgent, demo_spec
 from app.services.renderer import render_video
@@ -148,6 +148,17 @@ def render_demo():
 def mix_episode_soundtrack(request: AudioMixRequest):
     try:
         return mix_episode_audio(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+
+@router.post("/episodes/audio/mux", response_model=VideoAudioMuxResponse)
+def mux_episode_video_audio(request: VideoAudioMuxRequest):
+    try:
+        return mux_video_with_audio(request.video_url, request.audio_url, request.title)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:

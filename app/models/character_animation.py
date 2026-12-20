@@ -9,6 +9,7 @@ class LayerKeyframe(BaseModel):
     y: float = Field(default=0, ge=-360, le=360)
     rotation: float = Field(default=0, ge=-180, le=180)
     scale: float = Field(default=1, ge=0.1, le=3)
+    easing: Literal["linear", "ease_in_out"] = "linear"
 
 
 class CharacterLayer(BaseModel):

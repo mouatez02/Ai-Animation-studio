@@ -402,3 +402,25 @@ Once a location background and transparent character cutouts are available in `m
 ```
 
 The background may be opaque; each character image must contain real transparency. The endpoint rejects opaque character images rather than placing a rectangular image over the scene. Use `/episodes/assets/remove-background` first when needed. This is an initial 2D shot compositor: it supports placement, simple procedural motion and camera movement, but it does not yet infer poses, animate individual limbs, generate lip-sync, or automatically choose composition coordinates from the shot prompt.
+
+
+## Automatic episode shot rendering
+
+After generating the episode asset pack and creating transparent character cutouts with `/episodes/assets/remove-background`, call `POST /api/v1/episodes/shots/render-all`. Pass the complete episode plan and asset-pack response, plus a mapping from character asset IDs to transparent cutout filenames. The service matches each shot to its location background, stages its characters, applies basic motion/camera keyword rules, and renders ordered silent MP4 clips. It reports individual shot failures without discarding successful clips.
+
+Example request shape (replace abbreviated objects with the complete API responses):
+
+```json
+{
+  "plan": { "title": "The First Meeting", "target_duration_seconds": 30, "visual_style": "stylized 2D cartoon", "characters": [], "shots": [] },
+  "assets": { "episode_title": "The First Meeting", "generated_assets": [], "shot_assets": [], "generated_count": 0 },
+  "character_cutouts": {
+    "character-lina": "lina-cutout-1234567890.png"
+  },
+  "fps": 24,
+  "width": 1280,
+  "height": 720
+}
+```
+
+Current limitations: character placement is evenly spaced by default, motion and camera selection use simple keyword rules, and the compositor does not yet infer detailed blocking, articulated poses, facial expressions or lip-sync. Shots without a supplied transparent cutout can still render their available background and characters, with a note explaining the missing cutout.

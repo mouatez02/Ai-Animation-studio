@@ -85,8 +85,8 @@ def analyze_lip_sync(request: LipSyncRequest) -> dict:
                 cues.append({
                     "kind": "mouth",
                     "image_name": request.open_mouth_image if state else request.closed_mouth_image,
-                    "start_time": round(start_seconds, 3),
-                    "end_time": round(end_seconds, 3),
+                    "start_time": round(request.start_offset_seconds + start_seconds, 3),
+                    "end_time": round(request.start_offset_seconds + end_seconds, 3),
                     "x": request.x,
                     "y": request.y,
                     "z_index": request.z_index,
@@ -98,12 +98,13 @@ def analyze_lip_sync(request: LipSyncRequest) -> dict:
             if index < len(active):
                 state = active[index]
     if cues:
-        cues[-1]["end_time"] = round(duration, 3)
+        cues[-1]["end_time"] = round(request.start_offset_seconds + duration, 3)
 
 
     return {
         "audio_url": request.audio_url,
         "duration_seconds": round(duration, 3),
+        "timeline_offset_seconds": request.start_offset_seconds,
         "cue_count": len(cues),
         "method": "audio-energy mouth-open/closed estimation",
         "cues": cues,

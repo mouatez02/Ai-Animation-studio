@@ -1,0 +1,164 @@
+from types import SimpleNamespace
+
+import pytest
+
+from app.models.full_episode import FullEpisodeProductionRequest
+from app.models.production import EpisodeRequest
+from app.services import full_episode
+
+
+def _request():
+    return FullEpisodeProductionRequest(
+        episode=EpisodeRequest(
+            brief="A curious robot helps a lost child find the way home.",
+            target_duration_seconds=15,
+            language="en",
+        ),
+        workflow={"1": {"class_type": "CheckpointLoaderSimple", "inputs": {}}},
+        positive_node_id="2",
+        narrator_voice_id="narrator-voice",
+        voice_assignments={"robot": "robot-voice"},
+    )
+
+
+def _plan():
+    return SimpleNamespace(
+        title="The Helpful Robot",
+        shots=[SimpleNamespace(id="shot-1", captions=[])],
+    )
+
+
+def _assets():
+    return SimpleNamespace(
+        failures=[],
+        generated_count=2,
+        generated_assets=[
+            SimpleNamespace(
+                asset_id="character-robot",
+                kind="character",
+                file_url="/media/assets/robot.png",
+            ),
+            SimpleNamespace(
+                asset_id="location-street",
+                kind="location",
+                file_url="/media/assets/street.png",
+            ),
+        ],
+    )
+
+
+@pytest.mark.asyncio
+async def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch):
+    calls = []
+    plan = _plan()
+    assets = _assets()
+    audio = {
+        "audio_url": "/media/audio/episode.mp3",
+        "voice_track_count": 2,
+        "sound_effect_count": 3,
+        "character_lip_sync_cues": {"robot": []},
+    }
+    shot = SimpleNamespace(
+        shot_id="shot-1",
+        video_url="/media/renders/shot-1.mp4",
+        duration_seconds=15,
+    )
+
+    async def plan_episode(_episode):
+        calls.append("plan")
+        return plan
+
+    async def generate_assets(_request):
+        calls.append("assets")
+        return assets
+
+    def remove_background(name):
+        calls.append(("cutout", name))
+        return {"file_url": "/media/assets/robot-cutout.png"}
+
+    def visual_qc(*_args):
+        calls.append("visual_qc")
+        return {"passed": True, "failures": []}
+
+    def composition_qc(*_args):
+        calls.append("composition_qc")
+        return {"passed": True, "failures": []}
+
+    async def produce_audio(*_args, **_kwargs):
+        calls.append("audio")
+        return audio
+
+    def render_shots(_request):
+        calls.append("shots")
+        return SimpleNamespace(rendered_count=1, rendered_shots=[shot], failures=[])
+
+    def assemble(_request):
+        calls.append("assemble")
+        return {
+            "video_url": "/media/renders/final.mp4",
+            "subtitle_url": "/media/renders/final.srt",
+            "duration_seconds": 15,
+            "resolution": "1280x720",
+        }
+
+    def inspect(_request):
+        calls.append("final_qc")
+        return {"passed": True, "checks": []}
+
+    monkeypatch.setattr(full_episode.EpisodeProductionAgent, "plan", plan_episode)
+    monkeypatch.setattr(full_episode, "generate_episode_asset_pack", generate_assets)
+    monkeypatch.setattr(full_episode, "remove_image_background", remove_background)
+    monkeypatch.setattr(full_episode, "inspect_episode_visual_assets", visual_qc)
+    monkeypatch.setattr(full_episode, "inspect_shot_composition", composition_qc)
+    monkeypatch.setattr(full_episode, "produce_episode_audio_with_lipsync", produce_audio)
+    monkeypatch.setattr(full_episode, "render_episode_shots", render_shots)
+    monkeypatch.setattr(full_episode, "render_episode", assemble)
+    monkeypatch.setattr(full_episode, "inspect_render", inspect)
+
+    result = await full_episode.produce_episode(_request())
+
+    assert calls == [
+        "plan",
+        "assets",
+        ("cutout", "robot.png"),
+        "visual_qc",
+        "composition_qc",
+        "audio",
+        "shots",
+        "assemble",
+        "final_qc",
+    ]
+    assert result["video_url"] == "/media/renders/final.mp4"
+    assert result["subtitle_url"] == "/media/renders/final.srt"
+    assert result["shots_rendered"] == 1
+    assert result["sound_effect_count"] == 3
+
+
+@pytest.mark.asyncio
+async def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):
+    async def plan_episode(_episode):
+        return _plan()
+
+    async def generate_assets(_request):
+        return _assets()
+
+    monkeypatch.setattr(full_episode.EpisodeProductionAgent, "plan", plan_episode)
+    monkeypatch.setattr(full_episode, "generate_episode_asset_pack", generate_assets)
+    monkeypatch.setattr(
+        full_episode,
+        "remove_image_background",
+        lambda _name: {"file_url": "/media/assets/robot-cutout.png"},
+    )
+    monkeypatch.setattr(
+        full_episode,
+        "inspect_episode_visual_assets",
+        lambda *_args: {"passed": False, "failures": ["character cutout is invalid"]},
+    )
+
+    async def should_not_run(*_args, **_kwargs):
+        pytest.fail("Audio production must not start after visual QC failure.")
+
+    monkeypatch.setattr(full_episode, "produce_episode_audio_with_lipsync", should_not_run)
+
+    with pytest.raises(RuntimeError, match="Pre-render visual asset QC failed"):
+        await full_episode.produce_episode(_request())

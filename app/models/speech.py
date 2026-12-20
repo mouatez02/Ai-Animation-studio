@@ -39,7 +39,7 @@ class AudioMixTrack(BaseModel):
     audio_url: str = Field(pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$")
     start_seconds: float = Field(default=0, ge=0, le=3600)
     volume: float = Field(default=1, ge=0, le=2)
-    track_type: str = Field(default="dialogue", pattern=r"^(narration|dialogue|music|sfx|ambience)$")
+    track_type: str = Field(default="dialogue", pattern=r"^(narration|dialogue|sfx)$")
 
 
 class AudioMixRequest(BaseModel):

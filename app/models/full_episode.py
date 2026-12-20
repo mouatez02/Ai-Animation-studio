@@ -42,4 +42,5 @@ class FullEpisodeProductionResponse(BaseModel):
     subtitle_url: str
     duration_seconds: float
     resolution: str
+    quality_check: dict[str, Any]
     notes: list[str] = Field(default_factory=list)

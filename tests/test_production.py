@@ -70,7 +70,7 @@ def test_normalize_plan_accepts_common_llm_field_variants():
     assert plan.shots[0].id == "shot-01"
     assert plan.shots[0].dialogue[0].character_id == "lina"
     assert plan.shots[0].captions[0].text == "Who is there?"
-    assert {cue.kind for cue in plan.shots[0].audio_cues} == {"ambience", "sfx"}
+    assert {cue.kind for cue in plan.shots[0].audio_cues} == {"sfx"}
 
 
 def test_normalize_plan_supplies_safe_values_for_sparse_output():

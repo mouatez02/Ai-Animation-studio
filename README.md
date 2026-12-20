@@ -362,3 +362,42 @@ Then call `POST /api/v1/episodes/assets/remove-background` with the generated as
 ```
 
 The response contains a new transparent PNG and preview under `media/assets`. If `rembg` is not installed, the API returns a clear setup error; the core application does not force-install this large optional dependency. Inspect cutouts before using them because AI segmentation can remove fine details or leave edge artifacts.
+
+
+
+## Compose a rendered shot from generated assets
+
+Once a location background and transparent character cutouts are available in `media/assets`, call `POST /api/v1/episodes/shots/compose`. The compositor places multiple characters in z-order, applies simple idle/walk/wave motion, optionally moves the camera, and renders a silent MP4. Character coordinates are relative to the frame center; scale is relative to the original cutout size.
+
+```json
+{
+  "title": "Lina enters the forest",
+  "background_image": "forest-background.png",
+  "duration_seconds": 5,
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "camera_motion": "slow_zoom",
+  "characters": [
+    {
+      "image_name": "lina-cutout-1234567890.png",
+      "x": -180,
+      "y": 100,
+      "scale": 0.8,
+      "z_index": 1,
+      "motion": "walk",
+      "motion_strength": 0.8
+    },
+    {
+      "image_name": "pip-cutout-abcdef1234.png",
+      "x": 220,
+      "y": 150,
+      "scale": 0.45,
+      "z_index": 2,
+      "motion": "idle"
+    }
+  ]
+}
+```
+
+The background may be opaque; each character image must contain real transparency. The endpoint rejects opaque character images rather than placing a rectangular image over the scene. Use `/episodes/assets/remove-background` first when needed. This is an initial 2D shot compositor: it supports placement, simple procedural motion and camera movement, but it does not yet infer poses, animate individual limbs, generate lip-sync, or automatically choose composition coordinates from the shot prompt.

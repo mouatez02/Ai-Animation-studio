@@ -99,3 +99,20 @@ def test_episode_without_sfx_returns_empty_list():
     for shot in plan.shots:
         shot.audio_cues = []
     assert asyncio.run(sound_effects.generate_episode_sound_effects(plan)) == []
+
+
+def test_episode_sfx_scales_local_offsets_with_normalized_shot_duration(monkeypatch):
+    plan = make_plan()
+    plan.shots[0].duration_hint_seconds = 10
+    plan.shots[1].duration_hint_seconds = 10
+    plan.shots[0].audio_cues[0].start_hint_seconds = 4
+    plan.shots[1].audio_cues[0].start_hint_seconds = 2
+
+    async def fake_generate(description, *, duration_seconds, prompt_influence):
+        return Path("sfx-effect.mp3")
+
+    monkeypatch.setattr(sound_effects, "generate_sound_effect", fake_generate)
+    result = asyncio.run(sound_effects.generate_episode_sound_effects(plan))
+
+    # Each 10-second authored shot is normalized to 7.5 seconds.
+    assert [item["start_seconds"] for item in result] == [3, 9]

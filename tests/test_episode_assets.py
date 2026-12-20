@@ -58,7 +58,6 @@ def test_generate_episode_asset_pack_links_assets_to_shots(monkeypatch):
     assert len(shot.file_urls) == 2
 
 
-@pytest.mark.asyncio
 def test_generate_episode_asset_pack_keeps_partial_success(monkeypatch):
     plan = EpisodePlan(
         title="Forest meeting",

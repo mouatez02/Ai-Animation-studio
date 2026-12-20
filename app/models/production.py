@@ -61,6 +61,9 @@ class ShotPlan(BaseModel):
     visual_prompt: str = Field(min_length=10, max_length=1800)
     action: str = Field(default="", max_length=1000)
     camera: str = Field(default="medium shot", max_length=300)
+    shot_type: Literal["wide", "medium", "close_up", "extreme_close_up"] = "medium"
+    camera_motion: Literal["none", "slow_zoom", "pan_left", "pan_right"] = "none"
+    acting_cues: list[CharacterActingCue] = Field(default_factory=list, max_length=12)
     character_ids: list[str] = Field(default_factory=list, max_length=12)
     narration: str = Field(default="", max_length=1600)
     narration_start_hint_seconds: float = Field(default=0, ge=0)

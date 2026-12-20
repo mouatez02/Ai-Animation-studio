@@ -1,5 +1,4 @@
 """Pre-render integrity checks for episode visual assets (not visual identity recognition)."""
-from pathlib import Path
 import re
 
 from PIL import Image

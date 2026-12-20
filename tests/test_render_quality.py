@@ -104,3 +104,20 @@ def test_decode_error_is_reported_as_quality_failure(monkeypatch, tmp_path):
     assert report["decode_valid"] is False
     assert report["passed"] is False
     assert any(item["name"] == "full_decode" and not item["passed"] for item in report["checks"])
+
+
+def test_audio_peak_clipping_and_silence_are_reported(monkeypatch, tmp_path):
+    probe = json.dumps({"format": {"duration": "10"}, "streams": [{"codec_type": "video", "width": 1280, "height": 720, "avg_frame_rate": "24/1"}, {"codec_type": "audio"}]})
+    _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
+    original_run = render_quality.subprocess.run
+    def fake_run(command, **kwargs):
+        if "-af" in command:
+            return type("AudioResult", (), {"returncode": 0, "stderr": b"mean_volume: -12.5 dB\\nmax_volume: 0.2 dB\\nsilence_start: 4.0\\nsilence_end: 6.5 | silence_duration: 2.5\\n"})()
+        return original_run(command, **kwargs)
+    monkeypatch.setattr(render_quality.subprocess, "run", fake_run)
+    report = render_quality.inspect_render(RenderQualityRequest(video_url="/media/renders/episode.mp4"))
+    assert report["audio_peak_dbfs"] == 0.2
+    assert report["audio_mean_dbfs"] == -12.5
+    assert report["silence_segments"][0]["duration_seconds"] == 2.5
+    assert report["passed"] is False
+    assert next(item for item in report["checks"] if item["name"] == "audio_peak")["passed"] is False

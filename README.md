@@ -456,6 +456,8 @@ Example shot fields:
 
 Current renderer limitation: gaze, expression and gesture are preserved as structured direction metadata, but they are not yet visibly animated unless matching face/pose overlay artwork or separated rig layers are supplied. Facing, staging, scale, body-motion presets and camera movement are applied by the current compositor. This avoids claiming facial animation that the renderer cannot yet produce.
 
+The layered character engine supports per-layer `motion_speed` and `motion_phase` controls. These let rig authors offset left/right arms and legs during a walk cycle instead of moving every limb in sync. The walk preset now uses a continuous gait with alternating swing, small horizontal motion and body bounce; wave and idle presets also honor per-layer speed and phase. These controls improve procedural rig motion, but they do not replace a full physics-based or motion-capture animation system.
+
 
 ## Audio-driven mouth animation cues
 

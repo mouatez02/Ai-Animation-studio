@@ -346,3 +346,43 @@ def test_layer_facing_defaults_right_and_rejects_unknown_direction():
             "name": "character", "image_name": "character.png",
             "facing": "up", "keyframes": [{"time": 0}],
         }])
+
+
+
+def test_target_aware_facing_tracks_target_and_restores_authored_direction():
+    from app.services.character_animation import _resolve_facing_overrides
+    request = base_request(duration_seconds=2, layers=[
+        {"name": "hero", "image_name": "hero.png", "facing": "right", "keyframes": [{"time": 0, "x": 100}]},
+        {"name": "friend", "image_name": "friend.png", "keyframes": [{"time": 0, "x": -100}]},
+    ], facing_cues=[{"character": "hero", "target": "friend", "start_time": 0, "end_time": 1}])
+    transforms = {"hero": (100, 0, 0, 1), "friend": (-100, 0, 0, 1)}
+    images = [(layer, Image.new("RGBA", (2, 2))) for layer in request.layers]
+    assert _resolve_facing_overrides(images, transforms, request, 0.5) == {"hero": "left"}
+    assert _resolve_facing_overrides(images, transforms, request, 1) == {}
+
+
+def test_target_aware_facing_applies_to_all_descendant_rig_layers():
+    from app.services.character_animation import _resolve_facing_overrides
+    request = base_request(duration_seconds=2, layers=[
+        {"name": "hero", "image_name": "hero.png", "keyframes": [{"time": 0, "x": 80}]},
+        {"name": "torso", "image_name": "torso.png", "parent_layer": "hero", "keyframes": [{"time": 0}]},
+        {"name": "head", "image_name": "head.png", "parent_layer": "torso", "keyframes": [{"time": 0}]},
+        {"name": "other", "image_name": "other.png", "keyframes": [{"time": 0, "x": -80}]},
+    ], facing_cues=[{"character": "hero", "target": "other", "start_time": 0, "end_time": 2}])
+    transforms = {"hero": (80, 0, 0, 1), "torso": (80, 0, 0, 1), "head": (80, 0, 0, 1), "other": (-80, 0, 0, 1)}
+    images = [(layer, Image.new("RGBA", (2, 2))) for layer in request.layers]
+    assert _resolve_facing_overrides(images, transforms, request, 1) == {"hero": "left", "torso": "left", "head": "left"}
+
+
+def test_facing_cues_validate_roots_targets_and_overlapping_tracks():
+    with pytest.raises(ValueError, match="Unknown facing cue character"):
+        base_request(facing_cues=[{"character": "body", "target": "missing", "start_time": 0, "end_time": 1}])
+    with pytest.raises(ValueError, match="cannot overlap"):
+        base_request(duration_seconds=2, layers=[
+            {"name": "a", "image_name": "a.png", "keyframes": [{"time": 0}]},
+            {"name": "b", "image_name": "b.png", "keyframes": [{"time": 0}]},
+            {"name": "c", "image_name": "c.png", "keyframes": [{"time": 0}]},
+        ], facing_cues=[
+            {"character": "a", "target": "b", "start_time": 0, "end_time": 1},
+            {"character": "a", "target": "c", "start_time": 0.5, "end_time": 1.5},
+        ])

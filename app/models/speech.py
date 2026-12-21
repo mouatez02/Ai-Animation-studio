@@ -78,6 +78,10 @@ class AudioMixRequest(BaseModel):
 class AudioMixResponse(BaseModel):
     audio_url: str
     duration_seconds: float
+    measured_duration_seconds: float | None = Field(
+        default=None,
+        description="Optional FFprobe measurement of the encoded file; does not alter the requested mix duration.",
+    )
     track_count: int
     format: str = "mp3"
 

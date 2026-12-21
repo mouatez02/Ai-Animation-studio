@@ -365,3 +365,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - PR #91 addresses the raw-frame streaming process lifecycle in `render_composed_shot`: FFmpeg stderr is directed to a temporary file to avoid an undrained pipe filling during frame writes, and the process is bounded by a 1200-second timeout.
 - Timeout handling kills and reaps the child and removes partial output. A regression test covers this cleanup path.
 - A follow-up review found that a wait-only timeout did not bound a potentially blocked write to FFmpeg stdin. The watchdog now starts before frame streaming and kills the child if the full operation exceeds 1200 seconds. All three GitHub Actions test checks passed on exact PR head `14f6213a92f0657e74bd25ca725560a1351346cb`.
+
+
+## Shot-render watchdog blocked-stdin regression — 2026-12-21
+
+- Added deterministic regression coverage for the watchdog firing during raw-frame stdin delivery, rather than only timing out in the later `wait()` call.
+- The fake stdin write triggers the watchdog callback and simulates the broken pipe caused by child termination. Assertions cover kill/reap, timer cancellation, and partial MP4 cleanup.
+- Test-only change; no production render or encoding behavior changed. CI is pending for the branch and no passing result is claimed yet.

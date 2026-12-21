@@ -152,3 +152,42 @@ def test_character_staging_rejects_invalid_or_impossible_layout(count, half_widt
 
     with pytest.raises(ValueError):
         stage_character_centers(count, half_width, half_height, gap=gap)
+
+
+def test_portrait_composition_validator_accepts_safe_separated_subjects():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    subjects = {
+        "left": NormalizedRect(0.1, 0.2, 0.3, 0.6),
+        "right": NormalizedRect(0.7, 0.2, 0.9, 0.6),
+    }
+    assert validate_portrait_composition(subjects) == ()
+
+
+def test_portrait_composition_validator_reports_safe_area_and_overlap():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    subjects = {
+        "first": NormalizedRect(0.1, 0.1, 0.5, 0.5),
+        "second": NormalizedRect(0.4, 0.4, 0.8, 0.7),
+    }
+    issues = validate_portrait_composition(subjects)
+    assert "first: outside portrait safe area" in issues
+    assert "second: outside portrait safe area" in issues
+    assert "first/second: overlapping subject bounds" in issues
+
+
+def test_portrait_composition_validator_respects_custom_safe_area():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    safe = VerticalSafeArea(top=0.1, bottom=0.1, left=0.1, right=0.1)
+    assert validate_portrait_composition(
+        {"subject": NormalizedRect(0.1, 0.1, 0.9, 0.9)}, safe
+    ) == ()
+
+
+def test_portrait_composition_validator_rejects_invalid_mapping_values():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    with pytest.raises(TypeError, match="NormalizedRect"):
+        validate_portrait_composition({"subject": (0.1, 0.1, 0.9, 0.9)})

@@ -183,6 +183,6 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 ## Ownership-safe grouped-media rollback
 
 - Grouped-media publication records the device and inode of each staged file before linking it into its final destination.
-- If a later publication fails, rollback removes a destination only when it still refers to the exact inode published by the current batch. This prevents cleanup from deleting a different file if a concurrent writer replaces that destination after publication.
+- If a later publication fails, rollback compares each published destination's device/inode with the staged file identity and skips cleanup when a replacement is already visible at that check. This narrows the race window and preserves replacements observed by the check; portable Python filesystem APIs do not provide an atomic compare-and-unlink operation, so a final path-swap race remains.
 - Added a regression test that replaces an already-published destination with a concurrent writer's file before forcing a later link failure; rollback must preserve the replacement and remove only the batch's remaining temporary files.
 - Successful publication, no-overwrite semantics, generated media bytes, filenames and response URLs are unchanged.

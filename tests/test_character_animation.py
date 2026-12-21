@@ -336,7 +336,7 @@ def test_layer_facing_left_mirrors_artwork_without_moving_center_pivot():
             artwork.putpixel((x, y), (255, 0, 0, 255) if x < 10 else (0, 0, 255, 255))
     frame = _compose_character_frame([(request.layers[0], artwork)], request, 0)
     assert frame.getpixel((532, 960)) == (0, 0, 255)
-    assert frame.getpixel((547, 960)) == (255, 0, 0)
+    assert frame.getpixel((542, 960)) == (255, 0, 0)
 
 
 def test_layer_facing_defaults_right_and_rejects_unknown_direction():

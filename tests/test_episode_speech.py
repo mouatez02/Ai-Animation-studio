@@ -210,7 +210,7 @@ def test_elevenlabs_alignment_adapter_decodes_audio_and_preserves_request_option
     )
 
     assert path.read_bytes() == audio_bytes
-    assert alignment == {"character_count": 2, "duration_seconds": 0.32}
+    assert alignment == {"character_count": 2, "duration_seconds": 0.32, "aligned_text": "Hi"}
     assert captured["url"].endswith("/v1/text-to-speech/stable-voice/with-timestamps")
     assert captured["params"] == {"output_format": "mp3_44100_128"}
     assert captured["json"] == {"text": "Hi", "model_id": "eleven_multilingual_v2"}

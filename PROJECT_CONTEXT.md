@@ -234,3 +234,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Portrait defaults do not guarantee safe placement of every subtitle or subject; content-aware safe-area layout and platform-specific UI avoidance remain separate work. No audio duration or soundtrack behavior is changed.
 
 - Shot-character and face-overlay placement coordinate bounds now accommodate the portrait canvas height and width.
+
+
+## Vertical short-form safe-area geometry
+
+- PR #73 introduces reusable normalized geometry primitives for portrait-video safe areas and subject bounding-box clamping. The default safe rectangle reserves 8% at the top, 20% at the bottom and 6% on each side as conservative initial margins for platform UI and captions.
+- Insets are configurable and validated; non-finite values, inverted/empty regions and subjects too large to fit are rejected. Subject centers are clamped only when the full bounding box can remain inside the safe rectangle.
+- These values are starting templates, not guaranteed current TikTok/YouTube UI measurements. This PR supplies tested geometry primitives only; it does not yet reposition rendered characters or burn captions into the video. Those integrations require asset-bound measurements and renderer-level implementation.

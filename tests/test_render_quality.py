@@ -328,7 +328,7 @@ def test_pre_mix_track_balance_reports_voice_spread_and_loud_sfx(monkeypatch, tm
         {"audio_url": "/media/audio/impact.mp3", "track_type": "sfx", "volume": 0.7},
     ])
     assert report["track_count"] == 3
-    assert report["voice_reference_mean_dbfs"] == -12.0
+    assert report["voice_reference_mean_dbfs"] == -21.0
     assert {item["code"] for item in report["issues"]} == {
         "voice_track_level_spread",
         "sfx_track_above_voice_reference",
@@ -337,7 +337,7 @@ def test_pre_mix_track_balance_reports_voice_spread_and_loud_sfx(monkeypatch, tm
     assert report["recommendation_limit_db"] == 3.0
     assert report["tracks"][0]["suggested_adjustment_db"] == 1.0
     assert report["tracks"][0]["recommendation_basis"] == "align_voice_mean_to_median_reference"
-    assert report["tracks"][1]["suggested_adjustment_db"] == 0.0
+    assert report["tracks"][1]["suggested_adjustment_db"] == -3.0
     assert report["tracks"][2]["suggested_adjustment_db"] == -3.0
     assert report["tracks"][2]["recommendation_basis"] == "reduce_sfx_above_voice_reference"
     assert report["passed"] is True

@@ -169,3 +169,105 @@ def test_episode_request_defaults_to_vertical_short_form_output():
         {"shot_id": "one", "video_url": "/media/renders/a.mp4", "duration_seconds": 2},
     ])
     assert (request.width, request.height, request.fps) == (1080, 1920, 30)
+
+
+def test_episode_request_can_enable_burned_in_captions():
+    request = EpisodeRenderRequest(
+        title="Short",
+        shots=[{
+            "shot_id": "one",
+            "video_url": "/media/renders/a.mp4",
+            "duration_seconds": 2,
+            "captions": [{"text": "Keep this readable", "start_hint_seconds": 0, "end_hint_seconds": 1.5}],
+        }],
+        burn_captions=True,
+    )
+
+    assert request.burn_captions is True
+
+
+def test_caption_filter_uses_portrait_safe_margins():
+    from app.services.episode_render import _caption_filter
+
+    result = _caption_filter(1080, 1920, ".burn-test.srt")
+
+    assert "filename=.burn-test.srt" in result
+    assert "Alignment=2" in result
+    assert "MarginV=413" in result
+    assert "MarginL=65" in result
+    assert "MarginR=65" in result
+
+
+def test_render_episode_burns_captions_in_non_transition_path(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    (render_dir / "a.mp4").write_bytes(b"shot")
+    monkeypatch.setattr(episode_render, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["cwd"] = kwargs["cwd"]
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    request = EpisodeRenderRequest(title="Captioned", burn_captions=True, shots=[{
+        "shot_id": "one",
+        "video_url": "/media/renders/a.mp4",
+        "duration_seconds": 2,
+        "captions": [{"text": "Readable caption", "start_hint_seconds": 0, "end_hint_seconds": 1.5}],
+    }])
+
+    result = episode_render.render_episode(request)
+
+    video_filter = captured["command"][captured["command"].index("-vf") + 1]
+    assert "subtitles=filename=.burn-" in video_filter
+    assert "MarginV=413" in video_filter
+    assert captured["cwd"] == str(render_dir)
+    assert result["captions_burned_in"] is True
+    assert list(render_dir.glob(".burn-*.srt")) == []
+    assert len(list((tmp_path / "captions").glob("episode-*.srt"))) == 1
+
+
+def test_render_episode_burns_captions_after_crossfades(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    (render_dir / "a.mp4").write_bytes(b"a")
+    (render_dir / "b.mp4").write_bytes(b"b")
+    monkeypatch.setattr(episode_render, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    request = EpisodeRenderRequest(title="Transition caption", burn_captions=True, shots=[
+        {
+            "shot_id": "one",
+            "video_url": "/media/renders/a.mp4",
+            "duration_seconds": 3,
+            "transition_after_seconds": 0.5,
+            "captions": [{"text": "First", "start_hint_seconds": 0, "end_hint_seconds": 2}],
+        },
+        {
+            "shot_id": "two",
+            "video_url": "/media/renders/b.mp4",
+            "duration_seconds": 3,
+            "captions": [{"text": "Second", "start_hint_seconds": 0, "end_hint_seconds": 2}],
+        },
+    ])
+
+    episode_render.render_episode(request)
+
+    graph = captured["command"][captured["command"].index("-filter_complex") + 1]
+    assert "subtitles=filename=.burn-" in graph
+    assert "[captioned]" in graph

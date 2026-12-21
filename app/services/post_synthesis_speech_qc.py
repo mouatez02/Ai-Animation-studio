@@ -53,6 +53,21 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
         })
 
     issues = []
+    for clip in speech:
+        if clip["start_seconds"] >= episode_duration:
+            issues.append({
+                "severity": "warning", "code": "speech_starts_outside_episode",
+                "shot_id": clip["shot_id"],
+                "message": f"Speech starts at {clip['start_seconds']:.2f}s, outside the {episode_duration:.2f}s episode timeline.",
+            })
+        if clip["end_seconds"] > episode_duration + boundary_tolerance_seconds:
+            issues.append({
+                "severity": "warning", "code": "speech_exceeds_episode_boundary",
+                "shot_id": clip["shot_id"],
+                "overrun_seconds": round(clip["end_seconds"] - episode_duration, 3),
+                "message": f"Speech extends {clip['end_seconds'] - episode_duration:.2f}s beyond the episode boundary.",
+            })
+
     by_speaker: dict[str, list[dict]] = {}
     intentional_overlaps = []
     for clip in speech:
@@ -110,6 +125,7 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
 
     return {
         "passed": not any(item["severity"] == "error" for item in issues),
+        "warning_count": sum(item["severity"] == "warning" for item in issues),
         "speech_track_count": len(speech),
         "speech_tracks": speech,
         "long_gaps": gaps,

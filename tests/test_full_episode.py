@@ -82,6 +82,7 @@ def _assets():
 
 def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch):
     calls = []
+    quality_requests = []
     plan = _plan()
     assets = _assets()
     audio = {
@@ -136,8 +137,9 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
             "resolution": "1080x1920",
         }
 
-    def inspect(_request):
+    def inspect(request):
         calls.append("final_qc")
+        quality_requests.append(request)
         return {"passed": True, "checks": []}
 
     monkeypatch.setattr(full_episode.EpisodeProductionAgent, "plan", plan_episode)
@@ -177,6 +179,12 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
     assert result["audio_preflight_check"]["passed"] is True
     assert result["speech_continuity_check"]["passed"] is True
     assert result["post_synthesis_speech_check"]["passed"] is True
+    assert _request().fps == 60
+    assert _request().width == 1080
+    assert _request().height == 1920
+    assert quality_requests[0].expected_fps == 60
+    assert quality_requests[0].expected_width == 1080
+    assert quality_requests[0].expected_height == 1920
 
 
 def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):

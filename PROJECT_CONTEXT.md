@@ -241,3 +241,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - PR #73 introduces reusable normalized geometry primitives for portrait-video safe areas and subject bounding-box clamping. The default safe rectangle reserves 8% at the top, 20% at the bottom and 6% on each side as conservative initial margins for platform UI and captions.
 - Insets are configurable and validated; non-finite values, inverted/empty regions and subjects too large to fit are rejected. Subject centers are clamped only when the full bounding box can remain inside the safe rectangle.
 - These values are starting templates, not guaranteed current TikTok/YouTube UI measurements. This PR supplies tested geometry primitives only; it does not yet reposition rendered characters or burn captions into the video. Those integrations require asset-bound measurements and renderer-level implementation.
+
+
+## Portrait caption and overlay placement follow-up
+
+- The safe-area geometry layer now includes `clamp_rect_to_safe_area`, which relocates an already-measured normalized caption/overlay rectangle into the configured safe region without resizing it.
+- The helper rejects rectangles that cannot fit and validates its input type. Regression tests cover no-op placement, edge clamping, custom insets, oversized overlays and invalid input.
+- This remains a geometry primitive: actual font measurement, line wrapping, subtitle burn-in and renderer integration are not claimed by this change. Platform insets remain configurable conservative defaults pending visual verification against current app UI.

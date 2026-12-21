@@ -177,3 +177,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The grouped-media persistence helper now registers each temporary destination for cleanup before opening or writing it. This ensures a write, flush or fsync failure during the current file's staging removes that partial temporary file as well as any earlier staged files.
 - Added a regression test that forces fsync to fail after bytes have been written and verifies the staging directory is left empty.
 - Successful publication, no-overwrite behavior, media bytes, filenames and response URLs remain unchanged.
+
+
+
+## Ownership-safe grouped-media rollback
+
+- Grouped-media publication records the device and inode of each staged file before linking it into its final destination.
+- If a later publication fails, rollback removes a destination only when it still refers to the exact inode published by the current batch. This prevents cleanup from deleting a different file if a concurrent writer replaces that destination after publication.
+- Added a regression test that replaces an already-published destination with a concurrent writer's file before forcing a later link failure; rollback must preserve the replacement and remove only the batch's remaining temporary files.
+- Successful publication, no-overwrite semantics, generated media bytes, filenames and response URLs are unchanged.

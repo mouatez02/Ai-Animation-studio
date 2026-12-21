@@ -284,3 +284,31 @@ def test_burn_in_requires_at_least_one_caption_cue():
                 "duration_seconds": 2,
             }],
         )
+
+
+def test_render_episode_cleans_video_and_partial_subtitle_when_srt_write_fails(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    (render_dir / "a.mp4").write_bytes(b"shot")
+    monkeypatch.setattr(episode_render, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+
+    def fake_run(command, **kwargs):
+        Path(command[-1]).write_bytes(b"completed-video")
+        return SimpleNamespace(returncode=0, stderr="")
+
+    def fail_srt_write(request, path):
+        path.write_text("partial subtitle", encoding="utf-8")
+        raise OSError("subtitle storage failed")
+
+    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    monkeypatch.setattr(episode_render, "_write_srt", fail_srt_write)
+
+    with pytest.raises(OSError, match="subtitle storage failed"):
+        episode_render.render_episode(_render_request_for_failure_test())
+
+    assert list(render_dir.glob("episode-*.mp4")) == []
+    assert list((tmp_path / "captions").glob("episode-*.srt")) == []

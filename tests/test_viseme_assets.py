@@ -1,4 +1,7 @@
+from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from PIL import Image
 
@@ -70,3 +73,29 @@ def test_character_lip_sync_combines_artwork_and_speech(monkeypatch):
     assert result["character_id"] == "lina"
     assert result["cue_count"] == 4
     assert len(result["viseme_assets"]) == 6
+
+
+
+def test_viseme_asset_generation_rolls_back_when_group_publish_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        viseme_assets,
+        "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    original_replace = Path.replace
+    calls = 0
+
+    def fail_second_publish(self, target):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("simulated viseme publication failure")
+        return original_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", fail_second_publish)
+    request = VisemeAssetRequest(character_id="rollback", width=256, height=128)
+
+    with pytest.raises(OSError, match="viseme publication failure"):
+        viseme_assets.generate_viseme_assets(request)
+
+    assert list((tmp_path / "assets").iterdir()) == []

@@ -142,3 +142,35 @@ def test_viseme_run_smoothing_preserves_single_run_and_long_transitions():
 
     runs = [("closed", 0.0, 0.08), ("open", 0.08, 0.20)]
     assert _merge_short_viseme_runs(runs, 0.05) == runs
+
+
+
+@pytest.mark.parametrize(
+    ("characters", "starts", "ends"),
+    [
+        ([], [], []),
+        (["a"], [0.0, 0.1], [0.1, 0.2]),
+        (["a"], [float("nan")], [0.1]),
+        (["a"], [0.0], [float("inf")]),
+        (["a"], [-0.1], [0.1]),
+        (["a"], [0.2], [0.1]),
+        (["a", "b"], [0.0, 0.2], [0.3, 0.1]),
+        (["a", ""], [0.0, 0.1], [0.1, 0.2]),
+        (["a"], ["not-a-time"], [0.1]),
+    ],
+)
+def test_provider_character_alignment_rejects_invalid_timestamps(characters, starts, ends):
+    from app.services.lip_sync import _validate_character_alignment
+
+    with pytest.raises(ValueError):
+        _validate_character_alignment(characters, starts, ends)
+
+
+def test_provider_character_alignment_normalizes_valid_monotonic_timestamps():
+    from app.services.lip_sync import _validate_character_alignment
+
+    normalized, duration = _validate_character_alignment(
+        ["H", "i", " "], [0, 0.12, 0.2], [0.12, 0.2, 0.24]
+    )
+    assert normalized == [("H", 0.0, 0.12), ("i", 0.12, 0.2), (" ", 0.2, 0.24)]
+    assert duration == 0.24

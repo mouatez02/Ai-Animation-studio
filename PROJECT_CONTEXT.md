@@ -74,6 +74,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - PR #43: post-synthesis FFprobe duration QC reports speech overlaps, long gaps and shot-boundary overruns. Initial CI exposed a full-episode test fixture missing the newly returned report field; fixture was corrected in the subsequent PR history.
 - PR #44: complete same-speaker overlap sweep (including non-adjacent pairs), explicit intentional-overlap reporting, episode start/end boundary findings, and validation of finite timing/threshold metadata. Merged to `main` on 2026-12-21; merge commit `c8c8041212fa92aa1f33e6afc9f8ead5e8b4816b`. Latest PR #44 head passed Python CI and Tests.
 - PR #45: integrated post-synthesis speech continuity QC into the standard (non-lip-sync) episode audio path, matching the existing lip-sync response. Merged on 2026-12-21; merge commit `7e8f993ee17be300a71c3ccbfeec23b3ce99c118`. Python CI and Tests passed on PR head `8407e9b0eca06c285bb2ea0295b3db36962bd5e2`.
+- PR #46: preserved `allow_same_speaker_overlap` metadata through batched standard dialogue synthesis so post-synthesis QC can distinguish intentional overlaps. Merged on 2026-12-21; merge commit `9ef5413c5b84170b7aebeef15c0f5f56d721eac1`.
 
 ## Current audio/QC boundaries
 
@@ -90,4 +91,6 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Next development focus
 
-Next integrate trustworthy provider alignment duration metadata into post-synthesis QC before reporting suspected truncated speech; do not infer truncation from clip duration alone because natural speaking rate and pauses vary. Verify both standard and lip-sync paths expose equivalent QC reports, retain explicitly marked intentional overlaps, and preserve stable character voice identity; keep final audio limited to narration, dialogue and SFX with no music.
+- The ElevenLabs `/with-timestamps` lip-sync path is the only current episode path that requests provider character alignment. The standard batch synthesis path does not currently receive alignment metadata; do not claim parity or infer truncation there.
+- The current alignment-hardening batch validates provider character arrays for matching non-empty lengths, non-empty character strings, finite numeric non-negative timestamps, per-character start/end ordering and monotonic starts/ends before building viseme cues. It exposes alignment character count and alignment end-time metadata in the aligned-viseme response. This is alignment integrity validation, not a speech-truncation detector.
+- Future work may add provider-aligned synthesis to standard dialogue only if the provider contract and response compatibility are verified. Do not infer truncation from clip duration alone because natural speaking rate and pauses vary. Preserve actual synthesized audio duration and stable character voice identity; keep final audio limited to narration, dialogue and SFX with no music.

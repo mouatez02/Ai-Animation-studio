@@ -234,6 +234,7 @@ async def synthesize_aligned_visemes(request):
     duration = max(float(value) for value in ends)
     return {
         "audio_url": f"/media/audio/{audio_name}",
+        "aligned_text": "".join(characters),
         "duration_seconds": round(duration, 3),
         "cue_count": len(cues),
         "cues": cues,

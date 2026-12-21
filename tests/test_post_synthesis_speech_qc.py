@@ -67,3 +67,31 @@ def test_post_synthesis_qc_reports_speech_starting_outside_episode(monkeypatch):
     ], episode_duration=10.0)
     assert any(item["code"] == "speech_starts_outside_episode"
                for item in report["issues"])
+
+
+def test_post_synthesis_qc_flags_material_missing_trailing_alignment(monkeypatch):
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 1.5)
+    report = qc.inspect_post_synthesis_speech([
+        {"audio_url": "/media/audio/a.mp3", "track_type": "dialogue",
+         "character_id": "lina", "shot_id": "s1", "start_seconds": 0,
+         "expected_text": "The final sentence is not complete",
+         "aligned_text": "The final sentence"},
+    ], episode_duration=5.0)
+    issue = next(item for item in report["issues"]
+                 if item["code"] == "speech_alignment_trailing_text_missing")
+    assert issue["suspected_missing_trailing_characters"] > 4
+    assert report["alignment_checks"][0]["status"] == "suspected_truncation"
+
+
+def test_post_synthesis_qc_does_not_flag_complete_alignment(monkeypatch):
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 1.5)
+    report = qc.inspect_post_synthesis_speech([
+        {"audio_url": "/media/audio/a.mp3", "track_type": "dialogue",
+         "character_id": "lina", "shot_id": "s1", "start_seconds": 0,
+         "expected_text": "Hello there!", "aligned_text": "Hello there!"},
+    ], episode_duration=5.0)
+    assert report["alignment_checks"][0]["status"] == "alignment_consistent"
+    assert not any(item["code"] == "speech_alignment_trailing_text_missing"
+                   for item in report["issues"])

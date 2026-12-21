@@ -203,7 +203,9 @@ class FacialActingCue(BaseModel):
 
 class LayeredCharacterRequest(BaseModel):
     duration_seconds: float = Field(default=5, ge=1, le=30)
-    fps: int = Field(default=24, ge=12, le=60)
+    fps: int = Field(default=30, ge=12, le=60)
+    width: int = Field(default=1080, ge=640, le=1920)
+    height: int = Field(default=1920, ge=360, le=1920)
     background: Literal["transparent", "white"] = "transparent"
     layers: list[CharacterLayer] = Field(min_length=1, max_length=20)
     face_cues: list[FaceOverlayCue] = Field(default_factory=list, max_length=300)
@@ -217,6 +219,8 @@ class LayeredCharacterRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_timeline(self):
+        if self.width % 2 or self.height % 2:
+            raise ValueError("Character render dimensions must be even numbers.")
         names = [layer.name for layer in self.layers]
         if len(names) != len(set(names)):
             raise ValueError("Character layer names must be unique.")

@@ -366,8 +366,8 @@ def inspect_audio_track_balance(tracks: list[dict]) -> dict:
         details = result.stderr.decode(errors="replace") if isinstance(result.stderr, bytes) else str(result.stderr or "")
         if result.returncode != 0:
             raise RuntimeError(f"FFmpeg could not inspect source track {filename}: {details[-1000:]}")
-        peak_match = re.search(r"max_volume:\\s*(-?inf|-?\\d+(?:\\.\\d+)?)\\s*dB", details)
-        mean_match = re.search(r"mean_volume:\\s*(-?inf|-?\\d+(?:\\.\\d+)?)\\s*dB", details)
+        peak_match = re.search(r"max_volume:\s*(-?inf|-?\d+(?:\.\d+)?)\s*dB", details)
+        mean_match = re.search(r"mean_volume:\s*(-?inf|-?\d+(?:\.\d+)?)\s*dB", details)
         if not peak_match or not mean_match:
             raise RuntimeError(f"FFmpeg returned incomplete level metrics for source track {filename}.")
         def parse_db(match):

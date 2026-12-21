@@ -92,6 +92,8 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Next development focus
 
+- Current mux hardening batch adds regression coverage for `mux_video_with_audio`: source video/audio input ordering, explicit `0:v:0` and `1:a:0` stream maps, video stream copy, AAC audio encoding, `-shortest`, fast-start MP4 output, returned response shape, missing FFmpeg and subprocess failure. These tests lock the existing mux contract without changing rendering, soundtrack contents or the no-background-music policy.
+
 - PR #52 adds response-model contract validation for optional `measured_duration_seconds`: legacy responses may omit it, valid positive finite measurements are accepted, and zero/negative/non-finite values are rejected. This validates metadata only; it does not change audio bytes, requested duration or FFmpeg behavior.
 
 

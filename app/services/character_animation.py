@@ -377,6 +377,39 @@ def _measure_layer_visible_bounds(layer, image, transform, frame_width, frame_he
         bottom=frame_bottom / frame_height,
     )
 
+
+def _measure_character_visible_bounds(layer_images, transforms, frame_width, frame_height):
+    """Aggregate visible layer bounds by root rig, returning one AABB per character.
+
+    A layer belongs to the root reached by following parent_layer links. Invisible
+    layers are ignored; roots with no visible pixels are omitted. This is a
+    conservative axis-aligned union of rendered layer bounds, not a silhouette.
+    """
+    by_name = {layer.name: layer for layer, _ in layer_images}
+    grouped = {}
+    for layer, image in layer_images:
+        root = layer
+        while root.parent_layer is not None:
+            root = by_name[root.parent_layer]
+        bounds = _measure_layer_visible_bounds(
+            layer, image, transforms[layer.name], frame_width, frame_height
+        )
+        if bounds is None:
+            continue
+        if root.name not in grouped:
+            grouped[root.name] = [bounds.left, bounds.top, bounds.right, bounds.bottom]
+        else:
+            current = grouped[root.name]
+            current[0] = min(current[0], bounds.left)
+            current[1] = min(current[1], bounds.top)
+            current[2] = max(current[2], bounds.right)
+            current[3] = max(current[3], bounds.bottom)
+
+    return {
+        name: NormalizedRect(*edges)
+        for name, edges in grouped.items()
+    }
+
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     width, height = request.width, request.height

@@ -5,8 +5,8 @@ from pydantic import BaseModel, Field, model_validator
 
 class ShotCharacterPlacement(BaseModel):
     image_name: str = Field(min_length=1, max_length=180)
-    x: float = Field(default=0, ge=-1280, le=1280, description="Character center relative to frame center.")
-    y: float = Field(default=0, ge=-720, le=720, description="Character center relative to frame center.")
+    x: float = Field(default=0, ge=-1920, le=1920, description="Character center relative to frame center.")
+    y: float = Field(default=0, ge=-1920, le=1920, description="Character center relative to frame center.")
     scale: float = Field(default=1, ge=0.05, le=4)
     z_index: int = Field(default=0, ge=-100, le=100)
     motion: Literal["none", "idle", "walk", "wave"] = "none"

@@ -49,10 +49,12 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
             "duration_seconds": round(duration, 3),
             "end_seconds": round(end, 3),
             "shot_end_seconds": item.get("shot_end_seconds"),
+            "allow_same_speaker_overlap": bool(item.get("allow_same_speaker_overlap", False)),
         })
 
     issues = []
     by_speaker: dict[str, list[dict]] = {}
+    intentional_overlaps = []
     for clip in speech:
         if clip["track_type"] == "dialogue" and clip["character_id"]:
             by_speaker.setdefault(clip["character_id"], []).append(clip)
@@ -68,11 +70,20 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
         for previous, current in zip(clips, clips[1:]):
             delta = current["start_seconds"] - previous["end_seconds"]
             if delta < -0.05:
-                issues.append({
-                    "severity": "warning", "code": "same_speaker_overlap",
+                overlap = {
                     "character_id": speaker,
-                    "message": f"Two clips for character '{speaker}' overlap by {-delta:.2f}s.",
-                })
+                    "previous_shot_id": previous["shot_id"],
+                    "current_shot_id": current["shot_id"],
+                    "overlap_seconds": round(-delta, 3),
+                }
+                if previous["allow_same_speaker_overlap"] or current["allow_same_speaker_overlap"]:
+                    intentional_overlaps.append(overlap)
+                else:
+                    issues.append({
+                        "severity": "warning", "code": "same_speaker_overlap",
+                        "character_id": speaker,
+                        "message": f"Two clips for character '{speaker}' overlap by {-delta:.2f}s.",
+                    })
 
     ordered = sorted(speech, key=lambda item: item["start_seconds"])
     gaps = []
@@ -102,6 +113,8 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
         "speech_track_count": len(speech),
         "speech_tracks": speech,
         "long_gaps": gaps,
+        "intentional_overlaps": intentional_overlaps,
+        "intentional_overlap_count": len(intentional_overlaps),
         "issues": issues,
-        "scope": "Uses probed audio durations; silence warnings are advisory because pauses may be intentional.",
+        "scope": "Uses probed audio durations; explicitly marked same-speaker overlaps are reported separately and long pauses remain advisory.",
     }

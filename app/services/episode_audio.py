@@ -73,6 +73,8 @@ async def produce_episode_audio(
         narrator_voice_id=narrator_voice_id,
         include_alignment=True,
     )
+    sfx_tracks = []
+    mixed = None
     try:
         speech_tracks = [
             {
@@ -93,18 +95,12 @@ async def produce_episode_audio(
         speech_continuity = inspect_post_synthesis_speech(
             speech_tracks, episode_duration=float(plan.target_duration_seconds)
         )
-        try:
-            sfx_tracks = await generate_episode_sound_effects(
+        sfx_tracks = await generate_episode_sound_effects(
             plan,
             max_effects=max_effects,
             prompt_influence=prompt_influence,
         )
-    except BaseException:
-        _cleanup_audio_results(voice_tracks)
-        raise
 
-    mixed = None
-    try:
         mix_tracks = []
         for item in voice_tracks:
             mix_tracks.append({
@@ -122,9 +118,10 @@ async def produce_episode_audio(
                 "fade_out_seconds": item.get("fade_out_seconds", 0),
                 "track_type": "sfx",
             })
-\n        if not mix_tracks:
+
+        if not mix_tracks:
             raise ValueError("The episode plan contains no voice or sound-effect tracks.")
-    
+
         pre_mix_track_balance_check = _advisory_audio_qc(inspect_audio_track_balance, mix_tracks)
         mixed = mix_episode_audio(AudioMixRequest(
             title=plan.title,
@@ -158,7 +155,11 @@ async def produce_episode_audio(
             ],
         }
     except BaseException:
-        _cleanup_audio_results(voice_tracks, sfx_tracks, [mixed] if isinstance(mixed, dict) else [])
+        _cleanup_audio_results(
+            voice_tracks,
+            sfx_tracks,
+            [mixed] if isinstance(mixed, dict) else [],
+        )
         raise
 
 

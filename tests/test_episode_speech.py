@@ -43,9 +43,9 @@ def test_episode_dialogue_synthesis_preserves_order_voice_mapping_and_normalized
 
     async def fake_synthesize(text, *, voice_id, model_id, output_format):
         calls.append((text, voice_id))
-        return Path(f"{text.replace(' ', '_')}.mp3")
+        return {"path": Path(f"{text.replace(' ', '_')}.mp3"), "aligned_text": text}
 
-    monkeypatch.setattr(speech, "synthesize_with_elevenlabs", fake_synthesize)
+    monkeypatch.setattr(speech, "synthesize_with_elevenlabs_alignment", fake_synthesize)
     result = asyncio.run(
         speech.synthesize_episode_dialogue(
             make_plan(),
@@ -87,9 +87,9 @@ def test_episode_speech_uses_one_narrator_voice_and_character_voice_ids(monkeypa
 
     async def fake_synthesize(text, *, voice_id, model_id, output_format):
         calls.append((text, voice_id))
-        return Path("generated.mp3")
+        return {"path": Path("generated.mp3"), "aligned_text": text}
 
-    monkeypatch.setattr(speech, "synthesize_with_elevenlabs", fake_synthesize)
+    monkeypatch.setattr(speech, "synthesize_with_elevenlabs_alignment", fake_synthesize)
     plan = make_plan()
     plan.shots[0].narration = "One quiet morning, two friends met."
     plan.shots[0].narration_start_hint_seconds = 0.25

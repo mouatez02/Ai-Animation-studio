@@ -162,8 +162,8 @@ def test_prepared_frame_assets_are_pixel_equivalent_to_uncached_composition():
     request = ShotCompositionRequest(
         background_image="background.png",
         duration_seconds=2,
-        width=160,
-        height=90,
+        width=640,
+        height=360,
         characters=[{
             "image_name": "person.png",
             "x": -12,
@@ -213,8 +213,8 @@ def test_prepare_frame_assets_applies_static_resizing_once():
     request = ShotCompositionRequest(
         background_image="background.png",
         duration_seconds=1,
-        width=80,
-        height=80,
+        width=640,
+        height=360,
         characters=[{"image_name": "person.png", "scale": 2}],
         face_cues=[{
             "image_name": "mouth.png",
@@ -229,6 +229,6 @@ def test_prepare_frame_assets_applies_static_resizing_once():
         [(request.face_cues[0], face)],
         request,
     )
-    assert prepared[0].size == (80, 80)
+    assert prepared[0].size == (640, 360)
     assert prepared[1][0][1].size == (40, 20)
     assert prepared[2][0][1].size == (12, 9)

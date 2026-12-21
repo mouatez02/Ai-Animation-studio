@@ -358,3 +358,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Branch `perf/cache-shot-assets-per-frame` prepares the covered background and static character/face-overlay transforms once per shot rather than repeating them in every frame.
 - Character motion/rotation, cue activation, placement, camera transforms and alpha compositing remain per-frame operations. The uncached helper path remains available for compatibility.
 - Pixel-equivalence regression coverage compares prepared and uncached composition for representative timed cues and motion. PR #89 passed Python CI run `50904098170` and tests workflow run `50904097823` on exact head `02f80a2dc6b0c64c37d345ddb25ed39b7301e10d`, then was squash-merged into `main` as `e8bfb0b4428faa60b2224f1567ae22f9c3932c46`. No measured speedup or sustained 60 FPS throughput is claimed; representative benchmarking remains outstanding.
+
+
+## FFmpeg shot process lifecycle hardening — 2026-12-21
+
+- PR #91 addresses the raw-frame streaming process lifecycle in `render_composed_shot`: FFmpeg stderr is directed to a temporary file to avoid an undrained pipe filling during frame writes, and the process is bounded by a 1200-second timeout.
+- Timeout handling kills and reaps the child and removes partial output. A regression test covers this cleanup path.
+- CI is pending on PR #91 head `d46f214c128f925debe2211899e41f14e5ca085d`; no merge or runtime performance claim until checks complete.

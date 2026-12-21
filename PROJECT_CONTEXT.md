@@ -41,7 +41,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Check workflows for the exact PR head SHA.
 - Never merge until all required checks appear and pass.
 - Verify merged state and merge commit after merging.
-- Keep this file updated at significant milestones.
+- Update this file in every development batch/commit that changes behavior, integration, tests, constraints or validation status; include the exact validation state for the latest head SHA.
 - Never claim tests, CI, integration or merge success without tool evidence.
 - Preserve the no-background-music rule in every final-render path.
 
@@ -71,7 +71,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - PR #40: align dialogue, narration and generated lip-sync offsets with normalized shot timing; merged with Python CI and Tests passing.
 - PR #41: align batched dialogue and narration offsets with normalized shot timing; merged with Python CI and Tests passing. Merge commit: `3807c2338eb72574a36d796ec6ed6cc5a5b831d8`.
 - PR #42: enforce dialogue/narration continuity preflight for normalized shot boundaries, required voice mappings and duplicate same-speaker starts; merged after Python CI and Tests passed. Merge commit: `eee7d7ba839ca9b3d3b8ed4e4d9d713f73ebb6a2`.
-- PR #43: post-synthesis speech QC now includes provider alignment checks for narration and dialogue in both standard and lip-sync paths, plus a post-mix soundtrack QC report in both audio production paths. CI status must be checked for the latest head SHA; do not infer success from empty status data.
+- PR #43: post-synthesis speech QC includes provider alignment checks for narration and dialogue in both standard and lip-sync paths, post-mix soundtrack QC in both audio production paths, and pre-mix per-source level analysis after configured static gain. The pre-mix report is advisory and does not auto-adjust gain. Latest validation checkpoint: the `tests` workflow passed and Python CI reported 223 passing tests, but Ruff failed on one unused import; that import has been removed in a follow-up commit and the new head SHA must be rechecked before declaring CI green.
 
 ## Current audio/QC boundaries
 

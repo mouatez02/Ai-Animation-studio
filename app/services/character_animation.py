@@ -205,8 +205,8 @@ def _apply_eye_target_cues(transforms, request, time_value):
         horizontal = max(-1.0, min(1.0, (target_x - eye_x) / cue.reference_distance))
         vertical = max(-1.0, min(1.0, (target_y - eye_y) / cue.reference_distance))
         adjusted[cue.layer] = (
-            eye_x + horizontal * cue.max_x * progress,
-            eye_y + vertical * cue.max_y * progress,
+            eye_x + horizontal * cue.max_x,
+            eye_y + vertical * cue.max_y,
             rotation,
             scale,
         )

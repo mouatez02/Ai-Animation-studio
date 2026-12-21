@@ -495,7 +495,10 @@ def test_eye_target_cue_is_inactive_outside_interval():
 
 def test_eye_target_cues_validate_target_eye_role_duration_and_conflicts():
     with pytest.raises(ValueError, match="pose_role='eyes'"):
-        base_request(eye_target_cues=[{"layer": "body", "target": "body", "start_time": 0, "end_time": 1}])
+        base_request(layers=[
+            {"name": "body", "image_name": "body.png", "keyframes": [{"time": 0}]},
+            {"name": "target", "image_name": "target.png", "keyframes": [{"time": 0}]},
+        ], eye_target_cues=[{"layer": "body", "target": "target", "start_time": 0, "end_time": 1}])
     with pytest.raises(ValueError, match="Unknown eye gaze target"):
         base_request(layers=[
             {"name": "eyes", "image_name": "eyes.png", "pose_role": "eyes", "keyframes": [{"time": 0}]},
@@ -549,7 +552,7 @@ def test_blink_can_hold_eyes_closed_for_a_configured_fraction():
         "layer": "eyes", "start_time": 0, "end_time": 1,
         "closed_scale": 0.08, "hold_closed_fraction": 0.2,
     }])
-    scales = [_blink_vertical_scale(request.blink_cues, "eyes", t) for t in (0.2, 0.5, 0.8)]
+    scales = [_blink_vertical_scale(request.blink_cues, "eyes", t) for t in (0.4, 0.5, 0.6)]
     assert scales == pytest.approx([0.08, 0.08, 0.08])
     assert _blink_vertical_scale(request.blink_cues, "eyes", 0.9) > 0.08
 

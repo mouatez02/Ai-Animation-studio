@@ -10,8 +10,6 @@ from app.core.config import get_settings
 from app.models.character_animation import LayeredCharacterRequest
 
 
-WIDTH, HEIGHT = 1280, 720
-
 
 def _sample_keyframes(keyframes, time_value):
     if time_value <= keyframes[0].time:
@@ -293,7 +291,8 @@ def _face_cue_opacity(cue, time_value):
 
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
-    canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
+    width, height = request.width, request.height
+    canvas = Image.new("RGBA", (width, height), background)
     transforms = _resolve_layer_transforms(layer_images, time_value)
     transforms = _apply_interaction_cues(transforms, request, time_value)
     transforms = _apply_head_orientation_cues(transforms, request, time_value)
@@ -324,8 +323,8 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
             rotated_pivot_y = transformed.height / 2 - dx * math.sin(angle) + dy * math.cos(angle)
         else:
             rotated_pivot_x, rotated_pivot_y = pivot_x, pivot_y
-        px = round(WIDTH / 2 + x - rotated_pivot_x)
-        py = round(HEIGHT / 2 + y - rotated_pivot_y)
+        px = round(width / 2 + x - rotated_pivot_x)
+        py = round(height / 2 + y - rotated_pivot_y)
         canvas.paste(transformed, (px, py), transformed)
 
     active = [(cue, image) for cue, image in face_images if cue.start_time <= time_value < cue.end_time]
@@ -337,8 +336,8 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
         if opacity < 1:
             overlay = image.copy()
             overlay.putalpha(image.getchannel("A").point(lambda alpha: round(alpha * opacity)))
-        px = round(WIDTH / 2 + cue.x - image.width / 2)
-        py = round(HEIGHT / 2 + cue.y - image.height / 2)
+        px = round(width / 2 + cue.x - image.width / 2)
+        py = round(height / 2 + cue.y - image.height / 2)
         canvas.paste(overlay, (px, py), overlay)
     return canvas.convert("RGB")
 
@@ -378,7 +377,7 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
     output_path = output_dir / output_name
     command = [
         ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-vcodec", "rawvideo",
-        "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(request.fps),
+        "-pix_fmt", "rgb24", "-s", f"{request.width}x{request.height}", "-r", str(request.fps),
         "-i", "-", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", str(output_path),
     ]
@@ -406,7 +405,7 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
         "duration_seconds": request.duration_seconds,
         "fps": request.fps,
         "frame_count": frame_count,
-        "resolution": f"{WIDTH}x{HEIGHT}",
+        "resolution": f"{request.width}x{request.height}",
         "layer_count": len(layer_images),
         "face_overlay_count": len(face_images),
         "audio_included": False,

@@ -146,3 +146,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 - Added direct tests for successful publication of a complete multi-file media set, rejection of empty/invalid filenames and non-bytes payloads, and cleanup when staging a later member fails before publication begins.
 - These tests exercise the shared `persist_media_assets` helper independently of image-processing callers. They do not change media storage behavior or output URL contracts.
+
+
+## Atomic viseme asset publication
+
+- Procedural character lip-sync mouth assets are now encoded into memory first and published through the shared grouped-media persistence helper, rather than writing each of the six final PNG paths sequentially.
+- If publication of any member fails, the helper removes staged files and any already-published members from that generated set. Existing viseme names, image dimensions, PNG/alpha output, and response URLs remain unchanged.
+- Added a regression test that simulates failure during the second viseme-file publication and verifies that no partial generated set remains.

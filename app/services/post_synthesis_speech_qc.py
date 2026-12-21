@@ -29,6 +29,11 @@ def _probe_duration(audio_url: str, ffprobe: str) -> float:
     return duration
 
 
+def _normalized_alignment_text(value: str) -> str:
+    """Normalize provider text for a conservative trailing-coverage comparison."""
+    return "".join(character.casefold() for character in value if character.isalnum())
+
+
 def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float,
                                   gap_warning_seconds: float = 2.5,
                                   boundary_tolerance_seconds: float = 0.15) -> dict:
@@ -64,6 +69,43 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
         })
 
     issues = []
+    alignment_checks = []
+    for source, clip in zip(tracks, speech):
+        expected = source.get("expected_text")
+        aligned = source.get("aligned_text")
+        if not isinstance(expected, str) or not isinstance(aligned, str):
+            continue
+        expected_normalized = _normalized_alignment_text(expected)
+        aligned_normalized = _normalized_alignment_text(aligned)
+        if not expected_normalized:
+            continue
+        missing_suffix = (
+            len(expected_normalized) - len(aligned_normalized)
+            if expected_normalized.startswith(aligned_normalized)
+            else 0
+        )
+        threshold = max(4, math.ceil(len(expected_normalized) * 0.15))
+        check = {
+            "shot_id": clip["shot_id"],
+            "character_id": clip["character_id"],
+            "expected_character_count": len(expected_normalized),
+            "aligned_character_count": len(aligned_normalized),
+            "suspected_missing_trailing_characters": missing_suffix,
+            "status": "suspected_truncation" if missing_suffix >= threshold else "alignment_consistent",
+        }
+        alignment_checks.append(check)
+        if missing_suffix >= threshold:
+            issues.append({
+                "severity": "warning",
+                "code": "speech_alignment_trailing_text_missing",
+                "shot_id": clip["shot_id"],
+                "suspected_missing_trailing_characters": missing_suffix,
+                "message": (
+                    f"Provider character alignment for shot '{clip['shot_id']}' ends "
+                    f"{missing_suffix} normalized characters before the requested speech text."
+                ),
+            })
+
     by_speaker: dict[str, list[dict]] = {}
     intentional_overlaps = []
     for clip in speech:
@@ -150,6 +192,8 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
         "passed": not any(item["severity"] == "error" for item in issues),
         "speech_track_count": len(speech),
         "speech_tracks": speech,
+        "alignment_checks": alignment_checks,
+        "alignment_check_count": len(alignment_checks),
         "long_gaps": gaps,
         "intentional_overlaps": intentional_overlaps,
         "intentional_overlap_count": len(intentional_overlaps),

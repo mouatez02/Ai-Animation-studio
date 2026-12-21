@@ -139,7 +139,13 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
         "-vn", "-codec:a", "libmp3lame", "-b:a", "192k",
         "-metadata", f"title={request.title}", str(output_path),
     ])
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, check=False, timeout=600
+        )
+    except subprocess.TimeoutExpired as exc:
+        output_path.unlink(missing_ok=True)
+        raise RuntimeError("FFmpeg audio mix timed out after 600 seconds.") from exc
     if result.returncode != 0:
         output_path.unlink(missing_ok=True)
         raise RuntimeError(f"FFmpeg audio mix failed: {result.stderr[-1600:]}")
@@ -184,7 +190,13 @@ def mux_video_with_audio(video_url: str, audio_url: str, title: str) -> dict:
         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
         "-shortest", "-movflags", "+faststart", str(output_path),
     ]
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    try:
+        result = subprocess.run(
+            command, capture_output=True, text=True, check=False, timeout=900
+        )
+    except subprocess.TimeoutExpired as exc:
+        output_path.unlink(missing_ok=True)
+        raise RuntimeError("FFmpeg audio/video mux timed out after 900 seconds.") from exc
     if result.returncode != 0:
         output_path.unlink(missing_ok=True)
         raise RuntimeError(f"FFmpeg audio/video mux failed: {result.stderr[-1600:]}")

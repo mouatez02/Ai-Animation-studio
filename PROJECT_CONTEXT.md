@@ -114,3 +114,8 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 ## Failed media output cleanup
 
 - The media mixer and video/audio muxer remove their generated destination file when FFmpeg returns a non-zero exit status, preventing incomplete output artifacts from being mistaken for completed media. Regression tests simulate FFmpeg writing a partial file before failing and verify that the partial artifact is removed. Successful output behavior and command construction are unchanged.
+
+
+## FFmpeg process timeout handling
+
+- Episode audio mixing now has a 600-second subprocess timeout; final video/audio muxing has a 900-second timeout. If either FFmpeg process exceeds its limit, the incomplete destination is removed and the service raises a clear runtime error rather than leaving a partial media artifact. Regression tests simulate timeout after partial output creation for both paths. Successful command and encoding behavior are unchanged.

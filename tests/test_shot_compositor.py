@@ -209,8 +209,6 @@ def test_prepared_frame_assets_are_pixel_equivalent_to_uncached_composition():
 
 
 def test_prepare_frame_assets_applies_static_resizing_once():
-    from app.models.shot_composition import ShotFaceOverlayCue
-
     background = Image.new("RGBA", (100, 60), "white")
     character = Image.new("RGBA", (20, 10), (255, 0, 0, 128))
     face = Image.new("RGBA", (8, 6), (0, 0, 255, 128))

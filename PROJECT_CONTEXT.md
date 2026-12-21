@@ -224,3 +224,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Still-image motion rendering validates the same 12–60 FPS range and passes the requested rate to FFmpeg while calculating the corresponding frame count.
 - This enables genuine 60-FPS frame generation in these paths when callers request it; it does not claim 1080p output across every renderer. Still-image motion and layered-character rendering retain their existing 1280x720 canvas in this change. Resolution unification remains a separate follow-up and must preserve shot composition dimensions and memory bounds.
 - No audio timing, synthesized speech duration, voice assignment, SFX policy or soundtrack behavior is changed.
+
+
+## Vertical short-form output defaults
+
+- Shot composition, episode-shot rendering, layered-character rendering, still-image motion and final episode assembly now default to a portrait 1080x1920 (9:16) canvas at 30 FPS, targeting TikTok and YouTube Shorts.
+- Layered-character rendering now takes validated even width/height values from its request instead of using a fixed 1280x720 canvas, so its raster canvas and FFmpeg input dimensions remain consistent with the selected output profile.
+- 60 FPS remains available as an explicit option; choosing it increases frame generation workload and should be used when motion is generated at that cadence. No automatic frame interpolation is claimed.
+- Portrait defaults do not guarantee safe placement of every subtitle or subject; content-aware safe-area layout and platform-specific UI avoidance remain separate work. No audio duration or soundtrack behavior is changed.

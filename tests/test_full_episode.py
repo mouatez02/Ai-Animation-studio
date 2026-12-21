@@ -134,6 +134,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         return {"passed": True, "checks": []}
 
     monkeypatch.setattr(full_episode.EpisodeProductionAgent, "plan", plan_episode)
+    monkeypatch.setattr(full_episode, "inspect_episode_plan_integrity", lambda _plan: (calls.append("plan_integrity") or {"passed": True, "issues": []}))
     monkeypatch.setattr(full_episode, "generate_episode_asset_pack", generate_assets)
     monkeypatch.setattr(full_episode, "remove_image_background", remove_background)
     monkeypatch.setattr(full_episode, "inspect_episode_visual_assets", visual_qc)
@@ -147,6 +148,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
 
     assert calls == [
         "plan",
+        "plan_integrity",
         "assets",
         ("cutout", "robot.png"),
         "visual_qc",
@@ -160,6 +162,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
     assert result["subtitle_url"] == "/media/captions/final.srt"
     assert result["shots_rendered"] == 1
     assert result["sound_effect_count"] == 3
+    assert result["plan_integrity_check"]["passed"] is True
 
 
 def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):
@@ -188,4 +191,31 @@ def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):
     monkeypatch.setattr(full_episode, "produce_episode_audio_with_lipsync", should_not_run)
 
     with pytest.raises(RuntimeError, match="Pre-render visual asset QC failed"):
+        asyncio.run(full_episode.produce_episode(_request()))
+
+ 
+def test_full_episode_stops_before_asset_generation_when_plan_integrity_fails(monkeypatch):
+    async def plan_episode(_self, _episode):
+        return _plan()
+
+    monkeypatch.setattr(full_episode.EpisodeProductionAgent, "plan", plan_episode)
+    monkeypatch.setattr(
+        full_episode,
+        "inspect_episode_plan_integrity",
+        lambda _plan: {
+            "passed": False,
+            "issues": [{
+                "code": "dialogue_speaker_not_staged",
+                "severity": "error",
+                "message": "Dialogue speaker 'ghost' is not staged.",
+            }],
+        },
+    )
+
+    async def should_not_generate_assets(*_args, **_kwargs):
+        pytest.fail("Asset generation must not start after plan integrity failure.")
+
+    monkeypatch.setattr(full_episode, "generate_episode_asset_pack", should_not_generate_assets)
+
+    with pytest.raises(RuntimeError, match="Episode plan integrity preflight failed.*dialogue_speaker_not_staged"):
         asyncio.run(full_episode.produce_episode(_request()))

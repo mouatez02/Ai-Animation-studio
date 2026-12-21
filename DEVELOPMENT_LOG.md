@@ -121,4 +121,17 @@ For each subsequent work unit, append:
 - **Tests:** Added focused coverage in `tests/test_shot_compositor.py`. CI validation is pending; no local or remote test pass is claimed yet.
 - **Decision:** Opened as a separate test-only PR; production rendering code and encoding settings are unchanged.
 - **Remaining risks:** The test deterministically exercises the watchdog callback during frame delivery but does not reproduce an OS-level blocked pipe or validate throughput.
-- **Next step:** Review the exact patch, run all required CI checks, and merge only if the exact PR head passes.
+- **CI:** All three GitHub Actions test checks passed on exact PR head `8e303b6f1843ce7ea01c2eb9ffc3cbe75c1b8807`.
+- **Decision:** PR #92 was squash-merged as `5a5bce825cb8d6b4a9c731fc8535904adb973c28`.
+
+
+### 2026-12-21 — Add reproducible shot-render benchmark harness
+
+- **Goal:** Make the outstanding render-throughput measurement repeatable without external image, speech, or LLM services.
+- **Finding/root cause:** Existing tests validate render correctness and output metadata, but do not measure the composed-shot renderer's wall-clock throughput at target portrait resolution.
+- **Changes:** Added `scripts/benchmark_shot_render.py`. It creates synthetic local assets, invokes the real FFmpeg-backed `render_composed_shot` path, supports warm-up and repeated runs, and reports elapsed time, rendered FPS, real-time factor, output size, requested dimensions/FPS, Python/platform, and FFmpeg version. A lightweight default profile supports smoke checks; target profile is explicitly selected by CLI arguments.
+- **Usage:** `python scripts/benchmark_shot_render.py` for the small smoke profile; `python scripts/benchmark_shot_render.py --width 1080 --height 1920 --fps 60 --duration 5 --warmup 1 --iterations 3` for a representative local measurement.
+- **Tests:** CI will validate imports, lint and the existing test suite. The benchmark itself has not been run in a representative target environment; no throughput result or 60 FPS sustainability claim is made.
+- **Decision:** Opened as a standalone benchmark-tooling PR; production rendering code and encoding settings are unchanged.
+- **Remaining risks:** Results depend on CPU, FFmpeg build, OS and available resources. The synthetic scene is a controlled baseline and does not represent the full asset-generation/audio/episode pipeline.
+- **Next step:** Validate the script in CI, then run target-profile measurements on the intended deployment hardware and record the environment and results.

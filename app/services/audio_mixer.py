@@ -141,6 +141,7 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
     ])
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     if result.returncode != 0:
+        output_path.unlink(missing_ok=True)
         raise RuntimeError(f"FFmpeg audio mix failed: {result.stderr[-1600:]}")
 
     response = {
@@ -185,5 +186,6 @@ def mux_video_with_audio(video_url: str, audio_url: str, title: str) -> dict:
     ]
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     if result.returncode != 0:
+        output_path.unlink(missing_ok=True)
         raise RuntimeError(f"FFmpeg audio/video mux failed: {result.stderr[-1600:]}")
     return {"video_url": f"/media/renders/{output_name}", "format": "mp4", "audio_included": True}

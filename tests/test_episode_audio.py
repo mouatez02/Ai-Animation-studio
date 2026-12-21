@@ -68,6 +68,7 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     monkeypatch.setattr(lip_sync, "synthesize_aligned_visemes", aligned)
     monkeypatch.setattr(speech, "synthesize_with_elevenlabs", narrator)
     monkeypatch.setattr(sound_effects, "generate_episode_sound_effects", sfx)
+    monkeypatch.setattr(episode_audio, "inspect_post_synthesis_speech", lambda tracks, **kwargs: {"passed": True, "speech_track_count": len(tracks), "issues": []})
     monkeypatch.setattr(episode_audio, "mix_episode_audio", mix)
 
     result = asyncio.run(episode_audio.produce_episode_audio_with_lipsync(
@@ -86,3 +87,4 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     assert tracks[0].start_seconds == 1.5
     assert tracks[1].track_type == "dialogue"
     assert tracks[1].start_seconds == 3.0
+    assert result["post_synthesis_speech_check"]["passed"] is True

@@ -363,6 +363,30 @@ def test_video_audio_mux_raises_when_ffmpeg_fails(tmp_path, monkeypatch):
         )
 
 
+def test_audio_mix_removes_partial_output_when_ffmpeg_fails(tmp_path, monkeypatch):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    (audio_dir / "dialogue.mp3").write_bytes(b"audio")
+    monkeypatch.setattr(audio_mixer, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(
+        audio_mixer.shutil, "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
+
+    def fake_run(command, **kwargs):
+        from pathlib import Path
+
+        Path(command[-1]).write_bytes(b"partial")
+        return SimpleNamespace(returncode=1, stderr="encode failed")
+
+    monkeypatch.setattr(audio_mixer.subprocess, "run", fake_run)
+
+    with pytest.raises(RuntimeError, match="FFmpeg audio mix failed"):
+        audio_mixer.mix_episode_audio(_request())
+
+    assert list(audio_dir.glob("mix-*.mp3")) == []
+
+
 def test_video_audio_mux_requires_ffmpeg(tmp_path, monkeypatch):
     monkeypatch.setattr(
         audio_mixer, "get_settings",
@@ -377,6 +401,40 @@ def test_video_audio_mux_requires_ffmpeg(tmp_path, monkeypatch):
             "Unavailable episode",
         )
 
+
+
+def test_video_audio_mux_removes_partial_output_when_ffmpeg_fails(tmp_path, monkeypatch):
+    renders_dir = tmp_path / "renders"
+    audio_dir = tmp_path / "audio"
+    renders_dir.mkdir()
+    audio_dir.mkdir()
+    (renders_dir / "silent.mp4").write_bytes(b"video")
+    (audio_dir / "episode.mp3").write_bytes(b"audio")
+    monkeypatch.setattr(
+        audio_mixer, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(
+        audio_mixer.shutil, "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
+
+    def fake_run(command, **kwargs):
+        from pathlib import Path
+
+        Path(command[-1]).write_bytes(b"partial")
+        return SimpleNamespace(returncode=1, stderr="mux failed")
+
+    monkeypatch.setattr(audio_mixer.subprocess, "run", fake_run)
+
+    with pytest.raises(RuntimeError, match="FFmpeg audio/video mux failed"):
+        audio_mixer.mux_video_with_audio(
+            "/media/renders/silent.mp4",
+            "/media/audio/episode.mp3",
+            "Failed episode",
+        )
+
+    assert list(renders_dir.glob("Failed-episode-*.mp4")) == []
 
 
 @pytest.mark.parametrize(

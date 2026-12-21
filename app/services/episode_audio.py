@@ -20,6 +20,7 @@ async def produce_episode_audio(
         plan,
         voice_assignments,
         narrator_voice_id=narrator_voice_id,
+        include_alignment=True,
     )
     speech_tracks = [
         {
@@ -78,6 +79,16 @@ async def produce_episode_audio(
         "sound_effect_count": len(sfx_tracks),
         "track_count": len(mix_tracks),
         "post_synthesis_speech_check": speech_continuity,
+        "provider_alignment": [
+            {
+                "order": index,
+                "track_type": item["track_type"],
+                "character_id": item.get("character_id"),
+                **item["provider_alignment"],
+            }
+            for index, item in enumerate(voice_tracks)
+            if item.get("provider_alignment") is not None
+        ],
     }
 
 

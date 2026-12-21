@@ -107,6 +107,7 @@ def test_standard_audio_pipeline_includes_post_synthesis_speech_qc(monkeypatch):
             "shot_index": 0,
             "start_hint_seconds": 3.0,
             "allow_same_speaker_overlap": True,
+            "provider_alignment": {"character_count": 11, "duration_seconds": 1.4},
         }]
 
     async def sfx(*args, **kwargs):
@@ -134,3 +135,10 @@ def test_standard_audio_pipeline_includes_post_synthesis_speech_qc(monkeypatch):
     assert captured["tracks"][0]["start_seconds"] == 3.0
     assert captured["tracks"][0]["shot_end_seconds"] == 30.0
     assert captured["tracks"][0]["allow_same_speaker_overlap"] is True
+    assert result["provider_alignment"] == [{
+        "order": 0,
+        "track_type": "character_dialogue",
+        "character_id": "lina",
+        "character_count": 11,
+        "duration_seconds": 1.4,
+    }]

@@ -69,19 +69,22 @@ def test_prepare_image_asset_cleans_both_outputs_when_preview_publish_fails(tmp_
         "get_settings",
         lambda: SimpleNamespace(media_dir=tmp_path),
     )
+    import os
+
     original = asset_processor.persist_media_assets
 
     def fail_after_first_publish(directory, assets):
-        def fail_second(self, target):
-            if not hasattr(fail_second, "calls"):
-                fail_second.calls = 0
-            fail_second.calls += 1
-            if fail_second.calls == 2:
-                raise OSError("simulated preview publish failure")
-            return original_replace(self, target)
+        original_link = os.link
+        calls = 0
 
-        original_replace = __import__("pathlib").Path.replace
-        monkeypatch.setattr(__import__("pathlib").Path, "replace", fail_second)
+        def fail_second(source, target, *args, **kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise OSError("simulated preview publish failure")
+            return original_link(source, target, *args, **kwargs)
+
+        monkeypatch.setattr(os, "link", fail_second)
         return original(directory, assets)
 
     monkeypatch.setattr(asset_processor, "persist_media_assets", fail_after_first_publish)

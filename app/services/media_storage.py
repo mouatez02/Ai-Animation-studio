@@ -5,19 +5,40 @@ from pathlib import Path
 
 
 def persist_audio_asset(directory: Path, prefix: str, content: bytes) -> Path:
-    """Atomically publish generated audio so failed writes never leave a final-looking file."""
+    """Atomically publish generated audio without overwriting another asset."""
+    if (
+        not isinstance(prefix, str)
+        or not prefix
+        or any(character not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for character in prefix)
+    ):
+        raise ValueError("Audio asset prefix must contain only letters, numbers, hyphens or underscores.")
+    if not isinstance(content, bytes):
+        raise TypeError("Audio asset content must be bytes.")
+
     directory.mkdir(parents=True, exist_ok=True)
-    output_path = directory / f"{prefix}-{uuid.uuid4().hex[:12]}.mp3"
-    temporary_path = directory / f".{output_path.name}.tmp"
+    token = uuid.uuid4().hex
+    output_path = directory / f"{prefix}-{token}.mp3"
+    temporary_path = directory / f".{token}.tmp"
+    published_identity = None
     try:
         with temporary_path.open("xb") as output:
             output.write(content)
             output.flush()
             os.fsync(output.fileno())
-        temporary_path.replace(output_path)
+        staged_stat = temporary_path.stat(follow_symlinks=False)
+        os.link(temporary_path, output_path)
+        published_identity = (staged_stat.st_dev, staged_stat.st_ino)
+        temporary_path.unlink()
     except BaseException:
         temporary_path.unlink(missing_ok=True)
-        output_path.unlink(missing_ok=True)
+        if published_identity is not None:
+            try:
+                current = output_path.stat(follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                if (current.st_dev, current.st_ino) == published_identity:
+                    output_path.unlink(missing_ok=True)
         raise
     return output_path
 

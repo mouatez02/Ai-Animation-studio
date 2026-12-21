@@ -19,15 +19,47 @@ def test_persist_audio_asset_publishes_complete_bytes_without_temp_file(tmp_path
 
 
 def test_persist_audio_asset_removes_temporary_file_when_publish_fails(monkeypatch, tmp_path):
-    def fail_replace(self, target):
+    def fail_link(source, destination, *args, **kwargs):
         raise OSError("simulated atomic publish failure")
 
-    monkeypatch.setattr(Path, "replace", fail_replace)
+    monkeypatch.setattr(os, "link", fail_link)
 
     with pytest.raises(OSError, match="simulated atomic publish failure"):
         persist_audio_asset(tmp_path, "sfx", b"audio")
 
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("prefix", ["", ".", "..", "../escape", "nested/name", "bad\\x00name"])
+def test_persist_audio_asset_rejects_unsafe_prefix(tmp_path, prefix):
+    with pytest.raises(ValueError, match="prefix"):
+        persist_audio_asset(tmp_path, prefix, b"audio")
+
+    assert not tmp_path.exists() or list(tmp_path.iterdir()) == []
+
+
+def test_persist_audio_asset_rejects_non_bytes_content(tmp_path):
+    with pytest.raises(TypeError, match="bytes"):
+        persist_audio_asset(tmp_path, "voice", "not-bytes")
+
+    assert not tmp_path.exists() or list(tmp_path.iterdir()) == []
+
+
+def test_persist_audio_asset_does_not_overwrite_existing_destination(monkeypatch, tmp_path):
+    token = "a" * 32
+    destination = tmp_path / f"voice-{token}.mp3"
+
+    class FixedUUID:
+        hex = token
+
+    monkeypatch.setattr("app.services.media_storage.uuid.uuid4", lambda: FixedUUID())
+    destination.write_bytes(b"existing-audio")
+
+    with pytest.raises(FileExistsError):
+        persist_audio_asset(tmp_path, "voice", b"new-audio")
+
+    assert destination.read_bytes() == b"existing-audio"
+    assert {path.name for path in tmp_path.iterdir()} == {destination.name}
 
 
 def test_persist_media_assets_publishes_complete_set(tmp_path):

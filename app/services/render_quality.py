@@ -235,7 +235,7 @@ def inspect_render(request: RenderQualityRequest) -> dict:
             "details": "Subtitle file exists." if subtitle_present else "Subtitle file is missing.",
         })
         if subtitle_present:
-            subtitle_ok = subtitle_cue_count > 0 and subtitle_malformed_cues == 0 and subtitle_out_of_bounds_cues == 0 and subtitle_out_of_order_cues == 0
+            subtitle_ok = subtitle_cue_count > 0 and subtitle_malformed_cues == 0 and subtitle_out_of_bounds_cues == 0 and subtitle_overlapping_cues == 0 and subtitle_out_of_order_cues == 0
             checks.append({"name": "subtitle_timing", "passed": subtitle_ok, "details": f"{subtitle_cue_count} valid cue(s); {subtitle_malformed_cues} malformed block(s); {subtitle_out_of_bounds_cues} cue(s) outside media duration; {subtitle_overlapping_cues} overlapping cue(s); {subtitle_out_of_order_cues} out-of-order cue(s)."})
 
     return {

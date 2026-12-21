@@ -116,3 +116,22 @@ def test_episode_narration_requires_a_narrator_voice(monkeypatch):
 
     with pytest.raises(ValueError, match="narrator voice ID is required"):
         asyncio.run(speech.synthesize_episode_dialogue(plan, {"a": "voice-a", "b": "voice-b"}))
+
+
+
+def test_episode_dialogue_preserves_intentional_overlap_metadata(monkeypatch):
+    async def fake_synthesize(text, *, voice_id, model_id, output_format):
+        return Path("generated.mp3")
+
+    monkeypatch.setattr(speech, "synthesize_with_elevenlabs", fake_synthesize)
+    plan = make_plan()
+    plan.shots[0].dialogue[0].allow_same_speaker_overlap = True
+
+    result = asyncio.run(
+        speech.synthesize_episode_dialogue(
+            plan, {"a": "voice-a", "b": "voice-b"}
+        )
+    )
+
+    assert result[0]["allow_same_speaker_overlap"] is True
+    assert result[1]["allow_same_speaker_overlap"] is False

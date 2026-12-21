@@ -101,6 +101,7 @@ async def synthesize_episode_dialogue(
                 "character_id": line.character_id,
                 "text": line.text,
                 "delivery": line.delivery,
+                "allow_same_speaker_overlap": line.allow_same_speaker_overlap,
                 "shot_start_seconds": round(shot_offset, 3),
                 "start_hint_seconds": round(shot_offset + line.start_hint_seconds * scale, 3),
                 "voice_id": voice_id,

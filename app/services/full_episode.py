@@ -44,6 +44,33 @@ def _cleanup_rendered_shots(rendered_shots, render_dir: Path) -> None:
             pass
 
 
+
+def _cleanup_final_episode_outputs(final: dict, media_dir: Path) -> None:
+    """Remove only the final MP4/SRT returned by this episode assembly attempt."""
+    targets = (
+        (final.get("video_url"), "/media/renders/", media_dir / "renders", ".mp4"),
+        (final.get("subtitle_url"), "/media/captions/", media_dir / "captions", ".srt"),
+    )
+    for url, prefix, directory, suffix in targets:
+        if not isinstance(url, str) or not url.startswith(prefix):
+            continue
+        filename = url.removeprefix(prefix)
+        if not filename or "/" in filename or "\\\\" in filename:
+            continue
+        try:
+            root = directory.resolve()
+            candidate = root / filename
+            if candidate.is_symlink():
+                continue
+            path = candidate.resolve()
+            if path.parent != root or path.suffix.lower() != suffix:
+                continue
+            path.unlink(missing_ok=True)
+        except OSError:
+            # Cleanup must never replace the original quality-inspection error.
+            pass
+
+
 async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
     """Run planning, asset generation, cutouts, shot rendering, audio and final assembly."""
     plan = await EpisodeProductionAgent().plan(request.episode)
@@ -155,17 +182,21 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         height=request.height,
         audio_url=audio["audio_url"],
     ))
-    quality = inspect_render(RenderQualityRequest(
-        video_url=final["video_url"],
-        subtitle_url=final["subtitle_url"],
-        expected_duration_seconds=final["duration_seconds"],
-        expected_width=request.width,
-        expected_height=request.height,
-        expected_fps=request.fps,
-    ))
-    if not quality["passed"]:
-        failed = "; ".join(f"{item['name']}: {item['details']}" for item in quality["checks"] if not item["passed"])
-        raise RuntimeError("Final episode quality check failed: " + failed)
+    try:
+        quality = inspect_render(RenderQualityRequest(
+            video_url=final["video_url"],
+            subtitle_url=final["subtitle_url"],
+            expected_duration_seconds=final["duration_seconds"],
+            expected_width=request.width,
+            expected_height=request.height,
+            expected_fps=request.fps,
+        ))
+        if not quality["passed"]:
+            failed = "; ".join(f"{item['name']}: {item['details']}" for item in quality["checks"] if not item["passed"])
+            raise RuntimeError("Final episode quality check failed: " + failed)
+    except Exception:
+        _cleanup_final_episode_outputs(final, get_settings().media_dir)
+        raise
 
     return {
         "title": plan.title,

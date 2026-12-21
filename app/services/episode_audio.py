@@ -72,7 +72,7 @@ async def produce_episode_audio_with_lipsync(
     prompt_influence: float = 0.5,
     normalize: bool = True,
 ) -> dict:
-    """Synthesize dialogue with aligned visemes and return cues on episode timeline."""
+    """Synthesize dialogue with aligned visemes and place all cues on normalized episode time."""
     from app.models.viseme_assets import VisemeAssetRequest
     from app.models.lip_sync import AlignedSpeechLipSyncRequest
     from app.services.viseme_assets import generate_viseme_assets
@@ -95,13 +95,14 @@ async def produce_episode_audio_with_lipsync(
     offset = 0.0
     durations = normalized_shot_durations(plan)
     for shot, duration in zip(plan.shots, durations):
+        scale = duration / shot.duration_hint_seconds
         if shot.narration.strip():
             if not narrator_voice_id:
                 raise ValueError("A narrator voice ID is required because the episode contains narration.")
             path = await synthesize_with_elevenlabs(shot.narration, voice_id=narrator_voice_id)
             voice_tracks.append({
                 "audio_url": f"/media/audio/{path.name}",
-                "start_seconds": round(offset + shot.narration_start_hint_seconds, 3),
+                "start_seconds": round(offset + shot.narration_start_hint_seconds * scale, 3),
                 "track_type": "narration",
             })
         for line in shot.dialogue:
@@ -109,6 +110,7 @@ async def produce_episode_audio_with_lipsync(
             if not voice_id:
                 raise ValueError(f"Missing voice assignment for character '{line.character_id}'.")
             placement = positions.get(line.character_id, {})
+            line_start = round(offset + line.start_hint_seconds * scale, 3)
             aligned = await synthesize_aligned_visemes(AlignedSpeechLipSyncRequest(
                 text=line.text,
                 voice_id=voice_id,
@@ -116,11 +118,11 @@ async def produce_episode_audio_with_lipsync(
                 x=float(placement.get("x", 0)),
                 y=float(placement.get("y", -100)),
                 z_index=int(placement.get("z_index", 60)),
-                start_offset_seconds=round(offset + line.start_hint_seconds, 3),
+                start_offset_seconds=line_start,
             ))
             voice_tracks.append({
                 "audio_url": aligned["audio_url"],
-                "start_seconds": round(offset + line.start_hint_seconds, 3),
+                "start_seconds": line_start,
                 "track_type": "dialogue",
                 "character_id": line.character_id,
             })

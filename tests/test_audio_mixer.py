@@ -250,3 +250,100 @@ def test_audio_mix_response_rejects_invalid_measured_duration(measured_duration)
             measured_duration_seconds=measured_duration,
             track_count=3,
         )
+
+
+
+def test_video_audio_mux_preserves_video_and_maps_audio_to_aac(tmp_path, monkeypatch):
+    renders_dir = tmp_path / "renders"
+    audio_dir = tmp_path / "audio"
+    renders_dir.mkdir()
+    audio_dir.mkdir()
+    (renders_dir / "silent.mp4").write_bytes(b"video")
+    (audio_dir / "episode.mp3").write_bytes(b"audio")
+    monkeypatch.setattr(
+        audio_mixer, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(
+        audio_mixer.shutil, "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured["kwargs"] = kwargs
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(audio_mixer.subprocess, "run", fake_run)
+
+    response = audio_mixer.mux_video_with_audio(
+        "/media/renders/silent.mp4",
+        "/media/audio/episode.mp3",
+        "Final episode",
+    )
+
+    command = captured["command"]
+    assert command[command.index("-i") + 1] == str(renders_dir / "silent.mp4")
+    second_input = command.index("-i", command.index("-i") + 1)
+    assert command[second_input + 1] == str(audio_dir / "episode.mp3")
+    assert command[command.index("-map") + 1] == "0:v:0"
+    second_map = command.index("-map", command.index("-map") + 1)
+    assert command[second_map + 1] == "1:a:0"
+    assert command[command.index("-c:v") + 1] == "copy"
+    assert command[command.index("-c:a") + 1] == "aac"
+    assert command[command.index("-b:a") + 1] == "192k"
+    assert "-shortest" in command
+    assert "-movflags" in command
+    assert "+faststart" in command
+    assert command[-1].startswith(str(renders_dir))
+    assert command[-1].endswith(".mp4")
+    assert captured["kwargs"]["check"] is False
+    assert response["format"] == "mp4"
+    assert response["audio_included"] is True
+    assert response["video_url"].startswith("/media/renders/")
+
+
+def test_video_audio_mux_raises_when_ffmpeg_fails(tmp_path, monkeypatch):
+    renders_dir = tmp_path / "renders"
+    audio_dir = tmp_path / "audio"
+    renders_dir.mkdir()
+    audio_dir.mkdir()
+    (renders_dir / "silent.mp4").write_bytes(b"video")
+    (audio_dir / "episode.mp3").write_bytes(b"audio")
+    monkeypatch.setattr(
+        audio_mixer, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(
+        audio_mixer.shutil, "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
+    monkeypatch.setattr(
+        audio_mixer.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=1, stderr="mux failed"
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match="FFmpeg audio/video mux failed"):
+        audio_mixer.mux_video_with_audio(
+            "/media/renders/silent.mp4",
+            "/media/audio/episode.mp3",
+            "Failed episode",
+        )
+
+
+def test_video_audio_mux_requires_ffmpeg(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        audio_mixer, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: None)
+
+    with pytest.raises(RuntimeError, match="FFmpeg was not found"):
+        audio_mixer.mux_video_with_audio(
+            "/media/renders/silent.mp4",
+            "/media/audio/episode.mp3",
+            "Unavailable episode",
+        )

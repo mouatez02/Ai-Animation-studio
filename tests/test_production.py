@@ -85,7 +85,11 @@ def test_normalize_plan_supplies_safe_values_for_sparse_output():
     assert plan.shots[0].visual_prompt
 
 
-def test_capability_report_is_explicit_about_unconfigured_services():
+def test_capability_report_is_explicit_about_unconfigured_services(monkeypatch):
+    # Keep this capability test independent of host-installed FFmpeg binaries.
+    from app.services import provider_registry
+
+    monkeypatch.setattr(provider_registry.shutil, "which", lambda _name: None)
     report = get_capability_report()
     assert report.image_generation.available is False
     assert report.audio_generation.available is False

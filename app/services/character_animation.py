@@ -8,7 +8,11 @@ from PIL import Image
 
 from app.core.config import get_settings
 from app.models.character_animation import LayeredCharacterRequest
-from app.services.vertical_layout import NormalizedRect
+from app.services.vertical_layout import (
+    NormalizedRect,
+    VerticalSafeArea,
+    validate_portrait_composition,
+)
 
 
 
@@ -377,16 +381,76 @@ def _measure_layer_visible_bounds(layer, image, transform, frame_width, frame_he
         bottom=frame_bottom / frame_height,
     )
 
-def _compose_character_frame(layer_images, request, time_value, face_images=()):
-    background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
-    width, height = request.width, request.height
-    canvas = Image.new("RGBA", (width, height), background)
+
+def _measure_character_visible_bounds(layer_images, transforms, frame_width, frame_height):
+    """Aggregate visible layer bounds by root rig, returning one AABB per character.
+
+    A layer belongs to the root reached by following parent_layer links. Invisible
+    layers are ignored; roots with no visible pixels are omitted. This is a
+    conservative axis-aligned union of rendered layer bounds, not a silhouette.
+    """
+    by_name = {layer.name: layer for layer, _ in layer_images}
+    grouped = {}
+    for layer, image in layer_images:
+        root = layer
+        while root.parent_layer is not None:
+            root = by_name[root.parent_layer]
+        bounds = _measure_layer_visible_bounds(
+            layer, image, transforms[layer.name], frame_width, frame_height
+        )
+        if bounds is None:
+            continue
+        if root.name not in grouped:
+            grouped[root.name] = [bounds.left, bounds.top, bounds.right, bounds.bottom]
+        else:
+            current = grouped[root.name]
+            current[0] = min(current[0], bounds.left)
+            current[1] = min(current[1], bounds.top)
+            current[2] = max(current[2], bounds.right)
+            current[3] = max(current[3], bounds.bottom)
+
+    return {
+        name: NormalizedRect(*edges)
+        for name, edges in grouped.items()
+    }
+
+
+def _resolve_frame_transforms(layer_images, request, time_value):
+    """Resolve all frame-time rig transforms and animation cue offsets once."""
     transforms = _resolve_layer_transforms(layer_images, time_value)
     transforms = _apply_interaction_cues(transforms, request, time_value)
     transforms = _apply_head_orientation_cues(transforms, request, time_value)
     transforms = _apply_eye_gaze_cues(transforms, request, time_value)
     transforms = _apply_eye_target_cues(transforms, request, time_value)
-    transforms = _apply_facial_acting_cues(transforms, request, time_value)
+    return _apply_facial_acting_cues(transforms, request, time_value)
+
+
+def _validate_rendered_character_composition(
+    layer_images, request, time_value, safe_area=None, resolved_transforms=None
+):
+    """Measure visible root-rig bounds at a timestamp and report portrait issues.
+
+    Facing overrides and eye blink deformation are not included in this geometry
+    estimate; results are conservative per-layer AABB unions, not silhouettes.
+    """
+    transforms = resolved_transforms
+    if transforms is None:
+        transforms = _resolve_frame_transforms(layer_images, request, time_value)
+    subjects = _measure_character_visible_bounds(
+        layer_images, transforms, request.width, request.height
+    )
+    return validate_portrait_composition(subjects, safe_area or VerticalSafeArea())
+
+
+def _compose_character_frame(
+    layer_images, request, time_value, face_images=(), resolved_transforms=None
+):
+    background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
+    width, height = request.width, request.height
+    canvas = Image.new("RGBA", (width, height), background)
+    transforms = resolved_transforms
+    if transforms is None:
+        transforms = _resolve_frame_transforms(layer_images, request, time_value)
     facing_overrides = _resolve_facing_overrides(layer_images, transforms, request, time_value)
     for layer, image in layer_images:
         x, y, rotation, scale = transforms[layer.name]
@@ -473,9 +537,22 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         assert process.stdin is not None
+        composition_warnings = set()
         for index in range(frame_count):
             t = index / request.fps
-            frame = _compose_character_frame(layer_images, request, t, face_images)
+            resolved_transforms = None
+            if request.validate_composition:
+                resolved_transforms = _resolve_frame_transforms(layer_images, request, t)
+                composition_warnings.update(
+                    _validate_rendered_character_composition(
+                        layer_images, request, t,
+                        resolved_transforms=resolved_transforms,
+                    )
+                )
+            frame = _compose_character_frame(
+                layer_images, request, t, face_images,
+                resolved_transforms=resolved_transforms,
+            )
             process.stdin.write(frame.tobytes())
         process.stdin.close()
         stderr = process.stderr.read() if process.stderr else b""
@@ -500,5 +577,7 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
         "audio_included": False,
         "motion_presets": sorted({layer.motion_preset for layer, _ in layer_images if layer.motion_preset != "none"}),
         "facial_tracks": sorted({cue.kind for cue, _ in face_images}),
+        "composition_validation_enabled": request.validate_composition,
+        "composition_warnings": sorted(composition_warnings),
         "note": "Layered 2D animation with timed transparent expression and mouth overlays. Overlay artwork must be supplied as PNG assets; audio-driven lip-sync and automatic facial rigging are not included. Transparent backgrounds are composited onto black for MP4 output.",
     }

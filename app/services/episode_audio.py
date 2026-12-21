@@ -54,6 +54,8 @@ async def produce_episode_audio(
                 sum(normalized_shot_durations(plan)[: item["shot_index"] + 1]), 3
             ),
             "allow_same_speaker_overlap": item.get("allow_same_speaker_overlap", False),
+            "expected_text": item.get("text"),
+            "aligned_text": (item.get("provider_alignment") or {}).get("aligned_text"),
         }
         for item in voice_tracks
     ]
@@ -136,7 +138,7 @@ async def produce_episode_audio_with_lipsync(
     from app.models.lip_sync import AlignedSpeechLipSyncRequest
     from app.services.viseme_assets import generate_viseme_assets
     from app.services.lip_sync import synthesize_aligned_visemes
-    from app.services.speech import synthesize_with_elevenlabs
+    from app.services.speech import synthesize_with_elevenlabs_alignment
 
     character_ids = {character.id for character in plan.characters}
     unknown_ids = set(voice_assignments) - character_ids
@@ -158,9 +160,13 @@ async def produce_episode_audio_with_lipsync(
         if shot.narration.strip():
             if not narrator_voice_id:
                 raise ValueError("A narrator voice ID is required because the episode contains narration.")
-            path = await synthesize_with_elevenlabs(shot.narration, voice_id=narrator_voice_id)
+            path, alignment = await synthesize_with_elevenlabs_alignment(
+                shot.narration, voice_id=narrator_voice_id
+            )
             voice_tracks.append({
                 "audio_url": f"/media/audio/{path.name}",
+                "expected_text": shot.narration,
+                "aligned_text": alignment.get("aligned_text"),
                 "start_seconds": round(offset + shot.narration_start_hint_seconds * scale, 3),
                 "track_type": "narration",
                 "shot_id": shot.id,
@@ -189,6 +195,8 @@ async def produce_episode_audio_with_lipsync(
                 "shot_id": shot.id,
                 "shot_end_seconds": round(offset + duration, 3),
                 "allow_same_speaker_overlap": line.allow_same_speaker_overlap,
+                "expected_text": line.text,
+                "aligned_text": aligned.get("aligned_text"),
             })
             cues_by_character.setdefault(line.character_id, []).extend(aligned["cues"])
         offset += duration

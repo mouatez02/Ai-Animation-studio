@@ -38,6 +38,20 @@ def _write_srt(request: EpisodeRenderRequest, path: Path) -> None:
     path.write_text("\n\n".join(blocks) + ("\n" if blocks else ""), encoding="utf-8")
 
 
+def _caption_filter(width: int, height: int, subtitle_filename: str) -> str:
+    """Build a libass subtitle filter with conservative portrait-safe margins."""
+    margin_left = round(width * 0.06)
+    margin_right = round(width * 0.06)
+    margin_bottom = round(height * 0.20) + round(height * 0.015)
+    font_size = max(24, round(width * 0.044))
+    style = (
+        f"FontName=Arial,FontSize={font_size},PrimaryColour=&H00FFFFFF,"
+        f"OutlineColour=&H00000000,BorderStyle=1,Outline=3,Shadow=1,"
+        f"Alignment=2,MarginV={margin_bottom},MarginL={margin_left},MarginR={margin_right}"
+    )
+    return f"subtitles=filename={subtitle_filename}:force_style='{style}'"
+
+
 def render_episode(request: EpisodeRenderRequest) -> dict:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
@@ -70,6 +84,9 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
     subtitle_dir.mkdir(parents=True, exist_ok=True)
     subtitle_name = f"episode-{safe_title}-{token}.srt"
     subtitle_path = subtitle_dir / subtitle_name
+    burn_in_path = render_dir / f".burn-{token}.srt"
+    if request.burn_captions:
+        _write_srt(request, burn_in_path)
     duration = sum(shot.duration_seconds - shot.transition_after_seconds for shot in request.shots)
     has_transitions = any(shot.transition_after_seconds for shot in request.shots)
 
@@ -108,6 +125,11 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
                 )
                 current_label = output_label
                 accumulated_duration += request.shots[index + 1].duration_seconds
+        if request.burn_captions:
+            filters.append(
+                f"[{current_label}]{_caption_filter(request.width, request.height, burn_in_path.name)}[captioned]"
+            )
+            current_label = "captioned"
         command.extend(["-filter_complex", ";".join(filters), "-map", f"[{current_label}]"])
     else:
         def concat_quote(path: Path) -> str:
@@ -124,10 +146,13 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
         if audio_path:
             command.extend(["-i", str(audio_path)])
         command.extend(["-map", "0:v:0"])
-        command.extend([
-            "-vf", f"scale={request.width}:{request.height}:force_original_aspect_ratio=decrease,"
-                   f"pad={request.width}:{request.height}:(ow-iw)/2:(oh-ih)/2,fps={request.fps},format=yuv420p",
-        ])
+        video_filter = (
+            f"scale={request.width}:{request.height}:force_original_aspect_ratio=decrease,"
+            f"pad={request.width}:{request.height}:(ow-iw)/2:(oh-ih)/2,fps={request.fps},format=yuv420p"
+        )
+        if request.burn_captions:
+            video_filter += "," + _caption_filter(request.width, request.height, burn_in_path.name)
+        command.extend(["-vf", video_filter])
 
     command.extend([
         "-c:v", "libx264", "-preset", "medium", "-crf", "20",
@@ -141,12 +166,13 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
     command.extend(["-movflags", "+faststart", str(output_path)])
 
     try:
-        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=1200)
+        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=1200, cwd=str(render_dir))
     except subprocess.TimeoutExpired as exc:
         output_path.unlink(missing_ok=True)
         raise RuntimeError("FFmpeg episode assembly timed out after 1200 seconds.") from exc
     finally:
         concat_path.unlink(missing_ok=True)
+        burn_in_path.unlink(missing_ok=True)
     if result.returncode != 0:
         output_path.unlink(missing_ok=True)
         raise RuntimeError(f"FFmpeg episode assembly failed: {result.stderr[-1800:]}")
@@ -161,4 +187,5 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
         "fps": request.fps,
         "resolution": f"{request.width}x{request.height}",
         "audio_included": audio_path is not None,
+        "captions_burned_in": request.burn_captions,
     }

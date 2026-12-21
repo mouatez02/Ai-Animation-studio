@@ -65,8 +65,9 @@ def persist_media_assets(directory: Path, assets: dict[str, bytes]) -> dict[str,
                 current = destination.stat(follow_symlinks=False)
             except FileNotFoundError:
                 continue
-            # A concurrent writer may replace a published path before rollback.
-            # Remove it only while it still names the inode linked by this batch.
+            # Preserve a replacement already visible at the identity check. The check
+            # and unlink are not a portable compare-and-unlink primitive, so this
+            # narrows (but cannot eliminate) the final path-swap race.
             if current.st_dev == device and current.st_ino == inode:
                 destination.unlink(missing_ok=True)
         raise

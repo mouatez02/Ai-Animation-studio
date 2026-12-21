@@ -194,3 +194,50 @@ def test_portrait_composition_validator_rejects_invalid_mapping_values():
 
     with pytest.raises(TypeError, match="NormalizedRect"):
         validate_portrait_composition({"subject": (0.1, 0.1, 0.9, 0.9)})
+
+
+def test_portrait_composition_validator_treats_touching_edges_as_non_overlap():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    subjects = {
+        "left": NormalizedRect(0.1, 0.2, 0.4, 0.6),
+        "right": NormalizedRect(0.4, 0.2, 0.7, 0.6),
+    }
+
+    assert validate_portrait_composition(subjects) == ()
+
+
+def test_portrait_composition_validator_accepts_subject_on_all_safe_area_boundaries():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    safe = VerticalSafeArea(top=0.1, bottom=0.2, left=0.05, right=0.05)
+    bounds = safe.bounds
+
+    assert validate_portrait_composition({"edge": bounds}, safe) == ()
+
+
+def test_portrait_composition_validator_returns_no_diagnostics_for_empty_mapping():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    assert validate_portrait_composition({}) == ()
+
+
+def test_portrait_composition_diagnostic_order_follows_subject_insertion_order():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    first_order = {
+        "zulu": NormalizedRect(0.1, 0.05, 0.6, 0.5),
+        "alpha": NormalizedRect(0.4, 0.4, 0.9, 0.9),
+    }
+    reversed_order = dict(reversed(list(first_order.items())))
+
+    assert validate_portrait_composition(first_order) == (
+        "zulu: outside portrait safe area",
+        "alpha: outside portrait safe area",
+        "zulu/alpha: overlapping subject bounds",
+    )
+    assert validate_portrait_composition(reversed_order) == (
+        "alpha: outside portrait safe area",
+        "zulu: outside portrait safe area",
+        "alpha/zulu: overlapping subject bounds",
+    )

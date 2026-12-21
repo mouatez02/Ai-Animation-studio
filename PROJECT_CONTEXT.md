@@ -104,3 +104,8 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Provider alignment metadata is descriptive only: it does not change audio bytes, synthesized duration, track offsets, voice assignments or mixer behavior. Do not infer truncation from alignment end time alone, and do not treat alignment duration as measured media duration.
 - The alignment-hardening batch validates provider character arrays for matching non-empty lengths, non-empty character strings, finite numeric non-negative timestamps, per-character start/end ordering and monotonic starts/ends before building viseme cues. It exposes alignment character count and alignment end-time metadata in the aligned-viseme response. This is alignment integrity validation, not a speech-truncation detector.
 - ElevenLabs documents `POST /v1/text-to-speech/{voice_id}/with-timestamps` as returning base64 audio plus character-level alignment and accepts the same `model_id` and `output_format` used by the existing synthesis path. Standard synthesis has a separately tested adapter for that response shape. Do not infer truncation from clip duration or alignment end time alone because natural speaking rate and pauses vary. Preserve actual synthesized audio duration and stable character voice identity; keep final audio limited to narration, dialogue and SFX with no music.
+
+
+## Audio input validation hardening
+
+- PR follow-up explicitly rejects non-finite numeric values (NaN and infinities) in audio mix request duration and track timing/gain/fade fields. Regression tests cover non-finite track values and episode duration. This is input validation only: valid values, generated audio bytes, timeline offsets, fades, gains and FFmpeg command behavior remain unchanged.

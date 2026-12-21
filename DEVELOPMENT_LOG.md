@@ -57,3 +57,15 @@ For each subsequent work unit, append:
 - **Decision:** merged, held, reverted, or follow-up required.
 - **Remaining risks:**
 - **Next step:**
+
+
+### 2026-12-21 — Development log merged; README capability drift found and corrected
+
+- **Goal:** Establish durable development history, then verify that the product overview accurately describes the current implemented speech and lip-sync paths.
+- **Finding/root cause:** PR #86 added \`DEVELOPMENT_LOG.md\`. Both Python CI (run 50898035476) and the tests workflow (run 50898035409) completed successfully for head commit \`90e191041b73f285effe4423a1cb56db0c4e380e\`. PR #86 was squash-merged as \`7df87042cc03dc86bcd4f3487d1076bc913fec85\`. A subsequent README review found two stale overview bullets claiming episode audio was not mixed and audio-driven lip sync was not implemented, despite current episode-audio orchestration and dedicated lip-sync endpoints.
+- **Changes:** Opened branch \`docs/sync-readme-production-capabilities\`. Updated the README overview to describe narration/dialogue/SFX mixing, advisory speech/audio QC, provider alignment, audio-reactive mouth analysis, and approximate six-shape viseme generation. Explicitly documented that the viseme mapping is heuristic and not language-aware phoneme recognition.
+- **Tests:** Documentation-only change; no runtime tests run for this commit. Previous PR #86 CI success is recorded above and is not presented as validation of this new README change.
+- **CI:** PR #86 head \`90e191041b73f285effe4423a1cb56db0c4e380e\`: Python CI run 50898035476 success; tests run 50898035409 success. Documentation branch commit: \`e8952b7fa7807ef38c1f366111ad2f780aebad0c\`.
+- **Decision:** PR #86 merged. README correction prepared on a separate branch for review; not yet merged.
+- **Remaining risks:** README sections elsewhere still describe stage-specific limitations; each must be checked against actual code before broad claims are changed. Approximate viseme timing is not phoneme-perfect and needs visual QA, particularly for Arabic. Full end-to-end production and throughput benchmarking remain open.
+- **Next step:** Review README sections for other stale claims, inspect full-episode orchestration and endpoint contracts, then run a real end-to-end smoke test when provider credentials/services are available.

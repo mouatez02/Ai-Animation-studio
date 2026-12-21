@@ -157,3 +157,54 @@ def test_mixer_applies_individual_sound_effect_gain_and_fades(tmp_path, monkeypa
     assert "volume=1.35" in graph
     assert "afade=t=in:st=0:d=0.200" in graph
     assert "afade=t=out:st=9.600:d=0.400" in graph
+
+
+def test_mixer_reports_measured_encoded_duration_without_changing_requested_duration(
+    tmp_path, monkeypatch
+):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    (audio_dir / "dialogue.mp3").write_bytes(b"audio")
+    monkeypatch.setattr(audio_mixer, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(
+        audio_mixer.shutil, "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else "/usr/bin/ffprobe",
+    )
+
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        if command[0] == "/usr/bin/ffmpeg":
+            return SimpleNamespace(returncode=0, stderr="", stdout="")
+        return SimpleNamespace(returncode=0, stderr="", stdout="12.034\\n")
+
+    monkeypatch.setattr(audio_mixer.subprocess, "run", fake_run)
+
+    result = audio_mixer.mix_episode_audio(_request())
+
+    assert result["duration_seconds"] == 12
+    assert result["measured_duration_seconds"] == 12.034
+    assert calls[1][1:7] == [
+        "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1",
+    ]
+
+
+@pytest.mark.parametrize("probe_result", [
+    SimpleNamespace(returncode=1, stderr="probe failed", stdout=""),
+    SimpleNamespace(returncode=0, stderr="", stdout="N/A"),
+    SimpleNamespace(returncode=0, stderr="", stdout="inf"),
+    SimpleNamespace(returncode=0, stderr="", stdout="-1"),
+])
+def test_duration_probe_omits_unavailable_or_invalid_measurements(monkeypatch, tmp_path, probe_result):
+    monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: "/usr/bin/ffprobe")
+    monkeypatch.setattr(audio_mixer.subprocess, "run", lambda *args, **kwargs: probe_result)
+
+    assert audio_mixer._probe_audio_duration(tmp_path / "mix.mp3") is None
+
+
+def test_duration_probe_is_optional_when_ffprobe_is_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: None)
+
+    assert audio_mixer._probe_audio_duration(tmp_path / "mix.mp3") is None

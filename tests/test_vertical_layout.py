@@ -172,7 +172,7 @@ def test_portrait_composition_validator_reports_safe_area_and_overlap():
 
     subjects = {
         "first": NormalizedRect(0.1, 0.05, 0.5, 0.5),
-        "second": NormalizedRect(0.4, 0.4, 0.8, 0.9),
+        "second": NormalizedRect(0.4, 0.4, 0.98, 0.9),
     }
     issues = validate_portrait_composition(subjects)
     assert "first: outside portrait safe area" in issues

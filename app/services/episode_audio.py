@@ -212,7 +212,15 @@ async def produce_episode_audio_with_lipsync(
     if not mix_tracks:
         raise ValueError("The episode plan contains no voice or sound-effect tracks.")
 
-    pre_mix_track_balance_check = inspect_audio_track_balance(mix_tracks)
+    try:
+        pre_mix_track_balance_check = inspect_audio_track_balance(mix_tracks)
+    except (RuntimeError, ValueError) as exc:
+        pre_mix_track_balance_check = {
+            "passed": None,
+            "available": False,
+            "recommendations_applied": False,
+            "issues": [{"severity": "info", "code": "pre_mix_inspection_unavailable", "message": str(exc)}],
+        }
     mixed = mix_episode_audio(AudioMixRequest(
         title=plan.title,
         duration_seconds=float(plan.target_duration_seconds),

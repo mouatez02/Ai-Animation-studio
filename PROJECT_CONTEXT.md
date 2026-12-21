@@ -309,3 +309,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - CI run 1167 completed successfully on commit 0650acd0901f7e8925f181824370d1cc77c9b6ea: 379 tests passed, with no skipped tests and one warning.
 - The real integration test exercises episode assembly both with and without a transition, then probes the resulting MP4 and verifies 1080x1920 dimensions and an average frame rate of 60 FPS (within ±0.1).
 - This confirms the tested episode-assembly paths produce probeable portrait 60 FPS files in CI. It is not a throughput benchmark and does not establish that every animation pipeline stage sustains real-time 60 FPS rendering.
+
+
+## FFmpeg episode soundtrack integration coverage
+
+- Added real FFmpeg/FFprobe episode-assembly integration coverage for the optional soundtrack path, parameterized across renders with and without a transition.
+- The tests synthesize a short tone fixture, pass it through the actual episode renderer, and inspect the resulting MP4 streams with FFprobe.
+- GitHub Actions run 1171 passed on commit 722514c017b5fd5d19395313a3b7a30de0b13096: 381 tests passed, no failures or skips, and one warning.
+- The integration assertions verify 1080x1920 video, 60 FPS, an AAC audio stream, and the renderer's audio-included result for both assembly paths.
+- This validates the tested soundtrack mux/assembly cases only. It does not add background music, change the project's dialogue/narration/SFX-only audio policy, or establish an end-to-end throughput benchmark or real-time 60 FPS guarantee.

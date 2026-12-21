@@ -78,6 +78,7 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     monkeypatch.setattr(episode_audio, "inspect_post_synthesis_speech", inspect_speech)
     monkeypatch.setattr(episode_audio, "mix_episode_audio", mix)
     monkeypatch.setattr(episode_audio, "inspect_mixed_audio", lambda *_args, **_kwargs: {"passed": True, "warning_count": 0, "issues": []})
+    monkeypatch.setattr(episode_audio, "inspect_audio_track_balance", lambda *_args, **_kwargs: {"passed": True, "warning_count": 0, "issues": []})
 
     result = asyncio.run(episode_audio.produce_episode_audio_with_lipsync(
         _plan(),
@@ -97,6 +98,7 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     assert tracks[1].start_seconds == 3.0
     assert result["post_synthesis_speech_check"]["passed"] is True
     assert result["post_mix_audio_check"]["passed"] is True
+    assert result["pre_mix_track_balance_check"]["passed"] is True
     assert captured["speech_tracks"][1]["allow_same_speaker_overlap"] is True
     assert captured["speech_tracks"][1]["expected_text"] == "Hello there!"
     assert captured["speech_tracks"][1]["aligned_text"] == "Hello there!"

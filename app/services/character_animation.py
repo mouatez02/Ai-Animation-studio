@@ -365,11 +365,16 @@ def _measure_layer_visible_bounds(layer, image, transform, frame_width, frame_he
     if alpha_bounds is None:
         return None
     left, top, right, bottom = alpha_bounds
+    frame_left, frame_top = max(0, paste_x + left), max(0, paste_y + top)
+    frame_right = min(frame_width, paste_x + right)
+    frame_bottom = min(frame_height, paste_y + bottom)
+    if frame_left >= frame_right or frame_top >= frame_bottom:
+        return None
     return NormalizedRect(
-        left=max(0, paste_x + left) / frame_width,
-        top=max(0, paste_y + top) / frame_height,
-        right=min(frame_width, paste_x + right) / frame_width,
-        bottom=min(frame_height, paste_y + bottom) / frame_height,
+        left=frame_left / frame_width,
+        top=frame_top / frame_height,
+        right=frame_right / frame_width,
+        bottom=frame_bottom / frame_height,
     )
 
 def _compose_character_frame(layer_images, request, time_value, face_images=()):

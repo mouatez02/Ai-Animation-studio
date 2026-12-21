@@ -920,6 +920,6 @@ def test_render_layered_character_skips_composition_validation_by_default(monkey
 def test_render_layered_character_collects_composition_warnings_when_enabled(monkeypatch, tmp_path):
     result, calls = _run_render_with_composition_flag(monkeypatch, tmp_path, True)
 
-    assert calls == [0]
+    assert calls == pytest.approx([frame / 12 for frame in range(12)])
     assert result["composition_validation_enabled"] is True
     assert result["composition_warnings"] == ["hero: diagnostic"]

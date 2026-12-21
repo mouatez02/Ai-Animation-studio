@@ -73,27 +73,28 @@ async def produce_episode_audio(
         narrator_voice_id=narrator_voice_id,
         include_alignment=True,
     )
-    speech_tracks = [
-        {
-            "audio_url": item["audio_url"],
-            "start_seconds": item["start_hint_seconds"],
-            "track_type": "narration" if item["track_type"] == "narration" else "dialogue",
-            "character_id": item.get("character_id"),
-            "shot_id": item["shot_id"],
-            "shot_end_seconds": round(
-                sum(normalized_shot_durations(plan)[: item["shot_index"] + 1]), 3
-            ),
-            "allow_same_speaker_overlap": item.get("allow_same_speaker_overlap", False),
-            "expected_text": item.get("text"),
-            "aligned_text": (item.get("provider_alignment") or {}).get("aligned_text"),
-        }
-        for item in voice_tracks
-    ]
-    speech_continuity = inspect_post_synthesis_speech(
-        speech_tracks, episode_duration=float(plan.target_duration_seconds)
-    )
     try:
-        sfx_tracks = await generate_episode_sound_effects(
+        speech_tracks = [
+            {
+                "audio_url": item["audio_url"],
+                "start_seconds": item["start_hint_seconds"],
+                "track_type": "narration" if item["track_type"] == "narration" else "dialogue",
+                "character_id": item.get("character_id"),
+                "shot_id": item["shot_id"],
+                "shot_end_seconds": round(
+                    sum(normalized_shot_durations(plan)[: item["shot_index"] + 1]), 3
+                ),
+                "allow_same_speaker_overlap": item.get("allow_same_speaker_overlap", False),
+                "expected_text": item.get("text"),
+                "aligned_text": (item.get("provider_alignment") or {}).get("aligned_text"),
+            }
+            for item in voice_tracks
+        ]
+        speech_continuity = inspect_post_synthesis_speech(
+            speech_tracks, episode_duration=float(plan.target_duration_seconds)
+        )
+        try:
+            sfx_tracks = await generate_episode_sound_effects(
             plan,
             max_effects=max_effects,
             prompt_influence=prompt_influence,
@@ -121,8 +122,7 @@ async def produce_episode_audio(
                 "fade_out_seconds": item.get("fade_out_seconds", 0),
                 "track_type": "sfx",
             })
-    
-        if not mix_tracks:
+\n        if not mix_tracks:
             raise ValueError("The episode plan contains no voice or sound-effect tracks.")
     
         pre_mix_track_balance_check = _advisory_audio_qc(inspect_audio_track_balance, mix_tracks)

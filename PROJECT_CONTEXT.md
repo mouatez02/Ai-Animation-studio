@@ -364,4 +364,4 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 - PR #91 addresses the raw-frame streaming process lifecycle in `render_composed_shot`: FFmpeg stderr is directed to a temporary file to avoid an undrained pipe filling during frame writes, and the process is bounded by a 1200-second timeout.
 - Timeout handling kills and reaps the child and removes partial output. A regression test covers this cleanup path.
-- CI is pending on PR #91 head `d46f214c128f925debe2211899e41f14e5ca085d`; no merge or runtime performance claim until checks complete.
+- CI is pending on PR #91 head `cdba710a6ec19535d4cc58e8286f87c94adcd831`; no merge or runtime performance claim until checks complete.

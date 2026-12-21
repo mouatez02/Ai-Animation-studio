@@ -387,5 +387,5 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 - The full-episode orchestrator now removes successfully rendered partial shot MP4s when the shot-render stage reports failures or an incomplete shot count.
 - Cleanup is restricted to the returned `/media/renders/` URLs, resolved direct-child MP4 paths under the configured render directory. It is best-effort and preserves the original failure.
-- Tests cover safe deletion and rejection of traversal-shaped, unrelated and non-render URLs.
+- Tests cover safe deletion and rejection of traversal-shaped, unrelated and non-render URLs; symlink entries are rejected so cleanup cannot follow a link to another file.
 - This is not a general media-retention system and does not address assets/audio left by failures in other pipeline stages. CI is pending for the dedicated PR.

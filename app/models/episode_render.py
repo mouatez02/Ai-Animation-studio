@@ -24,9 +24,9 @@ class ShotRenderInput(BaseModel):
 class EpisodeRenderRequest(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     shots: list[ShotRenderInput] = Field(min_length=1, max_length=100)
-    fps: int = Field(default=24, ge=12, le=60)
-    width: int = Field(default=1280, ge=320, le=1920)
-    height: int = Field(default=720, ge=320, le=1920)
+    fps: int = Field(default=30, ge=12, le=60)
+    width: int = Field(default=1080, ge=320, le=1920)
+    height: int = Field(default=1920, ge=320, le=1920)
     audio_url: str | None = Field(default=None, pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$")
 
     @field_validator("width", "height")

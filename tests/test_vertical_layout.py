@@ -69,3 +69,47 @@ def test_rejects_invalid_safe_area_insets(kwargs):
 def test_rejects_non_finite_subject_geometry():
     with pytest.raises(ValueError, match="finite"):
         clamp_center_to_safe_area(math.nan, 0.5, 0.1, 0.1)
+
+
+@pytest.mark.parametrize(
+    ("rect", "expected"),
+    [
+        (NormalizedRect(0.4, 0.3, 0.6, 0.5), NormalizedRect(0.4, 0.3, 0.6, 0.5)),
+        (NormalizedRect(0.0, 0.0, 0.2, 0.2), NormalizedRect(0.06, 0.08, 0.26, 0.28)),
+        (NormalizedRect(0.8, 0.8, 1.0, 1.0), NormalizedRect(0.74, 0.60, 0.94, 0.80)),
+    ],
+)
+def test_clamp_rect_keeps_overlay_inside_safe_area_without_resizing(rect, expected):
+    from app.services.vertical_layout import clamp_rect_to_safe_area
+
+    result = clamp_rect_to_safe_area(rect)
+
+    assert result.left == pytest.approx(expected.left)
+    assert result.top == pytest.approx(expected.top)
+    assert result.right == pytest.approx(expected.right)
+    assert result.bottom == pytest.approx(expected.bottom)
+    assert result.width == pytest.approx(rect.width)
+    assert result.height == pytest.approx(rect.height)
+
+
+def test_clamp_rect_respects_custom_safe_area():
+    from app.services.vertical_layout import clamp_rect_to_safe_area
+
+    safe = VerticalSafeArea(top=0.1, bottom=0.25, left=0.1, right=0.1)
+    result = clamp_rect_to_safe_area(NormalizedRect(0.8, 0.8, 1.0, 1.0), safe)
+
+    assert result == NormalizedRect(0.7, 0.65, 0.9, 0.85)
+
+
+def test_clamp_rect_rejects_overlay_larger_than_safe_area():
+    from app.services.vertical_layout import clamp_rect_to_safe_area
+
+    with pytest.raises(ValueError, match="larger than the safe area"):
+        clamp_rect_to_safe_area(NormalizedRect(0.0, 0.0, 0.9, 0.9))
+
+
+def test_clamp_rect_requires_normalized_rect_instance():
+    from app.services.vertical_layout import clamp_rect_to_safe_area
+
+    with pytest.raises(TypeError, match="NormalizedRect"):
+        clamp_rect_to_safe_area((0.1, 0.1, 0.9, 0.9))

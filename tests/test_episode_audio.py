@@ -24,6 +24,7 @@ def _plan():
                 "character_id": "lina",
                 "text": "Hello there!",
                 "start_hint_seconds": 2,
+                "allow_same_speaker_overlap": True,
             }],
         }],
     )
@@ -68,7 +69,11 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     monkeypatch.setattr(lip_sync, "synthesize_aligned_visemes", aligned)
     monkeypatch.setattr(speech, "synthesize_with_elevenlabs", narrator)
     monkeypatch.setattr(sound_effects, "generate_episode_sound_effects", sfx)
-    monkeypatch.setattr(episode_audio, "inspect_post_synthesis_speech", lambda tracks, **kwargs: {"passed": True, "speech_track_count": len(tracks), "issues": []})
+    def inspect_speech(tracks, **kwargs):
+        captured["speech_tracks"] = tracks
+        return {"passed": True, "speech_track_count": len(tracks), "issues": []}
+
+    monkeypatch.setattr(episode_audio, "inspect_post_synthesis_speech", inspect_speech)
     monkeypatch.setattr(episode_audio, "mix_episode_audio", mix)
 
     result = asyncio.run(episode_audio.produce_episode_audio_with_lipsync(
@@ -88,3 +93,4 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     assert tracks[1].track_type == "dialogue"
     assert tracks[1].start_seconds == 3.0
     assert result["post_synthesis_speech_check"]["passed"] is True
+    assert captured["speech_tracks"][1]["allow_same_speaker_overlap"] is True

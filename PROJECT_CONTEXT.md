@@ -133,3 +133,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Standard ElevenLabs speech, timestamp-aligned speech and generated SFX now publish audio files atomically: bytes are written to a unique temporary file in the destination directory, flushed, then renamed to the final MP3 path.
 - If writing or publishing fails, temporary and destination artifacts are removed before the error propagates. This prevents incomplete generated audio from appearing under a final asset URL.
 - The change does not alter provider requests, audio bytes, voice assignments, timing, SFX mix policy or final-video audio policy.
+
+
+## Atomic visual asset and preview publication
+
+- Image ingestion and local background removal now encode the full-resolution PNG and its preview before publishing either file. Both payloads are staged in the destination directory and then renamed into place.
+- If staging or publication fails, temporary files and any already-published member of that output pair are removed, preventing a failed request from leaving a partial asset/preview pair. The original source image is never included in rollback.
+- Regression tests simulate failure on the second rename for both image preparation and background removal and verify cleanup. Image formats, dimensions, alpha handling, preview sizing and returned URLs remain unchanged.

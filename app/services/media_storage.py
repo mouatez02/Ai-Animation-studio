@@ -20,3 +20,36 @@ def persist_audio_asset(directory: Path, prefix: str, content: bytes) -> Path:
         output_path.unlink(missing_ok=True)
         raise
     return output_path
+
+
+def persist_media_assets(directory: Path, assets: dict[str, bytes]) -> dict[str, Path]:
+    """Stage a related set of assets before publishing; roll back the set on failure."""
+    if not assets:
+        raise ValueError("At least one media asset is required.")
+    if len(set(assets)) != len(assets) or any(Path(name).name != name or not name for name in assets):
+        raise ValueError("Media asset names must be unique plain filenames.")
+    directory.mkdir(parents=True, exist_ok=True)
+    staged: dict[str, Path] = {}
+    published: list[Path] = []
+    token = uuid.uuid4().hex
+    try:
+        for name, content in assets.items():
+            if not isinstance(content, bytes):
+                raise TypeError("Media asset content must be bytes.")
+            temporary = directory / f".{name}.{token}.tmp"
+            with temporary.open("xb") as output:
+                output.write(content)
+                output.flush()
+                os.fsync(output.fileno())
+            staged[name] = temporary
+        for name, temporary in staged.items():
+            destination = directory / name
+            temporary.replace(destination)
+            published.append(destination)
+        return {name: directory / name for name in assets}
+    except BaseException:
+        for temporary in staged.values():
+            temporary.unlink(missing_ok=True)
+        for destination in published:
+            destination.unlink(missing_ok=True)
+        raise

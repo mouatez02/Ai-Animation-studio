@@ -5,6 +5,7 @@ import uuid
 
 from PIL import Image, ImageOps
 from app.core.config import get_settings
+from app.services.media_storage import persist_media_assets
 
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 ALLOWED_FORMATS = {"PNG", "JPEG", "WEBP"}
@@ -43,13 +44,15 @@ def prepare_image_asset(data: bytes, asset_id: str) -> dict:
     out_dir = get_settings().media_dir / "assets"
     out_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{safe_id}-{unique}.png"
-    output = out_dir / filename
-    image.save(output, format="PNG", optimize=True)
-
     preview = image.copy()
     preview.thumbnail((512, 512), Image.Resampling.LANCZOS)
     preview_name = f"{safe_id}-{unique}-preview.png"
-    preview.save(out_dir / preview_name, format="PNG", optimize=True)
+    payloads = {}
+    for name, prepared in ((filename, image), (preview_name, preview)):
+        buffer = BytesIO()
+        prepared.save(buffer, format="PNG", optimize=True)
+        payloads[name] = buffer.getvalue()
+    persist_media_assets(out_dir, payloads)
 
     return {
         "asset_id": safe_id,

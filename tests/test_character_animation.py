@@ -893,33 +893,42 @@ def _run_render_with_composition_flag(monkeypatch, tmp_path, enabled):
     monkeypatch.setattr(service.shutil, "which", lambda _: "/usr/bin/ffmpeg")
     monkeypatch.setattr(service.subprocess, "Popen", FakeProcess)
     calls = []
+    transform_calls = []
+    monkeypatch.setattr(
+        service,
+        "_resolve_frame_transforms",
+        lambda layers, request, t: transform_calls.append(t) or {"body": (0, 0, 0, 1)},
+    )
     monkeypatch.setattr(
         service,
         "_validate_rendered_character_composition",
-        lambda layers, request, t: calls.append(t) or ("hero: diagnostic",),
+        lambda layers, request, t, **kwargs: calls.append(t) or ("hero: diagnostic",),
     )
     monkeypatch.setattr(
         service,
         "_compose_character_frame",
-        lambda layers, request, t, face_images=(): Image.new("RGB", (request.width, request.height)),
+        lambda layers, request, t, face_images=(), resolved_transforms=None: Image.new("RGB", (request.width, request.height)),
     )
 
     request = base_request(duration_seconds=1, fps=12, validate_composition=enabled)
     result = service.render_layered_character(request)
-    return result, calls
+    return result, calls, transform_calls
 
 
 def test_render_layered_character_skips_composition_validation_by_default(monkeypatch, tmp_path):
-    result, calls = _run_render_with_composition_flag(monkeypatch, tmp_path, False)
+    result, calls, transform_calls = _run_render_with_composition_flag(monkeypatch, tmp_path, False)
 
     assert calls == []
+    assert transform_calls == []
     assert result["composition_validation_enabled"] is False
     assert result["composition_warnings"] == []
 
 
 def test_render_layered_character_collects_composition_warnings_when_enabled(monkeypatch, tmp_path):
-    result, calls = _run_render_with_composition_flag(monkeypatch, tmp_path, True)
+    result, calls, transform_calls = _run_render_with_composition_flag(monkeypatch, tmp_path, True)
 
-    assert calls == pytest.approx([frame / 12 for frame in range(12)])
+    expected_times = [frame / 12 for frame in range(12)]
+    assert calls == pytest.approx(expected_times)
+    assert transform_calls == pytest.approx(expected_times)
     assert result["composition_validation_enabled"] is True
     assert result["composition_warnings"] == ["hero: diagnostic"]

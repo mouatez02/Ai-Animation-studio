@@ -1,5 +1,6 @@
 """Probe rendered episode files and report objective delivery checks."""
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -83,7 +84,7 @@ def _stream_duration(stream: dict | None) -> float | None:
         value = float(stream["duration"])
     except (TypeError, ValueError):
         return None
-    return value if value >= 0 else None
+    return value if math.isfinite(value) and value >= 0 else None
 
 
 def _inspect_subtitle_timing(subtitle_path, media_duration: float, tolerance: float) -> tuple[int, int, int, int, int]:
@@ -153,6 +154,8 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         metadata = json.loads(result.stdout)
         duration = float(metadata["format"]["duration"])
         streams = metadata.get("streams", [])
+        if not math.isfinite(duration) or duration <= 0:
+            raise ValueError("Media duration must be a finite positive number.")
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise RuntimeError("FFprobe returned incomplete or invalid media metadata.") from exc
 

@@ -1,0 +1,59 @@
+# Ai-Animation-studio — Development Log
+
+This file is the durable, chronological record of engineering work. Add an entry for every meaningful change, investigation, test run, decision, rollback, and merge. Never describe a check as passing unless its result was observed.
+
+## Working rules
+
+- Inspect the current `main` state before changing code.
+- Make one focused change per branch/PR where practical.
+- Record the problem, root cause (when confirmed), files/systems affected, implementation, tests, CI run/commit, outcome, and known limitations.
+- Run relevant regression tests and inspect the exact PR head's CI before merge.
+- Do not merge broad or stale branches merely to close old work.
+- Preserve existing behavior unless a deliberate change is documented.
+- Distinguish mocked/unit validation from real integration tests and performance benchmarks.
+- Keep unresolved items visible; do not label the project fully stable until end-to-end acceptance criteria pass.
+
+## 2026-12-21 — Documentation baseline and current project checkpoint
+
+### Repository checkpoint
+
+- Repository: `mouatez02/Ai-Animation-studio`
+- Baseline main commit reported by the preceding GitHub work session: `f8a9f2676558ef6afc35a20362edb36b0f880c1c`.
+- Existing project notes are maintained in `PROJECT_CONTEXT.md`; this log is the chronological companion and must be updated alongside that context when meaningful work is completed.
+
+### Work recorded from the preceding session
+
+- PR #84: composition/character-rig diagnostics work was merged. The recorded scope included opt-in character composition validation and diagnostics. Do not infer full visual correctness from helper-level tests.
+- PR #85: provider-aligned speech text retention and advisory trailing-text coverage checks were merged. The check compares normalized requested text with provider-aligned text and warns about a materially shorter trailing prefix. It is advisory, not proof of audible truncation; it does not detect arbitrary internal substitutions or omissions.
+- Earlier audio QC work in the project context includes pre-/post-mix checks and speech continuity/track-balance inspection. Preserve those paths when making future audio changes.
+- Prior CI notes in `PROJECT_CONTEXT.md` document real FFmpeg/FFprobe episode assembly integration tests, including portrait 1080x1920 and 60 FPS output checks for tested assembly paths, plus optional soundtrack muxing. These tests do not establish real-time throughput across every pipeline stage.
+
+### Verification status at this checkpoint
+
+- The previous session reported successful CI for the relevant merged changes, but this log entry does not independently re-run CI.
+- No claim is made here that every project issue is fixed or that the studio has passed full production acceptance.
+- End-to-end production, visual QA, performance benchmarking, and regression review remain required before declaring the studio production-ready.
+
+### Next planned work
+
+1. Re-fetch current `main`, open PRs, and latest workflow runs; verify repository state rather than relying only on this historical checkpoint.
+2. Inventory failing tests, TODOs, known defects, and high-risk production paths.
+3. Execute/extend an end-to-end episode workflow covering script, scenes, character assets/animation, speech, lip sync, composition, render, mux, and final media inspection.
+4. Validate final MP4 metadata with FFprobe (resolution, frame rate, codecs, duration, audio streams) and visually inspect representative frames.
+5. Benchmark render throughput at target 1080x1920/60 FPS; report measured results separately from metadata correctness.
+6. Fix findings in small isolated PRs; record exact commits, CI evidence, and limitations here and in `PROJECT_CONTEXT.md`.
+
+## Entry template
+
+For each subsequent work unit, append:
+
+### YYYY-MM-DD — Short title
+
+- **Goal:**
+- **Finding/root cause:** (mark unconfirmed hypotheses as such)
+- **Changes:** files and behavior changed.
+- **Tests:** exact commands/suites and outcomes.
+- **CI:** workflow/run URL or ID, tested commit SHA, result.
+- **Decision:** merged, held, reverted, or follow-up required.
+- **Remaining risks:**
+- **Next step:**

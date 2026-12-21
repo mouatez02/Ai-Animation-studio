@@ -29,7 +29,7 @@ def _cleanup_rendered_shots(rendered_shots, render_dir: Path) -> None:
         if not isinstance(url, str) or not url.startswith("/media/renders/"):
             continue
         filename = url.removeprefix("/media/renders/")
-        if not filename or "/" in filename or chr(92) in filename:
+        if not filename or "/" in filename or "\\" in filename:
             continue
         path = (root / filename).resolve()
         if path.parent != root or path.suffix.lower() != ".mp4":
@@ -39,6 +39,7 @@ def _cleanup_rendered_shots(rendered_shots, render_dir: Path) -> None:
         except OSError:
             # Preserve the original render failure; cleanup is best-effort.
             pass
+
 
 async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
     """Run planning, asset generation, cutouts, shot rendering, audio and final assembly."""

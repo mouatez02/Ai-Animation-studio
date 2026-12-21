@@ -26,7 +26,14 @@ def persist_media_assets(directory: Path, assets: dict[str, bytes]) -> dict[str,
     """Stage a related set of assets before publishing; roll back the set on failure."""
     if not assets:
         raise ValueError("At least one media asset is required.")
-    if len(set(assets)) != len(assets) or any(Path(name).name != name or not name for name in assets):
+    if len(set(assets)) != len(assets) or any(
+        not isinstance(name, str)
+        or not name
+        or name in {".", ".."}
+        or "\x00" in name
+        or Path(name).name != name
+        for name in assets
+    ):
         raise ValueError("Media asset names must be unique plain filenames.")
     directory.mkdir(parents=True, exist_ok=True)
     existing = [name for name in assets if (directory / name).exists()]

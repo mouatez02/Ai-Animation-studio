@@ -286,3 +286,52 @@ def test_full_episode_stops_before_asset_generation_when_speech_continuity_fails
 
     with pytest.raises(RuntimeError, match="Episode speech continuity preflight failed.*duplicate_same_speaker_start"):
         asyncio.run(full_episode.produce_episode(_request()))
+
+
+def test_partial_shot_cleanup_removes_only_owned_render_files(tmp_path):
+    from types import SimpleNamespace
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    owned = render_dir / "shot-owned.mp4"
+    unrelated = render_dir / "keep-me.mp4"
+    owned.write_bytes(b"partial")
+    unrelated.write_bytes(b"unrelated")
+    outside = tmp_path / "outside.mp4"
+    outside.write_bytes(b"outside")
+
+    full_episode._cleanup_rendered_shots(
+        [
+            SimpleNamespace(video_url="/media/renders/shot-owned.mp4"),
+            SimpleNamespace(video_url="/media/renders/../outside.mp4"),
+            SimpleNamespace(video_url="/media/audio/not-a-render.mp4"),
+            SimpleNamespace(video_url="https://example.invalid/keep.mp4"),
+        ],
+        render_dir,
+    )
+
+    assert not owned.exists()
+    assert unrelated.exists()
+    assert outside.exists()
+
+
+def test_partial_shot_cleanup_does_not_follow_symlinks(tmp_path):
+    from types import SimpleNamespace
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    target = render_dir / "keep-target.mp4"
+    target.write_bytes(b"unrelated")
+    link = render_dir / "shot-link.mp4"
+    try:
+        link.symlink_to(target)
+    except (NotImplementedError, OSError):
+        pytest.skip("Symlinks are not available on this platform.")
+
+    full_episode._cleanup_rendered_shots(
+        [SimpleNamespace(video_url="/media/renders/shot-link.mp4")],
+        render_dir,
+    )
+
+    assert target.read_bytes() == b"unrelated"
+    assert link.is_symlink()

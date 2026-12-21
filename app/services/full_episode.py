@@ -1,4 +1,7 @@
 """End-to-end episode production orchestration."""
+from pathlib import Path
+
+from app.core.config import get_settings
 from app.models.episode_assets import EpisodeAssetGenerationRequest
 from app.models.episode_shot_render import EpisodeShotRenderRequest
 from app.models.episode_render import EpisodeRenderRequest, ShotRenderInput
@@ -16,6 +19,29 @@ from app.services.shot_composition_qc import inspect_shot_composition
 from app.services.plan_integrity_qc import inspect_episode_plan_integrity
 from app.services.audio_preflight_qc import inspect_episode_audio_preflight
 from app.services.speech_continuity_qc import inspect_episode_speech_continuity
+
+
+def _cleanup_rendered_shots(rendered_shots, render_dir: Path) -> None:
+    """Remove only generated shot MP4s owned by this failed episode attempt."""
+    root = render_dir.resolve()
+    for shot in rendered_shots:
+        url = shot.video_url
+        if not isinstance(url, str) or not url.startswith("/media/renders/"):
+            continue
+        filename = url.removeprefix("/media/renders/")
+        if not filename or "/" in filename or "\\" in filename:
+            continue
+        candidate = root / filename
+        if candidate.is_symlink():
+            continue
+        path = candidate.resolve()
+        if path.parent != root or path.suffix.lower() != ".mp4":
+            continue
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            # Preserve the original render failure; cleanup is best-effort.
+            pass
 
 
 async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
@@ -100,9 +126,13 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         width=request.width,
         height=request.height,
     ))
-    if shot_result.failures:
-        raise RuntimeError("One or more shots could not be rendered: " + "; ".join(shot_result.failures[:8]))
-    if shot_result.rendered_count != len(plan.shots):
+    if shot_result.failures or shot_result.rendered_count != len(plan.shots):
+        _cleanup_rendered_shots(
+            shot_result.rendered_shots,
+            get_settings().media_dir / "renders",
+        )
+        if shot_result.failures:
+            raise RuntimeError("One or more shots could not be rendered: " + "; ".join(shot_result.failures[:8]))
         raise RuntimeError(
             f"Only {shot_result.rendered_count} of {len(plan.shots)} shots were rendered; final assembly stopped."
         )

@@ -214,6 +214,13 @@ def inspect_render(request: RenderQualityRequest) -> dict:
             "passed": delta <= request.duration_tolerance_seconds,
             "details": f"Actual {duration:.2f}s; expected {request.expected_duration_seconds:.2f}s; difference {delta:.2f}s.",
         })
+    if request.expected_fps is not None:
+        fps_ok = abs(fps - request.expected_fps) <= request.fps_tolerance
+        checks.append({
+            "name": "frame_rate",
+            "passed": fps_ok,
+            "details": f"Actual {fps:.3f} fps; expected {request.expected_fps:.3f} fps; tolerance ±{request.fps_tolerance:.3f} fps.",
+        })
     if request.expected_width is not None and request.expected_height is not None:
         dimensions_ok = width == request.expected_width and height == request.expected_height
         checks.append({

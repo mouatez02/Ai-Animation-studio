@@ -341,3 +341,74 @@ def test_render_episode_applies_requested_60fps_portrait_profile(
     assert result["fps"] == 60
     assert result["resolution"] == "1080x1920"
 
+@pytest.mark.parametrize("transition", [False, True])
+def test_render_episode_ffmpeg_output_is_probeable_portrait_60fps(
+    tmp_path, monkeypatch, transition
+):
+    import json
+    import shutil
+    import subprocess
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("FFmpeg and FFprobe binaries are required for this integration test.")
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    source_paths = [render_dir / "a.mp4"]
+    source_specs = [("red", 1.0)]
+    if transition:
+        source_paths.append(render_dir / "b.mp4")
+        source_specs.append(("blue", 1.0))
+
+    for path, (color, duration) in zip(source_paths, source_specs):
+        subprocess.run([
+            ffmpeg, "-y", "-v", "error",
+            "-f", "lavfi", "-i", f"color=c={color}:s=1080x1920:r=60:d={duration}",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            str(path),
+        ], check=True, capture_output=True, text=True)
+
+    monkeypatch.setattr(
+        episode_render, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: ffmpeg)
+    request_shots = [{
+        "shot_id": "one",
+        "video_url": "/media/renders/a.mp4",
+        "duration_seconds": 1,
+        **({"transition_after_seconds": 0.25} if transition else {}),
+    }]
+    if transition:
+        request_shots.append({
+            "shot_id": "two",
+            "video_url": "/media/renders/b.mp4",
+            "duration_seconds": 1,
+        })
+
+    result = episode_render.render_episode(EpisodeRenderRequest(
+        title="FFmpeg integration",
+        width=1080,
+        height=1920,
+        fps=60,
+        shots=request_shots,
+    ))
+    output_path = render_dir / result["video_url"].rsplit("/", 1)[-1]
+    probe = subprocess.run([
+        ffprobe, "-v", "error", "-show_streams", "-show_format",
+        "-of", "json", str(output_path),
+    ], check=True, capture_output=True, text=True)
+    metadata = json.loads(probe.stdout)
+    video = next(s for s in metadata["streams"] if s["codec_type"] == "video")
+    numerator, denominator = map(int, video["avg_frame_rate"].split("/"))
+    measured_fps = numerator / denominator
+
+    assert (video["width"], video["height"]) == (1080, 1920)
+    assert measured_fps == pytest.approx(60, abs=0.1)
+    assert result["fps"] == 60
+    assert result["resolution"] == "1080x1920"
+

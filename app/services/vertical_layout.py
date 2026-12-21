@@ -123,3 +123,52 @@ def clamp_rect_to_safe_area(
         right=safe_center_x + half_width,
         bottom=safe_center_y + half_height,
     )
+
+
+def stage_character_centers(
+    character_count: int,
+    half_width: float,
+    half_height: float,
+    safe_area: VerticalSafeArea | None = None,
+    gap: float = 0.04,
+) -> tuple[tuple[float, float], ...]:
+    """Return deterministic, non-overlapping portrait centers for equal-size subjects.
+
+    Subjects are arranged left-to-right in as few rows as the safe rectangle
+    permits. Each row is horizontally centered; the complete grid is vertically
+    centered. Dimensions and gap are normalized to the output frame.
+    """
+    if isinstance(character_count, bool) or not isinstance(character_count, int) or character_count < 1:
+        raise ValueError("character_count must be a positive integer.")
+    values = (half_width, half_height, gap)
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError("Character staging dimensions must be finite.")
+    if half_width <= 0 or half_height <= 0:
+        raise ValueError("Character half-extents must be positive.")
+    if gap < 0:
+        raise ValueError("Character gap cannot be negative.")
+
+    bounds = (safe_area or VerticalSafeArea()).bounds
+    usable_width, usable_height = bounds.width, bounds.height
+    if 2 * half_width > usable_width or 2 * half_height > usable_height:
+        raise ValueError("Character bounding box is larger than the safe area.")
+
+    columns = min(character_count, max(1, int((usable_width + gap) // (2 * half_width + gap))))
+    rows = (character_count + columns - 1) // columns
+    row_pitch = 2 * half_height + gap
+    grid_height = rows * 2 * half_height + (rows - 1) * gap
+    if grid_height > usable_height + 1e-12:
+        raise ValueError("Character group is larger than the safe area.")
+
+    top = (bounds.top + bounds.bottom - grid_height) / 2
+    centers = []
+    remaining = character_count
+    for row in range(rows):
+        in_row = min(columns, remaining)
+        row_width = in_row * 2 * half_width + (in_row - 1) * gap
+        left = (bounds.left + bounds.right - row_width) / 2
+        center_y = top + half_height + row * row_pitch
+        for column in range(in_row):
+            centers.append((left + half_width + column * (2 * half_width + gap), center_y))
+        remaining -= in_row
+    return tuple(centers)

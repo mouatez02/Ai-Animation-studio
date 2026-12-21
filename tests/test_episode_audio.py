@@ -158,7 +158,6 @@ def test_standard_audio_pipeline_includes_post_synthesis_speech_qc(monkeypatch):
 
 
 def test_standard_audio_pipeline_cleans_voice_assets_when_sfx_generation_fails(monkeypatch, tmp_path):
-    from pathlib import Path
     from types import SimpleNamespace
     import pytest
 

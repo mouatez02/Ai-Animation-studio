@@ -216,3 +216,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The still-image motion renderer now removes its generated MP4 destination whenever frame delivery or FFmpeg completion fails, including non-zero encoder exits after a partial file has been created.
 - Added a regression test with a simulated FFmpeg failure after writing a partial output and verified the render directory contains no incomplete MP4.
 - Successful render command arguments, frame generation, duration, FPS, motion presets and output URL contract are unchanged.
+
+
+## 60 FPS render input support
+
+- Shot composition, layered-character animation and episode-shot render request models now accept frame rates from 12 through 60 FPS, matching the episode assembly request ceiling.
+- Still-image motion rendering validates the same 12–60 FPS range and passes the requested rate to FFmpeg while calculating the corresponding frame count.
+- This enables genuine 60-FPS frame generation in these paths when callers request it; it does not claim 1080p output across every renderer. Still-image motion and layered-character rendering retain their existing 1280x720 canvas in this change. Resolution unification remains a separate follow-up and must preserve shot composition dimensions and memory bounds.
+- No audio timing, synthesized speech duration, voice assignment, SFX policy or soundtrack behavior is changed.

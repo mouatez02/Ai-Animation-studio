@@ -61,3 +61,32 @@ def test_prepare_image_asset_rejects_upload_over_size_limit():
             b"x" * (asset_processor.MAX_IMAGE_BYTES + 1),
             "oversized",
         )
+
+
+def test_prepare_image_asset_cleans_both_outputs_when_preview_publish_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        asset_processor,
+        "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    original = asset_processor.persist_media_assets
+
+    def fail_after_first_publish(directory, assets):
+        from app.services import media_storage
+
+        def fail_second(self, target):
+            if not hasattr(fail_second, "calls"):
+                fail_second.calls = 0
+            fail_second.calls += 1
+            if fail_second.calls == 2:
+                raise OSError("simulated preview publish failure")
+            return original_replace(self, target)
+
+        original_replace = __import__("pathlib").Path.replace
+        monkeypatch.setattr(__import__("pathlib").Path, "replace", fail_second)
+        return original(directory, assets)
+
+    monkeypatch.setattr(asset_processor, "persist_media_assets", fail_after_first_publish)
+    with pytest.raises(OSError, match="preview publish failure"):
+        asset_processor.prepare_image_asset(_png_bytes(), "partial")
+    assert list((tmp_path / "assets").iterdir()) == []

@@ -55,7 +55,10 @@ def test_mixer_builds_fade_filters_and_trims_track_timeline(tmp_path, monkeypatc
     audio_dir.mkdir()
     (audio_dir / "dialogue.mp3").write_bytes(b"audio")
     monkeypatch.setattr(audio_mixer, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
-    monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(
+        audio_mixer.shutil, "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
 
     captured = {}
 
@@ -84,7 +87,10 @@ def test_audio_mix_can_duck_music_under_dialogue(tmp_path, monkeypatch):
     (audio_dir / "dialogue.mp3").write_bytes(b"voice")
     (audio_dir / "music.mp3").write_bytes(b"music")
     monkeypatch.setattr(audio_mixer, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
-    monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(
+        audio_mixer.shutil, "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
     captured = {}
 
     def fake_run(command, **kwargs):
@@ -128,7 +134,10 @@ def test_mixer_applies_individual_sound_effect_gain_and_fades(tmp_path, monkeypa
     (audio_dir / "dialogue.mp3").write_bytes(b"voice")
     (audio_dir / "impact.mp3").write_bytes(b"sfx")
     monkeypatch.setattr(audio_mixer, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
-    monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(
+        audio_mixer.shutil, "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
     captured = {}
 
     def fake_run(command, **kwargs):

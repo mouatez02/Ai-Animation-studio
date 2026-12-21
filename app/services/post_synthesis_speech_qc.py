@@ -1,0 +1,107 @@
+"""Post-synthesis continuity checks using probed speech-audio durations."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+from app.core.config import get_settings
+
+
+def _probe_duration(audio_url: str, ffprobe: str) -> float:
+    audio_dir = (get_settings().media_dir / "audio").resolve()
+    filename = audio_url.rsplit("/", 1)[-1]
+    path = (audio_dir / filename).resolve()
+    if path.parent != audio_dir or not path.is_file():
+        raise ValueError(f"Speech audio asset does not exist: {filename}")
+    result = subprocess.run(
+        [ffprobe, "-v", "error", "-show_entries", "format=duration",
+         "-of", "json", str(path)],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"FFprobe could not inspect speech audio {filename}: {result.stderr[-800:]}")
+    try:
+        duration = float(json.loads(result.stdout)["format"]["duration"])
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"FFprobe returned an invalid duration for {filename}.") from exc
+    if duration <= 0:
+        raise RuntimeError(f"Speech audio has a non-positive duration: {filename}")
+    return duration
+
+
+def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float,
+                                  gap_warning_seconds: float = 2.5,
+                                  boundary_tolerance_seconds: float = 0.15) -> dict:
+    """Probe speech clips and report same-speaker overlaps, long pauses and shot overruns."""
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise RuntimeError("FFprobe is required for post-synthesis speech continuity QC.")
+    speech = []
+    for item in tracks:
+        duration = _probe_duration(item["audio_url"], ffprobe)
+        start = float(item["start_seconds"])
+        end = start + duration
+        speech.append({
+            "track_type": item["track_type"],
+            "character_id": item.get("character_id"),
+            "shot_id": item.get("shot_id"),
+            "start_seconds": round(start, 3),
+            "duration_seconds": round(duration, 3),
+            "end_seconds": round(end, 3),
+            "shot_end_seconds": item.get("shot_end_seconds"),
+        })
+
+    issues = []
+    by_speaker: dict[str, list[dict]] = {}
+    for clip in speech:
+        if clip["track_type"] == "dialogue" and clip["character_id"]:
+            by_speaker.setdefault(clip["character_id"], []).append(clip)
+        boundary = clip["shot_end_seconds"]
+        if boundary is not None and clip["end_seconds"] > float(boundary) + boundary_tolerance_seconds:
+            issues.append({
+                "severity": "warning", "code": "speech_crosses_shot_boundary",
+                "message": f"Speech in shot '{clip['shot_id']}' ends {clip['end_seconds'] - float(boundary):.2f}s after its normalized boundary.",
+            })
+
+    for speaker, clips in by_speaker.items():
+        clips.sort(key=lambda item: item["start_seconds"])
+        for previous, current in zip(clips, clips[1:]):
+            delta = current["start_seconds"] - previous["end_seconds"]
+            if delta < -0.05:
+                issues.append({
+                    "severity": "warning", "code": "same_speaker_overlap",
+                    "character_id": speaker,
+                    "message": f"Two clips for character '{speaker}' overlap by {-delta:.2f}s.",
+                })
+
+    ordered = sorted(speech, key=lambda item: item["start_seconds"])
+    gaps = []
+    cursor = 0.0
+    for clip in ordered:
+        if clip["start_seconds"] > cursor:
+            gap = clip["start_seconds"] - cursor
+            if gap >= gap_warning_seconds:
+                gaps.append({"start_seconds": round(cursor, 3),
+                             "end_seconds": clip["start_seconds"],
+                             "duration_seconds": round(gap, 3)})
+        cursor = max(cursor, clip["end_seconds"])
+    if episode_duration > cursor:
+        gap = episode_duration - cursor
+        if gap >= gap_warning_seconds:
+            gaps.append({"start_seconds": round(cursor, 3),
+                         "end_seconds": round(episode_duration, 3),
+                         "duration_seconds": round(gap, 3)})
+    for gap in gaps:
+        issues.append({
+            "severity": "warning", "code": "long_speech_gap",
+            "message": f"No narration or dialogue is active for {gap['duration_seconds']:.2f}s.",
+        })
+
+    return {
+        "passed": not any(item["severity"] == "error" for item in issues),
+        "speech_track_count": len(speech),
+        "speech_tracks": speech,
+        "long_gaps": gaps,
+        "issues": issues,
+        "scope": "Uses probed audio durations; silence warnings are advisory because pauses may be intentional.",
+    }

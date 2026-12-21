@@ -1,5 +1,6 @@
 """Create consistent transparent six-shape mouth assets with Pillow."""
 import re
+from io import BytesIO
 
 from PIL import Image, ImageDraw
 
@@ -7,6 +8,7 @@ from app.core.config import get_settings
 from app.models.viseme_assets import VisemeAssetRequest, CharacterLipSyncRequest
 from app.models.lip_sync import AlignedSpeechLipSyncRequest
 from app.services.lip_sync import synthesize_aligned_visemes
+from app.services.media_storage import persist_media_assets
 
 
 def _hex(value: str) -> tuple[int, int, int, int]:
@@ -60,13 +62,16 @@ def generate_viseme_assets(request: VisemeAssetRequest) -> dict:
     output_dir = (get_settings().media_dir / "assets").resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     assets = []
+    payloads = {}
     for viseme in ("rest", "open", "wide", "round", "closed", "teeth"):
         image = _mouth_art(request, viseme)
         filename = f"{request.character_id}-mouth-{viseme}.png"
         destination = (output_dir / filename).resolve()
         if destination.parent != output_dir:
             raise ValueError("Generated asset path is outside media/assets.")
-        image.save(destination, format="PNG", optimize=True)
+        buffer = BytesIO()
+        image.save(buffer, format="PNG", optimize=True)
+        payloads[filename] = buffer.getvalue()
         assets.append({
             "viseme": viseme,
             "image_name": filename,
@@ -74,6 +79,7 @@ def generate_viseme_assets(request: VisemeAssetRequest) -> dict:
             "width": image.width,
             "height": image.height,
         })
+    persist_media_assets(output_dir, payloads)
     return {
         "character_id": request.character_id,
         "style": request.style,

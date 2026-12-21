@@ -43,3 +43,27 @@ def test_post_synthesis_qc_separates_explicitly_intentional_same_speaker_overlap
     assert report["intentional_overlap_count"] == 1
     assert report["intentional_overlaps"][0]["overlap_seconds"] == 1.0
     assert not any(item["code"] == "same_speaker_overlap" for item in report["issues"])
+
+
+def test_post_synthesis_qc_reports_speech_extending_beyond_episode(monkeypatch):
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 2.0)
+    report = qc.inspect_post_synthesis_speech([
+        {"audio_url": "/media/audio/a.mp3", "track_type": "narration",
+         "start_seconds": 9.0, "shot_id": "last", "shot_end_seconds": 10.0},
+    ], episode_duration=10.0)
+    issue = next(item for item in report["issues"]
+                 if item["code"] == "speech_exceeds_episode_boundary")
+    assert issue["overrun_seconds"] == 1.0
+    assert report["warning_count"] == len(report["issues"])
+
+
+def test_post_synthesis_qc_reports_speech_starting_outside_episode(monkeypatch):
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 1.0)
+    report = qc.inspect_post_synthesis_speech([
+        {"audio_url": "/media/audio/a.mp3", "track_type": "narration",
+         "start_seconds": 11.0, "shot_id": "late", "shot_end_seconds": 12.0},
+    ], episode_duration=10.0)
+    assert any(item["code"] == "speech_starts_outside_episode"
+               for item in report["issues"])

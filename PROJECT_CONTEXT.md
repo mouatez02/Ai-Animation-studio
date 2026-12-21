@@ -295,3 +295,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The default path with diagnostics disabled does not perform the validation-only transform resolution.
 - Regression coverage checks one transform resolution per rendered frame when enabled, no validation resolution when disabled, and pixel-for-pixel frame plus warning equivalence between shared-transform and independently resolved helper paths.
 - This removes duplicate transform/cue evaluation from the opt-in validation path; it does not establish a measured end-to-end 60 fps rendering guarantee. Benchmarking at target resolution and frame rate remains necessary.
+
+## Expected frame-rate render quality gate
+
+- Final rendered-video inspection accepts an optional `expected_fps` target and a configurable `fps_tolerance` (default ±0.1 FPS).
+- When supplied, the quality report adds a `frame_rate` check comparing FFprobe's measured average frame rate with the requested target. Omitting `expected_fps` preserves prior behavior and does not impose a frame-rate gate.
+- Regression tests cover a 1080x1920, 60 FPS metadata case that passes and a 30 FPS output against a 60 FPS target that fails.
+- This validates inspection logic against mocked FFprobe metadata; it is not an end-to-end render benchmark or proof of real 60 FPS production throughput. The episode assembly request supports up to 60 FPS, but actual output must be inspected and benchmarked.
+

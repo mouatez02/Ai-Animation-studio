@@ -55,7 +55,7 @@ def test_persist_media_assets_rejects_invalid_input(tmp_path, assets):
     with pytest.raises((ValueError, TypeError)):
         persist_media_assets(tmp_path, assets)
 
-    assert list(tmp_path.iterdir()) == [] if tmp_path.exists() else True
+    assert not tmp_path.exists() or list(tmp_path.iterdir()) == []
 
 
 def test_persist_media_assets_cleans_staged_files_when_later_staging_fails(monkeypatch, tmp_path):

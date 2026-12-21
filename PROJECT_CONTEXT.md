@@ -119,3 +119,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 ## FFmpeg process timeout handling
 
 - Episode audio mixing now has a 600-second subprocess timeout; final video/audio muxing has a 900-second timeout. If either FFmpeg process exceeds its limit, the incomplete destination is removed and the service raises a clear runtime error rather than leaving a partial media artifact. Regression tests simulate timeout after partial output creation for both paths. Successful command and encoding behavior are unchanged.
+
+
+## Episode assembly timeout and failed-output cleanup
+
+- Episode assembly in `app/services/episode_render.py` now bounds the FFmpeg process to 1,200 seconds. A timeout removes the incomplete MP4 and raises a clear runtime error; a non-zero FFmpeg exit also removes the partial destination. The temporary concat manifest is removed in either case.
+- Regression tests simulate timeout and non-zero exit after a partial MP4 has been written, assert the configured timeout, and verify both the partial MP4 and concat manifest are absent.
+- This is failure-path resilience only. Successful encoding arguments, shot/crossfade timing, subtitle generation and audio mapping are unchanged. No background music is introduced.

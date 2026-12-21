@@ -88,15 +88,50 @@ def _apply_camera_transform(canvas, zoom, pan_x, pan_y):
     return scaled.crop((left, top, left + width, top + height))
 
 
-def _compose_frame(background, character_images, face_images, request, t):
-    width, height = request.width, request.height
-    canvas = _cover(background, width, height).convert("RGBA")
+def _prepare_frame_assets(background, character_images, face_images, request):
+    """Precompute image transforms that remain constant for every frame."""
+    canvas_background = _cover(background, request.width, request.height).convert("RGBA")
+    prepared_characters = []
     for item, image in character_images:
-        x, y, rotation = _character_motion(item, t)
-        new_size = (max(1, round(image.width * item.scale)), max(1, round(image.height * item.scale)))
-        character = image.resize(new_size, Image.Resampling.LANCZOS)
+        size = (
+            max(1, round(image.width * item.scale)),
+            max(1, round(image.height * item.scale)),
+        )
+        character = image.resize(size, Image.Resampling.LANCZOS)
         if item.facing == "left":
             character = character.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        prepared_characters.append((item, character))
+
+    prepared_faces = []
+    for cue, overlay in face_images:
+        size = (
+            max(1, round(overlay.width * cue.scale)),
+            max(1, round(overlay.height * cue.scale)),
+        )
+        face = overlay if size == overlay.size else overlay.resize(
+            size, Image.Resampling.LANCZOS
+        )
+        prepared_faces.append((cue, face))
+    return canvas_background, prepared_characters, prepared_faces
+
+
+def _compose_frame(background, character_images, face_images, request, t, prepared_assets=None):
+    width, height = request.width, request.height
+    if prepared_assets is None:
+        canvas = _cover(background, width, height).convert("RGBA")
+    else:
+        canvas = prepared_assets[0].copy()
+        character_images = prepared_assets[1]
+        face_images = prepared_assets[2]
+    for item, image in character_images:
+        x, y, rotation = _character_motion(item, t)
+        if prepared_assets is None:
+            new_size = (max(1, round(image.width * item.scale)), max(1, round(image.height * item.scale)))
+            character = image.resize(new_size, Image.Resampling.LANCZOS)
+            if item.facing == "left":
+                character = character.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        else:
+            character = image
         if rotation:
             character = character.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
         px = round(width / 2 + x - character.width / 2)
@@ -105,13 +140,16 @@ def _compose_frame(background, character_images, face_images, request, t):
 
     for cue, overlay in face_images:
         if cue.start_time <= t < cue.end_time:
-            overlay_size = (
-                max(1, round(overlay.width * cue.scale)),
-                max(1, round(overlay.height * cue.scale)),
-            )
-            face = overlay if overlay_size == overlay.size else overlay.resize(
-                overlay_size, Image.Resampling.LANCZOS
-            )
+            if prepared_assets is None:
+                overlay_size = (
+                    max(1, round(overlay.width * cue.scale)),
+                    max(1, round(overlay.height * cue.scale)),
+                )
+                face = overlay if overlay_size == overlay.size else overlay.resize(
+                    overlay_size, Image.Resampling.LANCZOS
+                )
+            else:
+                face = overlay
             px = round(width / 2 + cue.x - face.width / 2)
             py = round(height / 2 + cue.y - face.height / 2)
             canvas.alpha_composite(face, (px, py))
@@ -159,11 +197,15 @@ def render_composed_shot(request: ShotCompositionRequest) -> dict:
         "-i", "-", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", str(output_path),
     ]
+    prepared_assets = _prepare_frame_assets(background, character_images, face_images, request)
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         assert process.stdin is not None
         for index in range(frame_count):
-            frame = _compose_frame(background, character_images, face_images, request, index / request.fps)
+            frame = _compose_frame(
+                background, character_images, face_images, request,
+                index / request.fps, prepared_assets=prepared_assets,
+            )
             process.stdin.write(frame.tobytes())
         process.stdin.close()
         stderr = process.stderr.read() if process.stderr else b""

@@ -145,3 +145,90 @@ def test_camera_transform_preserves_output_dimensions_and_moves_crop():
     shifted = shot_compositor._apply_camera_transform(canvas, 1.5, 1, 0)
     assert centered.size == shifted.size == (100, 60)
     assert centered.tobytes() != shifted.tobytes()
+
+
+
+def test_prepared_frame_assets_are_pixel_equivalent_to_uncached_composition():
+    background = Image.new("RGBA", (320, 180), (20, 40, 60, 255))
+    character = Image.new("RGBA", (24, 36), (0, 0, 0, 0))
+    for x in range(5, 20):
+        for y in range(4, 32):
+            character.putpixel((x, y), (220, 30, 40, 220))
+    face = Image.new("RGBA", (12, 8), (0, 0, 0, 0))
+    for x in range(2, 10):
+        for y in range(2, 6):
+            face.putpixel((x, y), (30, 180, 240, 190))
+
+    request = ShotCompositionRequest(
+        background_image="background.png",
+        duration_seconds=2,
+        width=640,
+        height=360,
+        characters=[{
+            "image_name": "person.png",
+            "x": -12,
+            "y": 5,
+            "scale": 1.4,
+            "facing": "left",
+            "motion": "walk",
+            "motion_strength": 0.8,
+        }],
+        face_cues=[{
+            "image_name": "mouth.png",
+            "start_time": 0.25,
+            "end_time": 1.5,
+            "x": 8,
+            "y": -4,
+            "scale": 1.5,
+        }],
+        camera_cues=[{
+            "start_time": 0,
+            "end_time": 2,
+            "zoom": 1.08,
+            "pan_x": 0.2,
+            "pan_y": -0.1,
+        }],
+    )
+    character_images = [(request.characters[0], character)]
+    face_images = [(request.face_cues[0], face)]
+    prepared = shot_compositor._prepare_frame_assets(
+        background, character_images, face_images, request
+    )
+
+    for time_value in (0.0, 0.5, 1.0, 1.75):
+        uncached = shot_compositor._compose_frame(
+            background, character_images, face_images, request, time_value
+        )
+        cached = shot_compositor._compose_frame(
+            background, character_images, face_images, request, time_value,
+            prepared_assets=prepared,
+        )
+        assert cached.tobytes() == uncached.tobytes()
+
+
+def test_prepare_frame_assets_applies_static_resizing_once():
+    background = Image.new("RGBA", (100, 60), "white")
+    character = Image.new("RGBA", (20, 10), (255, 0, 0, 128))
+    face = Image.new("RGBA", (8, 6), (0, 0, 255, 128))
+    request = ShotCompositionRequest(
+        background_image="background.png",
+        duration_seconds=1,
+        width=640,
+        height=360,
+        characters=[{"image_name": "person.png", "scale": 2}],
+        face_cues=[{
+            "image_name": "mouth.png",
+            "start_time": 0,
+            "end_time": 1,
+            "scale": 1.5,
+        }],
+    )
+    prepared = shot_compositor._prepare_frame_assets(
+        background,
+        [(request.characters[0], character)],
+        [(request.face_cues[0], face)],
+        request,
+    )
+    assert prepared[0].size == (640, 360)
+    assert prepared[1][0][1].size == (40, 20)
+    assert prepared[2][0][1].size == (12, 9)

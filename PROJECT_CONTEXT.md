@@ -349,4 +349,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The one-call `/api/v1/episodes/produce` request model previously limited FPS to 30 and height to 1080, preventing the target 1080x1920/60 FPS request despite broader limits in lower-level shot and assembly models.
 - The orchestration also did not pass the requested FPS to final render QC. A focused branch now raises the full-episode model limits to 60 FPS and 1920px height, defaults to 1080x1920/60 FPS, and passes `expected_fps` to final QC.
 - The full-episode regression test now exercises the portrait 60 FPS request and checks the final QC target. This is request/QC wiring coverage, not a real-time throughput benchmark or proof of visual quality.
-- Branch: `fix/full-episode-portrait-60fps`; current head: `a9c525272c91a9e1be65077dcf370aa3a27716f5`. CI pending.
+- PR #88 was squash-merged into main as `877f17b0e17f07bd14a704294422168ef14fbc28`. The exact PR head `fa3535773851530de58722c37338a4b86aa0523f` passed GitHub Actions test and lint steps, including pytest with FFmpeg installed.
+
+
+
+## Shot compositor static-asset preparation — 2026-12-21
+
+- Branch `perf/cache-shot-assets-per-frame` prepares the covered background and static character/face-overlay transforms once per shot rather than repeating them in every frame.
+- Character motion/rotation, cue activation, placement, camera transforms and alpha compositing remain per-frame operations. The uncached helper path remains available for compatibility.
+- Pixel-equivalence regression coverage compares prepared and uncached composition for representative timed cues and motion. CI is pending; no measured speedup or sustained 60 FPS throughput is claimed until a representative benchmark is run.

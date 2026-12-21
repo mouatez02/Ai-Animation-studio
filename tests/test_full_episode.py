@@ -87,6 +87,8 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         "sound_effect_count": 3,
         "character_lip_sync_cues": {"robot": []},
         "post_synthesis_speech_check": {"passed": True, "speech_track_count": 2, "issues": []},
+        "pre_mix_track_balance_check": {"passed": True, "available": True, "issues": []},
+        "post_mix_audio_check": {"passed": True, "available": True, "issues": []},
     }
     shot = SimpleNamespace(
         shot_id="shot-1",

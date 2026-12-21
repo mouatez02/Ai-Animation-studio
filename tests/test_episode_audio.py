@@ -74,6 +74,8 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
         return {"passed": True, "speech_track_count": len(tracks), "issues": []}
 
     monkeypatch.setattr(episode_audio, "inspect_post_synthesis_speech", inspect_speech)
+    monkeypatch.setattr(episode_audio, "inspect_audio_track_balance", lambda tracks: {"passed": True, "available": True, "issues": []})
+    monkeypatch.setattr(episode_audio, "inspect_mixed_audio", lambda *args, **kwargs: {"passed": True, "available": True, "issues": []})
     monkeypatch.setattr(episode_audio, "mix_episode_audio", mix)
 
     result = asyncio.run(episode_audio.produce_episode_audio_with_lipsync(
@@ -126,6 +128,8 @@ def test_standard_audio_pipeline_includes_post_synthesis_speech_qc(monkeypatch):
         episode_audio, "mix_episode_audio",
         lambda request: {"audio_url": "/media/audio/mixed.mp3", "duration_seconds": 30},
     )
+    monkeypatch.setattr(episode_audio, "inspect_audio_track_balance", lambda tracks: {"passed": True, "available": True, "issues": []})
+    monkeypatch.setattr(episode_audio, "inspect_mixed_audio", lambda *args, **kwargs: {"passed": True, "available": True, "issues": []})
 
     result = asyncio.run(episode_audio.produce_episode_audio(
         _plan(), {"lina": "voice-lina"}, narrator_voice_id="voice-narrator"

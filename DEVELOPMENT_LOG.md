@@ -145,3 +145,12 @@ For each subsequent work unit, append:
 - **Tests:** Added path-safety coverage for owned, unrelated, traversal-shaped and non-render URLs. A follow-up review also rejects symlink entries to prevent cleanup from following a link to an unrelated render file.
 - **Scope:** This does not implement general retention/garbage collection or clean up generated assets/audio on later-stage failures.
 - **Next step:** Review the exact patch and require all CI checks on the final PR head before merge.
+
+
+### 2026-12-21 — Clean up episode output when subtitle sidecar publication fails
+
+- **Finding:** FFmpeg assembly can complete successfully before the downloadable SRT sidecar is written. If SRT creation or writing then fails, the API raises but can leave an orphaned final MP4 and a partial subtitle file.
+- **Changes:** The final sidecar write is now guarded; on failure, the renderer best-effort removes only the uniquely named MP4 and SRT paths created for that invocation, then re-raises the original exception.
+- **Tests:** Added a regression test that simulates successful FFmpeg output followed by a partial SRT write failure and verifies both generated artifacts are cleaned up.
+- **Scope:** Existing input shot clips, soundtrack assets, and outputs from other invocations are not targeted. FFmpeg timeout/non-zero exit cleanup remains unchanged.
+- **Next step:** Run the full FFmpeg-backed CI suite and inspect the exact PR head before merge.

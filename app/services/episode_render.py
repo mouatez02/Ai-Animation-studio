@@ -177,7 +177,18 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
         output_path.unlink(missing_ok=True)
         raise RuntimeError(f"FFmpeg episode assembly failed: {result.stderr[-1800:]}")
 
-    _write_srt(request, subtitle_path)
+    try:
+        _write_srt(request, subtitle_path)
+    except Exception:
+        # These names include this invocation's unique token; preserve the
+        # original error if best-effort cleanup itself encounters an OS error.
+        for generated_path in (output_path, subtitle_path):
+            try:
+                generated_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
     return {
         "title": request.title,
         "video_url": f"/media/renders/{output_name}",

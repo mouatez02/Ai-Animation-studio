@@ -19,8 +19,8 @@ def render_image_motion(
         raise ValueError("image_name must be a filename inside the assets directory.")
     if not 1 <= duration_seconds <= 30:
         raise ValueError("duration_seconds must be between 1 and 30.")
-    if not 12 <= fps <= 30:
-        raise ValueError("fps must be between 12 and 30.")
+    if not 12 <= fps <= 60:
+        raise ValueError("fps must be between 12 and 60.")
     if motion not in {"slow_zoom", "pan_left", "pan_right", "ken_burns"}:
         raise ValueError("Unsupported motion preset.")
 

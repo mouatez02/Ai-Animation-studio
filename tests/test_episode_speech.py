@@ -1,5 +1,9 @@
 import asyncio
+import base64
 from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
 
 import pytest
 
@@ -157,3 +161,118 @@ def test_episode_dialogue_can_request_provider_alignment_without_changing_voice_
     assert [call[1] for call in calls] == ["voice-a", "voice-b", "voice-a"]
     assert [item["provider_alignment"]["character_count"] for item in result] == [6, 9, 9]
     assert all(item["audio_url"] == "/media/audio/aligned.mp3" for item in result)
+
+
+def test_elevenlabs_alignment_adapter_decodes_audio_and_preserves_request_options(
+    monkeypatch, tmp_path
+):
+    audio_bytes = b"fake-mp3-audio"
+    payload = {
+        "audio_base64": base64.b64encode(audio_bytes).decode("ascii"),
+        "normalized_alignment": {
+            "characters": ["H", "i"],
+            "character_start_times_seconds": [0.0, 0.18],
+            "character_end_times_seconds": [0.16, 0.32],
+        },
+    }
+    captured = {}
+
+    class FakeClient:
+        def __init__(self, timeout):
+            captured["timeout"] = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, **kwargs):
+            captured["url"] = url
+            captured.update(kwargs)
+            return httpx.Response(200, json=payload)
+
+    monkeypatch.setattr(
+        speech,
+        "get_settings",
+        lambda: SimpleNamespace(elevenlabs_api_key="test-key", media_dir=tmp_path),
+    )
+    monkeypatch.setattr(speech.httpx, "AsyncClient", FakeClient)
+
+    path, alignment = asyncio.run(
+        speech.synthesize_with_elevenlabs_alignment(
+            "Hi",
+            voice_id="stable-voice",
+            model_id="eleven_multilingual_v2",
+            output_format="mp3_44100_128",
+        )
+    )
+
+    assert path.read_bytes() == audio_bytes
+    assert alignment == {"character_count": 2, "duration_seconds": 0.32}
+    assert captured["url"].endswith("/v1/text-to-speech/stable-voice/with-timestamps")
+    assert captured["params"] == {"output_format": "mp3_44100_128"}
+    assert captured["json"] == {"text": "Hi", "model_id": "eleven_multilingual_v2"}
+    assert captured["headers"]["xi-api-key"] == "test-key"
+
+
+@pytest.mark.parametrize(
+    "alignment",
+    [
+        {
+            "characters": [],
+            "character_start_times_seconds": [],
+            "character_end_times_seconds": [],
+        },
+        {
+            "characters": ["H", "i"],
+            "character_start_times_seconds": [0.0],
+            "character_end_times_seconds": [0.1, 0.2],
+        },
+        {
+            "characters": ["H"],
+            "character_start_times_seconds": ["nan"],
+            "character_end_times_seconds": [0.2],
+        },
+        {
+            "characters": ["H"],
+            "character_start_times_seconds": [0.3],
+            "character_end_times_seconds": [0.2],
+        },
+        {
+            "characters": [""],
+            "character_start_times_seconds": [0.0],
+            "character_end_times_seconds": [0.1],
+        },
+    ],
+)
+def test_elevenlabs_alignment_adapter_rejects_invalid_provider_alignment(
+    monkeypatch, tmp_path, alignment
+):
+    payload = {
+        "audio_base64": base64.b64encode(b"audio").decode("ascii"),
+        "alignment": alignment,
+    }
+
+    class FakeClient:
+        def __init__(self, timeout):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, **kwargs):
+            return httpx.Response(200, json=payload)
+
+    monkeypatch.setattr(speech, "get_settings", lambda: SimpleNamespace(
+        elevenlabs_api_key="test-key", media_dir=tmp_path
+    ))
+    monkeypatch.setattr(speech.httpx, "AsyncClient", FakeClient)
+
+    with pytest.raises(RuntimeError, match="alignment"):
+        asyncio.run(
+            speech.synthesize_with_elevenlabs_alignment("Hi", voice_id="voice")
+        )

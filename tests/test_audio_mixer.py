@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.models.speech import AudioMixRequest
+from app.models.speech import AudioMixRequest, AudioMixResponse
 from app.services import audio_mixer
 
 
@@ -217,3 +217,36 @@ def test_duration_probe_is_optional_when_ffprobe_is_missing(monkeypatch, tmp_pat
     monkeypatch.setattr(audio_mixer.shutil, "which", lambda _: None)
 
     assert audio_mixer._probe_audio_duration(tmp_path / "mix.mp3") is None
+
+
+
+def test_audio_mix_response_keeps_legacy_payload_compatible():
+    response = AudioMixResponse(
+        audio_url="/media/audio/episode.mp3",
+        duration_seconds=12,
+        track_count=3,
+    )
+
+    assert response.measured_duration_seconds is None
+
+
+def test_audio_mix_response_accepts_valid_measured_duration():
+    response = AudioMixResponse(
+        audio_url="/media/audio/episode.mp3",
+        duration_seconds=12,
+        measured_duration_seconds=12.034,
+        track_count=3,
+    )
+
+    assert response.measured_duration_seconds == 12.034
+
+
+@pytest.mark.parametrize("measured_duration", [0, -0.1, float("inf"), float("-inf"), float("nan")])
+def test_audio_mix_response_rejects_invalid_measured_duration(measured_duration):
+    with pytest.raises(ValidationError, match="measured_duration_seconds"):
+        AudioMixResponse(
+            audio_url="/media/audio/episode.mp3",
+            duration_seconds=12,
+            measured_duration_seconds=measured_duration,
+            track_count=3,
+        )

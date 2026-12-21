@@ -269,6 +269,7 @@ async def synthesize_aligned_visemes(request):
         "cue_count": len(cues),
         "alignment_character_count": len(aligned_characters),
         "alignment_duration_seconds": round(duration, 3),
+        "aligned_text": "".join(character for character, _, _ in aligned_characters),
         "cues": cues,
         "method": "ElevenLabs character timestamps mapped to six approximate viseme groups",
         "note": "Character timing comes from the speech provider; viseme shape is approximated from written letters, not phonetic transcription. For best results, provide carefully aligned transparent artwork for each viseme.",

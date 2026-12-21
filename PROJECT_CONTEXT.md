@@ -279,3 +279,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Descendant parts (for example, arms and heads) contribute to their root character's normalized axis-aligned bounds; independent roots remain separate.
 - Fully invisible layers are ignored, and roots with no visible pixels are omitted.
 - The aggregate is a conservative AABB union, not a pixel-perfect silhouette. Callers must supply transforms resolved for the frame being measured. The helper does not alter authored animation or validate scene overlap automatically.
+
+
+## Rendered portrait composition diagnostics
+
+- The character-animation service now has a frame-time validation helper that resolves rig transforms, applies the current interaction and facial acting offsets, measures visible bounds per root rig, and passes those bounds to the portrait safe-area/overlap validator.
+- It reports deterministic warnings for root characters outside the safe area or overlapping another root character. It never moves or rewrites authored keyframes.
+- Measurement remains an axis-aligned union of visible layer bounds. Facing overrides and eye-blink deformation are not included in this estimate, so final-frame visual QA remains necessary before publication.
+- This is an explicit service helper; it is not yet a blocking render-request validation step.

@@ -71,6 +71,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - PR #40: align dialogue, narration and generated lip-sync offsets with normalized shot timing; merged with Python CI and Tests passing.
 - PR #41: align batched dialogue and narration offsets with normalized shot timing; merged with Python CI and Tests passing. Merge commit: `3807c2338eb72574a36d796ec6ed6cc5a5b831d8`.
 - PR #42: enforce dialogue/narration continuity preflight for normalized shot boundaries, required voice mappings and duplicate same-speaker starts; merged after Python CI and Tests passed. Merge commit: `eee7d7ba839ca9b3d3b8ed4e4d9d713f73ebb6a2`.
+- PR #43: post-synthesis FFprobe duration QC reports speech overlaps, long gaps and shot-boundary overruns. Initial CI exposed a full-episode test fixture missing the newly returned report field; fixture corrected and CI rerun is pending.
 
 ## Current audio/QC boundaries
 

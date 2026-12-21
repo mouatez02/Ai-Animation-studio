@@ -231,7 +231,7 @@ def test_elevenlabs_alignment_adapter_decodes_audio_and_preserves_request_option
         },
         {
             "characters": ["H"],
-            "character_start_times_seconds": [float("nan")],
+            "character_start_times_seconds": ["nan"],
             "character_end_times_seconds": [0.2],
         },
         {

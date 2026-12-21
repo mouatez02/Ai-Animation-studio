@@ -94,3 +94,43 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     assert tracks[1].start_seconds == 3.0
     assert result["post_synthesis_speech_check"]["passed"] is True
     assert captured["speech_tracks"][1]["allow_same_speaker_overlap"] is True
+
+
+
+def test_standard_audio_pipeline_includes_post_synthesis_speech_qc(monkeypatch):
+    async def synthesize(plan, assignments, **kwargs):
+        return [{
+            "audio_url": "/media/audio/lina.mp3",
+            "track_type": "character_dialogue",
+            "character_id": "lina",
+            "shot_id": "shot-1",
+            "shot_index": 0,
+            "start_hint_seconds": 3.0,
+            "allow_same_speaker_overlap": True,
+        }]
+
+    async def sfx(*args, **kwargs):
+        return []
+
+    captured = {}
+
+    def inspect_speech(tracks, **kwargs):
+        captured["tracks"] = tracks
+        return {"passed": True, "speech_track_count": len(tracks), "issues": []}
+
+    monkeypatch.setattr(episode_audio, "synthesize_episode_dialogue", synthesize)
+    monkeypatch.setattr(episode_audio, "generate_episode_sound_effects", sfx)
+    monkeypatch.setattr(episode_audio, "inspect_post_synthesis_speech", inspect_speech)
+    monkeypatch.setattr(
+        episode_audio, "mix_episode_audio",
+        lambda request: {"audio_url": "/media/audio/mixed.mp3", "duration_seconds": 30},
+    )
+
+    result = asyncio.run(episode_audio.produce_episode_audio(
+        _plan(), {"lina": "voice-lina"}, narrator_voice_id="voice-narrator"
+    ))
+
+    assert result["post_synthesis_speech_check"]["passed"] is True
+    assert captured["tracks"][0]["start_seconds"] == 3.0
+    assert captured["tracks"][0]["shot_end_seconds"] == 30.0
+    assert captured["tracks"][0]["allow_same_speaker_overlap"] is True

@@ -12,7 +12,7 @@ from app.core.config import get_settings
 def render_image_motion(
     image_name: str,
     duration_seconds: float = 5,
-    fps: int = 24,
+    fps: int = 30,
     motion: str = "slow_zoom",
 ) -> dict:
     if not image_name or Path(image_name).name != image_name:
@@ -36,8 +36,8 @@ def render_image_motion(
     with Image.open(source_path) as source:
         base = ImageOps.exif_transpose(source).convert("RGB")
     width, height = base.size
-    # Render at an even 1280x720 output canvas with cover scaling.
-    out_w, out_h = 1280, 720
+    # Render at the vertical short-form default canvas with cover scaling.
+    out_w, out_h = 1080, 1920
     scale = max(out_w / width, out_h / height)
     base = base.resize((round(width * scale), round(height * scale)), Image.Resampling.LANCZOS)
     bw, bh = base.size

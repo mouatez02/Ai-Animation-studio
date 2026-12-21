@@ -98,7 +98,7 @@ def test_clamp_rect_respects_custom_safe_area():
     safe = VerticalSafeArea(top=0.1, bottom=0.25, left=0.1, right=0.1)
     result = clamp_rect_to_safe_area(NormalizedRect(0.8, 0.8, 1.0, 1.0), safe)
 
-    assert result == NormalizedRect(0.7, 0.65, 0.9, 0.85)
+    assert result == NormalizedRect(0.7, 0.55, 0.9, 0.75)
 
 
 def test_clamp_rect_rejects_overlay_larger_than_safe_area():

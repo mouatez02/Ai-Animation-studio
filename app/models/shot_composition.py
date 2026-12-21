@@ -63,9 +63,9 @@ class ShotCompositionRequest(BaseModel):
     characters: list[ShotCharacterPlacement] = Field(default_factory=list, max_length=12)
     face_cues: list[ShotFaceOverlayCue] = Field(default_factory=list, max_length=500)
     duration_seconds: float = Field(default=5, ge=1, le=30)
-    fps: int = Field(default=24, ge=12, le=60)
-    width: int = Field(default=1280, ge=640, le=1920)
-    height: int = Field(default=720, ge=360, le=1080)
+    fps: int = Field(default=30, ge=12, le=60)
+    width: int = Field(default=1080, ge=640, le=1920)
+    height: int = Field(default=1920, ge=360, le=1920)
     camera_motion: Literal["none", "slow_zoom", "pan_left", "pan_right"] = "none"
     camera_cues: list[CameraMoveCue] = Field(default_factory=list, max_length=100)
 

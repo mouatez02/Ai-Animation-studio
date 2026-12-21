@@ -5,6 +5,7 @@ from app.services.audio_mixer import mix_episode_audio
 from app.services.sound_effects import generate_episode_sound_effects
 from app.services.speech import synthesize_episode_dialogue
 from app.services.post_synthesis_speech_qc import inspect_post_synthesis_speech
+from app.services.render_quality import inspect_mixed_audio, inspect_audio_track_balance
 
 
 async def produce_episode_audio(
@@ -66,15 +67,21 @@ async def produce_episode_audio(
     if not mix_tracks:
         raise ValueError("The episode plan contains no voice or sound-effect tracks.")
 
+    pre_mix_track_balance_check = inspect_audio_track_balance(mix_tracks)
     mixed = mix_episode_audio(AudioMixRequest(
         title=plan.title,
         duration_seconds=float(plan.target_duration_seconds),
         tracks=mix_tracks,
         normalize=normalize,
     ))
+    post_mix_audio_check = inspect_mixed_audio(
+        mixed["audio_url"], expected_duration_seconds=float(plan.target_duration_seconds)
+    )
     return {
         "title": plan.title,
         **mixed,
+        "post_mix_audio_check": post_mix_audio_check,
+        "pre_mix_track_balance_check": pre_mix_track_balance_check,
         "voice_track_count": len(voice_tracks),
         "sound_effect_count": len(sfx_tracks),
         "track_count": len(mix_tracks),
@@ -190,15 +197,21 @@ async def produce_episode_audio_with_lipsync(
     if not mix_tracks:
         raise ValueError("The episode plan contains no voice or sound-effect tracks.")
 
+    pre_mix_track_balance_check = inspect_audio_track_balance(mix_tracks)
     mixed = mix_episode_audio(AudioMixRequest(
         title=plan.title,
         duration_seconds=float(plan.target_duration_seconds),
         tracks=mix_tracks,
         normalize=normalize,
     ))
+    post_mix_audio_check = inspect_mixed_audio(
+        mixed["audio_url"], expected_duration_seconds=float(plan.target_duration_seconds)
+    )
     return {
         "title": plan.title,
         **mixed,
+        "post_mix_audio_check": post_mix_audio_check,
+        "pre_mix_track_balance_check": pre_mix_track_balance_check,
         "voice_track_count": len(voice_tracks),
         "sound_effect_count": len(sfx_tracks),
         "track_count": len(mix_tracks),

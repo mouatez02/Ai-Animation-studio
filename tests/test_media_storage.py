@@ -145,3 +145,30 @@ def test_persist_media_assets_cleans_current_file_when_fsync_fails(monkeypatch, 
         persist_media_assets(tmp_path, {"first.png": b"first"})
 
     assert list(tmp_path.iterdir()) == []
+
+
+
+def test_persist_media_assets_rollback_preserves_destination_replaced_by_concurrent_writer(
+    monkeypatch, tmp_path
+):
+    original_link = os.link
+    calls = 0
+    first_destination = tmp_path / "first.png"
+
+    def replace_first_then_fail(source, destination, *args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            first_destination.unlink()
+            first_destination.write_bytes(b"concurrent-replacement")
+            raise OSError("simulated later publication failure")
+        return original_link(source, destination, *args, **kwargs)
+
+    monkeypatch.setattr(os, "link", replace_first_then_fail)
+
+    with pytest.raises(OSError, match="later publication failure"):
+        persist_media_assets(tmp_path, {"first.png": b"our-first", "second.png": b"our-second"})
+
+    assert first_destination.read_bytes() == b"concurrent-replacement"
+    assert not (tmp_path / "second.png").exists()
+    assert {path.name for path in tmp_path.iterdir()} == {"first.png"}

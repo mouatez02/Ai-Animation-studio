@@ -12,7 +12,7 @@ from app.services.animation_engine import render_image_motion
         ({"image_name": "scene.png", "duration_seconds": 0}, "between 1 and 30"),
         ({"image_name": "scene.png", "duration_seconds": 31}, "between 1 and 30"),
         ({"image_name": "scene.png", "fps": 11}, "between 12 and 30"),
-        ({"image_name": "scene.png", "fps": 31}, "between 12 and 30"),
+        ({"image_name": "scene.png", "fps": 61}, "between 12 and 60"),
         ({"image_name": "scene.png", "motion": "rotate"}, "Unsupported motion"),
     ],
 )
@@ -64,3 +64,11 @@ def test_render_image_motion_removes_partial_output_after_ffmpeg_failure(tmp_pat
 
     assert renders.is_dir()
     assert list(renders.iterdir()) == []
+
+
+def test_render_image_motion_accepts_60_fps_input(monkeypatch):
+    from app.services import animation_engine
+
+    monkeypatch.setattr(animation_engine.shutil, "which", lambda _: None)
+    with pytest.raises(RuntimeError, match="FFmpeg was not found"):
+        render_image_motion("scene.png", duration_seconds=1, fps=60)

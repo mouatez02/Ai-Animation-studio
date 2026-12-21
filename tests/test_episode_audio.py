@@ -43,6 +43,7 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     async def aligned(request):
         return {
             "audio_url": "/media/audio/lina-line.mp3",
+            "aligned_text": request.text,
             "cues": [{
                 "kind": "mouth",
                 "image_name": "lina-mouth-open.png",
@@ -94,3 +95,5 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     assert tracks[1].start_seconds == 3.0
     assert result["post_synthesis_speech_check"]["passed"] is True
     assert captured["speech_tracks"][1]["allow_same_speaker_overlap"] is True
+    assert captured["speech_tracks"][1]["expected_text"] == "Hello there!"
+    assert captured["speech_tracks"][1]["aligned_text"] == "Hello there!"

@@ -172,3 +172,42 @@ def stage_character_centers(
             centers.append((left + half_width + column * (2 * half_width + gap), center_y))
         remaining -= in_row
     return tuple(centers)
+
+
+def validate_portrait_composition(
+    subjects: dict[str, NormalizedRect],
+    safe_area: VerticalSafeArea | None = None,
+) -> tuple[str, ...]:
+    """Return deterministic diagnostics for unsafe or overlapping subject bounds.
+
+    Subject rectangles must be measured in normalized output-frame coordinates.
+    An empty tuple means all supplied bounds are inside the safe area and do
+    not overlap. This validator reports issues; it never moves authored poses.
+    """
+    if not isinstance(subjects, dict):
+        raise TypeError("subjects must be a mapping of names to NormalizedRect values.")
+    for name, rect in subjects.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Subject names must be non-empty strings.")
+        if not isinstance(rect, NormalizedRect):
+            raise TypeError("Every subject bound must be a NormalizedRect instance.")
+
+    bounds = (safe_area or VerticalSafeArea()).bounds
+    issues = []
+    for name, rect in subjects.items():
+        if (
+            rect.left < bounds.left or rect.top < bounds.top
+            or rect.right > bounds.right or rect.bottom > bounds.bottom
+        ):
+            issues.append(f"{name}: outside portrait safe area")
+
+    names = list(subjects)
+    for index, first_name in enumerate(names):
+        first = subjects[first_name]
+        for second_name in names[index + 1:]:
+            second = subjects[second_name]
+            overlap_x = min(first.right, second.right) - max(first.left, second.left)
+            overlap_y = min(first.bottom, second.bottom) - max(first.top, second.top)
+            if overlap_x > 0 and overlap_y > 0:
+                issues.append(f"{first_name}/{second_name}: overlapping subject bounds")
+    return tuple(issues)

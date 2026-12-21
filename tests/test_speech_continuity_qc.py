@@ -1,4 +1,4 @@
-from app.models.production import EpisodePlan
+from app.models.production import DialogueLine, EpisodePlan
 from app.services.speech_continuity_qc import inspect_episode_speech_continuity
 
 
@@ -49,9 +49,9 @@ def test_valid_multi_shot_speech_plan_passes_with_stable_speaker_voices():
 
 def test_duplicate_same_speaker_start_is_an_error():
     plan = _plan()
-    plan.shots[0].dialogue.append({
-        "character_id": "a", "text": "Again!", "start_hint_seconds": 1,
-    })
+    plan.shots[0].dialogue.append(
+        DialogueLine(character_id="a", text="Again!", start_hint_seconds=1)
+    )
     report = inspect_episode_speech_continuity(
         plan, {"a": "voice-a", "b": "voice-b"}, "narrator"
     )

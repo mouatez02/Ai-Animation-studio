@@ -730,3 +730,42 @@ def test_composition_trims_padding_without_shifting_visible_character():
     frame = _compose_character_frame([(request.layers[0], padded)], request, 0)
     assert frame.getpixel((540, 960)) == (255, 0, 0)
     assert frame.getpixel((520, 960)) == (0, 0, 0)
+
+
+
+def test_measure_layer_visible_bounds_returns_normalized_alpha_rectangle():
+    from app.services.character_animation import _measure_layer_visible_bounds
+
+    layer = base_request().layers[0]
+    image = Image.new("RGBA", (20, 10), (255, 0, 0, 255))
+    bounds = _measure_layer_visible_bounds(layer, image, (0, 0, 0, 1), 100, 100)
+
+    assert bounds.left == pytest.approx(0.4)
+    assert bounds.top == pytest.approx(0.45)
+    assert bounds.right == pytest.approx(0.6)
+    assert bounds.bottom == pytest.approx(0.55)
+
+
+def test_measure_layer_visible_bounds_accounts_for_rotation_and_trim():
+    from app.services.character_animation import _measure_layer_visible_bounds
+
+    layer = base_request().layers[0]
+    image = Image.new("RGBA", (40, 30), (0, 0, 0, 0))
+    for x in range(10, 30):
+        for y in range(10, 20):
+            image.putpixel((x, y), (255, 0, 0, 255))
+    bounds = _measure_layer_visible_bounds(layer, image, (0, 0, 90, 1), 100, 100)
+
+    assert bounds.width == pytest.approx(0.1, abs=0.02)
+    assert bounds.height == pytest.approx(0.2, abs=0.02)
+
+
+def test_measure_layer_visible_bounds_returns_none_when_not_visible():
+    from app.services.character_animation import _measure_layer_visible_bounds
+
+    layer = base_request().layers[0]
+    transparent = Image.new("RGBA", (20, 10), (0, 0, 0, 0))
+    assert _measure_layer_visible_bounds(layer, transparent, (0, 0, 0, 1), 100, 100) is None
+
+    visible = Image.new("RGBA", (20, 10), (255, 0, 0, 255))
+    assert _measure_layer_visible_bounds(layer, visible, (1000, 0, 0, 1), 100, 100) is None

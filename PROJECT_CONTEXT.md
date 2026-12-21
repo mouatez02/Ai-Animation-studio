@@ -333,3 +333,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Post-synthesis speech QC compares normalized requested text with normalized provider-aligned text and reports a warning only when the aligned text is a materially shorter prefix of the requested text.
 - This check is advisory and detects a suspected missing trailing suffix only. It does not prove audible truncation and does not detect arbitrary internal substitutions, omissions or pronunciation errors.
 - Missing alignment metadata is treated as unavailable rather than as a failure. The audio bytes, voice assignments, timeline offsets, mixing behavior and dialogue/narration/SFX-only soundtrack policy remain unchanged.
+
+
+## Documentation accuracy audit — 2026-12-21
+
+- PR #86 added \`DEVELOPMENT_LOG.md\` and was squash-merged as \`7df87042cc03dc86bcd4f3487d1076bc913fec85\`.
+- On PR #86 head \`90e191041b73f285effe4423a1cb56db0c4e380e\`, Python CI run 50898035476 and tests run 50898035409 both completed successfully.
+- A follow-up README audit found and corrected two stale overview bullets that understated current episode audio mixing and lip-sync capabilities. The updated overview distinguishes approximate six-shape viseme mapping from language-aware phoneme recognition.
+- The README correction is on branch \`docs/sync-readme-production-capabilities\` and has not yet been merged. Documentation-only change; no runtime test result is claimed for it.
+- Remaining documentation sections require incremental review against actual endpoint/service behavior. Full end-to-end production validation and render-throughput benchmarking remain separate acceptance tasks.

@@ -32,7 +32,7 @@ def test_clamp_center_keeps_full_subject_bounds_inside_safe_area(center, half_si
     bounds = VerticalSafeArea().bounds
     assert result[0] - half_size[0] >= bounds.left
     assert result[0] + half_size[0] <= bounds.right
-    assert result[1] - half_size[1] >= bounds.top
+    assert result[1] - half_size[1] == pytest.approx(bounds.top, abs=1e-12) or result[1] - half_size[1] > bounds.top
     assert result[1] + half_size[1] <= bounds.bottom
 
 
@@ -98,7 +98,10 @@ def test_clamp_rect_respects_custom_safe_area():
     safe = VerticalSafeArea(top=0.1, bottom=0.25, left=0.1, right=0.1)
     result = clamp_rect_to_safe_area(NormalizedRect(0.8, 0.8, 1.0, 1.0), safe)
 
-    assert result == NormalizedRect(0.7, 0.55, 0.9, 0.75)
+    assert result.left == pytest.approx(0.7)
+    assert result.top == pytest.approx(0.55)
+    assert result.right == pytest.approx(0.9)
+    assert result.bottom == pytest.approx(0.75)
 
 
 def test_clamp_rect_rejects_overlay_larger_than_safe_area():
@@ -136,7 +139,7 @@ def test_character_staging_centers_single_and_partial_rows():
     from app.services.vertical_layout import stage_character_centers
 
     single = stage_character_centers(1, 0.1, 0.1)
-    assert single == pytest.approx(((0.5, 0.44),))
+    assert single[0] == pytest.approx((0.5, 0.44))
     three = stage_character_centers(3, 0.1, 0.1)
     assert len(three) == 3
     assert three[0][1] == three[1][1]
@@ -168,8 +171,8 @@ def test_portrait_composition_validator_reports_safe_area_and_overlap():
     from app.services.vertical_layout import validate_portrait_composition
 
     subjects = {
-        "first": NormalizedRect(0.1, 0.1, 0.5, 0.5),
-        "second": NormalizedRect(0.4, 0.4, 0.8, 0.7),
+        "first": NormalizedRect(0.1, 0.05, 0.5, 0.5),
+        "second": NormalizedRect(0.4, 0.4, 0.8, 0.9),
     }
     issues = validate_portrait_composition(subjects)
     assert "first: outside portrait safe area" in issues
@@ -191,3 +194,50 @@ def test_portrait_composition_validator_rejects_invalid_mapping_values():
 
     with pytest.raises(TypeError, match="NormalizedRect"):
         validate_portrait_composition({"subject": (0.1, 0.1, 0.9, 0.9)})
+
+
+def test_portrait_composition_validator_treats_touching_edges_as_non_overlap():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    subjects = {
+        "left": NormalizedRect(0.1, 0.2, 0.4, 0.6),
+        "right": NormalizedRect(0.4, 0.2, 0.7, 0.6),
+    }
+
+    assert validate_portrait_composition(subjects) == ()
+
+
+def test_portrait_composition_validator_accepts_subject_on_all_safe_area_boundaries():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    safe = VerticalSafeArea(top=0.1, bottom=0.2, left=0.05, right=0.05)
+    bounds = safe.bounds
+
+    assert validate_portrait_composition({"edge": bounds}, safe) == ()
+
+
+def test_portrait_composition_validator_returns_no_diagnostics_for_empty_mapping():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    assert validate_portrait_composition({}) == ()
+
+
+def test_portrait_composition_diagnostic_order_follows_subject_insertion_order():
+    from app.services.vertical_layout import validate_portrait_composition
+
+    first_order = {
+        "zulu": NormalizedRect(0.1, 0.05, 0.6, 0.5),
+        "alpha": NormalizedRect(0.4, 0.4, 0.9, 0.9),
+    }
+    reversed_order = dict(reversed(list(first_order.items())))
+
+    assert validate_portrait_composition(first_order) == (
+        "zulu: outside portrait safe area",
+        "alpha: outside portrait safe area",
+        "zulu/alpha: overlapping subject bounds",
+    )
+    assert validate_portrait_composition(reversed_order) == (
+        "alpha: outside portrait safe area",
+        "zulu: outside portrait safe area",
+        "alpha/zulu: overlapping subject bounds",
+    )

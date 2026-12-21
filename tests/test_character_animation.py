@@ -66,22 +66,22 @@ def test_frame_composition_returns_hd_rgb_frame():
     request = base_request()
     layer = Image.new("RGBA", (100, 100), (255, 0, 0, 255))
     frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
-    assert frame.size == (1280, 720) and frame.mode == "RGB"
+    assert frame.size == (1080, 1920) and frame.mode == "RGB"
 
 
 def test_layer_pivot_controls_attachment_position():
     request = base_request(layers=[{"name": "arm", "image_name": "arm.png", "pivot_x": 0, "pivot_y": 0, "keyframes": [{"time": 0}]}])
     layer = Image.new("RGBA", (20, 20), (255, 0, 0, 255))
     frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
-    assert frame.getpixel((640, 360)) == (255, 0, 0)
-    assert frame.getpixel((630, 350)) == (0, 0, 0)
+    assert frame.getpixel((540, 960)) == (255, 0, 0)
+    assert frame.getpixel((530, 950)) == (0, 0, 0)
 
 
 def test_rotation_keeps_configured_pivot_fixed():
     request = base_request(layers=[{"name": "arm", "image_name": "arm.png", "pivot_x": 0, "pivot_y": 0, "keyframes": [{"time": 0, "rotation": 90}]}])
     layer = Image.new("RGBA", (10, 30), (255, 0, 0, 255))
     frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
-    assert frame.getpixel((640, 355)) == (255, 0, 0)
+    assert frame.getpixel((540, 955)) == (255, 0, 0)
 
 
 def test_wave_motion_changes_layer_rotation():
@@ -335,8 +335,8 @@ def test_layer_facing_left_mirrors_artwork_without_moving_center_pivot():
         for y in range(10):
             artwork.putpixel((x, y), (255, 0, 0, 255) if x < 10 else (0, 0, 255, 255))
     frame = _compose_character_frame([(request.layers[0], artwork)], request, 0)
-    assert frame.getpixel((632, 360)) == (0, 0, 255)
-    assert frame.getpixel((647, 360)) == (255, 0, 0)
+    assert frame.getpixel((532, 960)) == (0, 0, 255)
+    assert frame.getpixel((547, 960)) == (255, 0, 0)
 
 
 def test_layer_facing_defaults_right_and_rejects_unknown_direction():
@@ -796,8 +796,8 @@ def test_measure_character_visible_bounds_unions_root_and_descendant_layers():
     assert set(bounds) == {"hero", "rival"}
     assert bounds["hero"].left == pytest.approx(0.45)
     assert bounds["hero"].right == pytest.approx(0.675)
-    assert bounds["rival"].left == pytest.approx(0.65)
-    assert bounds["rival"].right == pytest.approx(0.75)
+    assert bounds["rival"].left == pytest.approx(0.70)
+    assert bounds["rival"].right == pytest.approx(0.80)
 
 
 def test_measure_character_visible_bounds_omits_rigs_without_visible_pixels():
@@ -811,3 +811,169 @@ def test_measure_character_visible_bounds_omits_rigs_without_visible_pixels():
         100,
         100,
     ) == {}
+
+
+
+def test_rendered_character_composition_accepts_separated_rigs_inside_safe_area():
+    from app.services.character_animation import _validate_rendered_character_composition
+
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [
+            {"name": "left", "image_name": "left.png", "keyframes": [{"time": 0, "x": -180}]},
+            {"name": "right", "image_name": "right.png", "keyframes": [{"time": 0, "x": 180}]},
+        ],
+    })
+    artwork = Image.new("RGBA", (120, 240), (255, 0, 0, 255))
+    layers = [(layer, artwork) for layer in request.layers]
+
+    assert _validate_rendered_character_composition(layers, request, 0) == ()
+
+
+def test_rendered_character_composition_reports_overlap_between_root_rigs():
+    from app.services.character_animation import _validate_rendered_character_composition
+
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [
+            {"name": "first", "image_name": "first.png", "keyframes": [{"time": 0, "x": -20}]},
+            {"name": "second", "image_name": "second.png", "keyframes": [{"time": 0, "x": 20}]},
+        ],
+    })
+    artwork = Image.new("RGBA", (200, 300), (255, 0, 0, 255))
+    layers = [(layer, artwork) for layer in request.layers]
+
+    issues = _validate_rendered_character_composition(layers, request, 0)
+    assert "first/second: overlapping subject bounds" in issues
+
+
+def test_rendered_character_composition_reports_root_rig_outside_safe_area():
+    from app.services.character_animation import _validate_rendered_character_composition
+
+    request = base_request(layers=[{
+        "name": "hero", "image_name": "hero.png",
+        "keyframes": [{"time": 0, "y": -360}],
+    }])
+    artwork = Image.new("RGBA", (120, 240), (255, 0, 0, 255))
+
+    from app.services.vertical_layout import VerticalSafeArea
+
+    issues = _validate_rendered_character_composition(
+        [(request.layers[0], artwork)],
+        request,
+        0,
+        safe_area=VerticalSafeArea(top=0.45, bottom=0.45),
+    )
+    assert "hero: outside portrait safe area" in issues
+
+
+def _run_render_with_composition_flag(monkeypatch, tmp_path, enabled):
+    from io import BytesIO
+    from types import SimpleNamespace
+    import app.services.character_animation as service
+
+    asset_dir = tmp_path / "assets"
+    asset_dir.mkdir()
+    Image.new("RGBA", (8, 8), (255, 0, 0, 255)).save(asset_dir / "body.png")
+
+    class FakeProcess:
+        def __init__(self, *args, **kwargs):
+            self.stdin = BytesIO()
+            self.stdout = None
+            self.stderr = BytesIO()
+            self._returncode = 0
+
+        def wait(self):
+            return self._returncode
+
+        def poll(self):
+            return self._returncode
+
+    monkeypatch.setattr(service, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(service.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(service.subprocess, "Popen", FakeProcess)
+    calls = []
+    transform_calls = []
+    monkeypatch.setattr(
+        service,
+        "_resolve_frame_transforms",
+        lambda layers, request, t: transform_calls.append(t) or {"body": (0, 0, 0, 1)},
+    )
+    monkeypatch.setattr(
+        service,
+        "_validate_rendered_character_composition",
+        lambda layers, request, t, **kwargs: calls.append(t) or ("hero: diagnostic",),
+    )
+    monkeypatch.setattr(
+        service,
+        "_compose_character_frame",
+        lambda layers, request, t, face_images=(), resolved_transforms=None: Image.new("RGB", (request.width, request.height)),
+    )
+
+    request = base_request(duration_seconds=1, fps=12, validate_composition=enabled)
+    result = service.render_layered_character(request)
+    return result, calls, transform_calls
+
+
+def test_render_layered_character_skips_composition_validation_by_default(monkeypatch, tmp_path):
+    result, calls, transform_calls = _run_render_with_composition_flag(monkeypatch, tmp_path, False)
+
+    assert calls == []
+    assert transform_calls == []
+    assert result["composition_validation_enabled"] is False
+    assert result["composition_warnings"] == []
+
+
+def test_render_layered_character_collects_composition_warnings_when_enabled(monkeypatch, tmp_path):
+    result, calls, transform_calls = _run_render_with_composition_flag(monkeypatch, tmp_path, True)
+
+    expected_times = [frame / 12 for frame in range(12)]
+    assert calls == pytest.approx(expected_times)
+    assert transform_calls == pytest.approx(expected_times)
+    assert result["composition_validation_enabled"] is True
+    assert result["composition_warnings"] == ["hero: diagnostic"]
+
+
+def test_shared_frame_transforms_preserve_composed_pixels_and_diagnostics():
+    from app.services.character_animation import (
+        _compose_character_frame,
+        _resolve_frame_transforms,
+        _validate_rendered_character_composition,
+    )
+
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [
+            {
+                "name": "hero",
+                "image_name": "hero.png",
+                "keyframes": [
+                    {"time": 0, "x": -12, "y": 8, "rotation": -4},
+                    {"time": 1, "x": 18, "y": -6, "rotation": 9},
+                ],
+            },
+            {
+                "name": "rival",
+                "image_name": "rival.png",
+                "keyframes": [{"time": 0, "x": 170}],
+            },
+        ],
+    })
+    artwork = Image.new("RGBA", (64, 96), (220, 30, 40, 255))
+    layers = [(layer, artwork) for layer in request.layers]
+    time_value = 0.4
+
+    resolved = _resolve_frame_transforms(layers, request, time_value)
+    legacy_frame = _compose_character_frame(layers, request, time_value)
+    shared_frame = _compose_character_frame(
+        layers, request, time_value, resolved_transforms=resolved
+    )
+    legacy_warnings = _validate_rendered_character_composition(
+        layers, request, time_value
+    )
+    shared_warnings = _validate_rendered_character_composition(
+        layers, request, time_value, resolved_transforms=resolved
+    )
+
+    assert list(shared_frame.getdata()) == list(legacy_frame.getdata())
+    assert shared_warnings == legacy_warnings

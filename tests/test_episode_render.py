@@ -284,3 +284,210 @@ def test_burn_in_requires_at_least_one_caption_cue():
                 "duration_seconds": 2,
             }],
         )
+
+@pytest.mark.parametrize("transition", [False, True])
+def test_render_episode_applies_requested_60fps_portrait_profile(
+    tmp_path, monkeypatch, transition
+):
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    (render_dir / "a.mp4").write_bytes(b"a")
+    shots = [{
+        "shot_id": "one",
+        "video_url": "/media/renders/a.mp4",
+        "duration_seconds": 4,
+        **({"transition_after_seconds": 0.5} if transition else {}),
+    }]
+    if transition:
+        (render_dir / "b.mp4").write_bytes(b"b")
+        shots.append({
+            "shot_id": "two",
+            "video_url": "/media/renders/b.mp4",
+            "duration_seconds": 4,
+        })
+    monkeypatch.setattr(
+        episode_render, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    request = EpisodeRenderRequest(
+        title="Portrait 60 FPS",
+        width=1080,
+        height=1920,
+        fps=60,
+        shots=shots,
+    )
+
+    result = episode_render.render_episode(request)
+    command = captured["command"]
+    if transition:
+        graph = command[command.index("-filter_complex") + 1]
+        assert graph.count("fps=60") == 2
+        assert graph.count("scale=1080:1920") == 2
+    else:
+        video_filter = command[command.index("-vf") + 1]
+        assert "fps=60" in video_filter
+        assert "scale=1080:1920" in video_filter
+    assert result["fps"] == 60
+    assert result["resolution"] == "1080x1920"
+
+@pytest.mark.parametrize("transition", [False, True])
+def test_render_episode_ffmpeg_output_is_probeable_portrait_60fps(
+    tmp_path, monkeypatch, transition
+):
+    import json
+    import shutil
+    import subprocess
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("FFmpeg and FFprobe binaries are required for this integration test.")
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    source_paths = [render_dir / "a.mp4"]
+    source_specs = [("red", 1.0)]
+    if transition:
+        source_paths.append(render_dir / "b.mp4")
+        source_specs.append(("blue", 1.0))
+
+    for path, (color, duration) in zip(source_paths, source_specs):
+        subprocess.run([
+            ffmpeg, "-y", "-v", "error",
+            "-f", "lavfi", "-i", f"color=c={color}:s=1080x1920:r=60:d={duration}",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            str(path),
+        ], check=True, capture_output=True, text=True)
+
+    monkeypatch.setattr(
+        episode_render, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: ffmpeg)
+    request_shots = [{
+        "shot_id": "one",
+        "video_url": "/media/renders/a.mp4",
+        "duration_seconds": 1,
+        **({"transition_after_seconds": 0.25} if transition else {}),
+    }]
+    if transition:
+        request_shots.append({
+            "shot_id": "two",
+            "video_url": "/media/renders/b.mp4",
+            "duration_seconds": 1,
+        })
+
+    result = episode_render.render_episode(EpisodeRenderRequest(
+        title="FFmpeg integration",
+        width=1080,
+        height=1920,
+        fps=60,
+        shots=request_shots,
+    ))
+    output_path = render_dir / result["video_url"].rsplit("/", 1)[-1]
+    probe = subprocess.run([
+        ffprobe, "-v", "error", "-show_streams", "-show_format",
+        "-of", "json", str(output_path),
+    ], check=True, capture_output=True, text=True)
+    metadata = json.loads(probe.stdout)
+    video = next(s for s in metadata["streams"] if s["codec_type"] == "video")
+    numerator, denominator = map(int, video["avg_frame_rate"].split("/"))
+    measured_fps = numerator / denominator
+
+    assert (video["width"], video["height"]) == (1080, 1920)
+    assert measured_fps == pytest.approx(60, abs=0.1)
+    assert result["fps"] == 60
+    assert result["resolution"] == "1080x1920"
+
+@pytest.mark.parametrize("transition", [False, True])
+def test_render_episode_preserves_audio_track_in_probeable_portrait_output(
+    tmp_path, monkeypatch, transition
+):
+    """Exercise the existing soundtrack mapping through real FFmpeg assembly."""
+    import json
+    import shutil
+    import subprocess
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("FFmpeg and FFprobe binaries are required for this integration test.")
+
+    render_dir = tmp_path / "renders"
+    audio_dir = tmp_path / "audio"
+    render_dir.mkdir()
+    audio_dir.mkdir()
+    source_specs = [("red", "a.mp4")]
+    if transition:
+        source_specs.append(("blue", "b.mp4"))
+    for color, filename in source_specs:
+        subprocess.run([
+            ffmpeg, "-y", "-v", "error",
+            "-f", "lavfi", "-i", f"color=c={color}:s=1080x1920:r=60:d=1",
+            "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            str(render_dir / filename),
+        ], check=True, capture_output=True, text=True)
+
+    soundtrack = audio_dir / "integration-tone.mp3"
+    subprocess.run([
+        ffmpeg, "-y", "-v", "error",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=3",
+        "-c:a", "libmp3lame", "-b:a", "128k", str(soundtrack),
+    ], check=True, capture_output=True, text=True)
+
+    monkeypatch.setattr(
+        episode_render, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: ffmpeg)
+    shots = [{
+        "shot_id": "one",
+        "video_url": "/media/renders/a.mp4",
+        "duration_seconds": 1,
+        **({"transition_after_seconds": 0.25} if transition else {}),
+    }]
+    if transition:
+        shots.append({
+            "shot_id": "two",
+            "video_url": "/media/renders/b.mp4",
+            "duration_seconds": 1,
+        })
+
+    result = episode_render.render_episode(EpisodeRenderRequest(
+        title="Portrait audio integration",
+        width=1080,
+        height=1920,
+        fps=60,
+        audio_url="/media/audio/integration-tone.mp3",
+        shots=shots,
+    ))
+    output_path = render_dir / result["video_url"].rsplit("/", 1)[-1]
+    probe = subprocess.run([
+        ffprobe, "-v", "error", "-show_streams", "-of", "json",
+        str(output_path),
+    ], check=True, capture_output=True, text=True)
+    streams = json.loads(probe.stdout)["streams"]
+    video = next(stream for stream in streams if stream["codec_type"] == "video")
+    audio = next(stream for stream in streams if stream["codec_type"] == "audio")
+
+    assert (video["width"], video["height"]) == (1080, 1920)
+    assert float(video["avg_frame_rate"].split("/")[0]) / float(
+        video["avg_frame_rate"].split("/")[1]
+    ) == pytest.approx(60, abs=0.1)
+    assert audio["codec_name"] == "aac"
+    assert result["audio_included"] is True

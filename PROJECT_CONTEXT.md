@@ -279,3 +279,49 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Descendant parts (for example, arms and heads) contribute to their root character's normalized axis-aligned bounds; independent roots remain separate.
 - Fully invisible layers are ignored, and roots with no visible pixels are omitted.
 - The aggregate is a conservative AABB union, not a pixel-perfect silhouette. Callers must supply transforms resolved for the frame being measured. The helper does not alter authored animation or validate scene overlap automatically.
+
+
+## Rendered portrait composition diagnostics
+
+- The character-animation service now has a frame-time validation helper that resolves rig transforms, applies the current interaction and facial acting offsets, measures visible bounds per root rig, and passes those bounds to the portrait safe-area/overlap validator.
+- It reports deterministic warnings for root characters outside the safe area or overlapping another root character. It never moves or rewrites authored keyframes.
+- Measurement remains an axis-aligned union of visible layer bounds. Facing overrides and eye-blink deformation are not included in this estimate, so final-frame visual QA remains necessary before publication.
+- This is an explicit service helper; it is not yet a blocking render-request validation step.
+
+
+## Portrait composition validation transform reuse
+
+- When opt-in composition diagnostics are enabled during layered-character rendering, frame-time rig transforms and interaction/acting offsets are resolved once per frame and shared by the validator and frame compositor.
+- The default path with diagnostics disabled does not perform the validation-only transform resolution.
+- Regression coverage checks one transform resolution per rendered frame when enabled, no validation resolution when disabled, and pixel-for-pixel frame plus warning equivalence between shared-transform and independently resolved helper paths.
+- This removes duplicate transform/cue evaluation from the opt-in validation path; it does not establish a measured end-to-end 60 fps rendering guarantee. Benchmarking at target resolution and frame rate remains necessary.
+
+## Expected frame-rate render quality gate
+
+- Final rendered-video inspection accepts an optional `expected_fps` target and a configurable `fps_tolerance` (default ±0.1 FPS).
+- When supplied, the quality report adds a `frame_rate` check comparing FFprobe's measured average frame rate with the requested target. Omitting `expected_fps` preserves prior behavior and does not impose a frame-rate gate.
+- Regression tests cover a 1080x1920, 60 FPS metadata case that passes and a 30 FPS output against a 60 FPS target that fails.
+- This validates inspection logic against mocked FFprobe metadata; it is not an end-to-end render benchmark or proof of real 60 FPS production throughput. The episode assembly request supports up to 60 FPS, but actual output must be inspected and benchmarked.
+
+## FFmpeg-backed portrait episode render integration coverage
+
+- The GitHub Actions test workflow installs FFmpeg before running pytest, so the episode-render integration tests execute against real FFmpeg and FFprobe binaries instead of being skipped for missing dependencies.
+- CI run 1167 completed successfully on commit 0650acd0901f7e8925f181824370d1cc77c9b6ea: 379 tests passed, with no skipped tests and one warning.
+- The real integration test exercises episode assembly both with and without a transition, then probes the resulting MP4 and verifies 1080x1920 dimensions and an average frame rate of 60 FPS (within ±0.1).
+- This confirms the tested episode-assembly paths produce probeable portrait 60 FPS files in CI. It is not a throughput benchmark and does not establish that every animation pipeline stage sustains real-time 60 FPS rendering.
+
+
+## FFmpeg episode soundtrack integration coverage
+
+- Added real FFmpeg/FFprobe episode-assembly integration coverage for the optional soundtrack path, parameterized across renders with and without a transition.
+- The tests synthesize a short tone fixture, pass it through the actual episode renderer, and inspect the resulting MP4 streams with FFprobe.
+- GitHub Actions run 1171 passed on commit 722514c017b5fd5d19395313a3b7a30de0b13096: 381 tests passed, no failures or skips, and one warning.
+- The integration assertions verify 1080x1920 video, 60 FPS, an AAC audio stream, and the renderer's audio-included result for both assembly paths.
+- This validates the tested soundtrack mux/assembly cases only. It does not add background music, change the project's dialogue/narration/SFX-only audio policy, or establish an end-to-end throughput benchmark or real-time 60 FPS guarantee.
+
+
+## Portrait composition validator edge-case coverage
+
+- GitHub Actions run 1175 passed on commit 96658d1ed62c9434dbed3ac902ebd3dfce103c56: 385 tests passed, no failures or skips, and one warning.
+- Additional validator regressions confirm that edge-touching subjects are not classified as overlapping, a subject exactly on every safe-area boundary is accepted, empty input yields no diagnostics, and diagnostic ordering follows subject insertion order.
+- The CI result validates the current automated test suite; it does not replace visual review of rendered animation or establish a real-time rendering throughput guarantee.

@@ -1,5 +1,6 @@
 """Probe rendered episode files and report objective delivery checks."""
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -83,7 +84,7 @@ def _stream_duration(stream: dict | None) -> float | None:
         value = float(stream["duration"])
     except (TypeError, ValueError):
         return None
-    return value if value >= 0 else None
+    return value if math.isfinite(value) and value >= 0 else None
 
 
 def _inspect_subtitle_timing(subtitle_path, media_duration: float, tolerance: float) -> tuple[int, int, int, int, int]:
@@ -153,6 +154,8 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         metadata = json.loads(result.stdout)
         duration = float(metadata["format"]["duration"])
         streams = metadata.get("streams", [])
+        if not math.isfinite(duration) or duration <= 0:
+            raise ValueError("Media duration must be a finite positive number.")
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise RuntimeError("FFprobe returned incomplete or invalid media metadata.") from exc
 
@@ -214,6 +217,13 @@ def inspect_render(request: RenderQualityRequest) -> dict:
             "passed": delta <= request.duration_tolerance_seconds,
             "details": f"Actual {duration:.2f}s; expected {request.expected_duration_seconds:.2f}s; difference {delta:.2f}s.",
         })
+    if request.expected_fps is not None:
+        fps_ok = abs(fps - request.expected_fps) <= request.fps_tolerance
+        checks.append({
+            "name": "frame_rate",
+            "passed": fps_ok,
+            "details": f"Actual {fps:.3f} fps; expected {request.expected_fps:.3f} fps; tolerance ±{request.fps_tolerance:.3f} fps.",
+        })
     if request.expected_width is not None and request.expected_height is not None:
         dimensions_ok = width == request.expected_width and height == request.expected_height
         checks.append({
@@ -228,7 +238,7 @@ def inspect_render(request: RenderQualityRequest) -> dict:
             "details": "Subtitle file exists." if subtitle_present else "Subtitle file is missing.",
         })
         if subtitle_present:
-            subtitle_ok = subtitle_cue_count > 0 and subtitle_malformed_cues == 0 and subtitle_out_of_bounds_cues == 0 and subtitle_out_of_order_cues == 0
+            subtitle_ok = subtitle_cue_count > 0 and subtitle_malformed_cues == 0 and subtitle_out_of_bounds_cues == 0 and subtitle_overlapping_cues == 0 and subtitle_out_of_order_cues == 0
             checks.append({"name": "subtitle_timing", "passed": subtitle_ok, "details": f"{subtitle_cue_count} valid cue(s); {subtitle_malformed_cues} malformed block(s); {subtitle_out_of_bounds_cues} cue(s) outside media duration; {subtitle_overlapping_cues} overlapping cue(s); {subtitle_out_of_order_cues} out-of-order cue(s)."})
 
     return {

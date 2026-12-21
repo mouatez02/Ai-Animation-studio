@@ -1,5 +1,7 @@
 """ElevenLabs text-to-speech adapter and episode dialogue batching."""
 import asyncio
+import base64
+import math
 import uuid
 from pathlib import Path
 
@@ -53,6 +55,96 @@ async def synthesize_with_elevenlabs(
     return output_path
 
 
+async def synthesize_with_elevenlabs_alignment(
+    text: str,
+    *,
+    voice_id: str,
+    model_id: str = "eleven_multilingual_v2",
+    output_format: str = "mp3_44100_128",
+) -> tuple[Path, dict]:
+    """Generate the same speech payload with provider character timing metadata."""
+    cfg = get_settings()
+    if not cfg.elevenlabs_api_key:
+        raise RuntimeError("ElevenLabs is not configured. Set ELEVENLABS_API_KEY in .env.")
+
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/with-timestamps"
+    headers = {
+        "xi-api-key": cfg.elevenlabs_api_key,
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    timeout = httpx.Timeout(120.0, connect=15.0)
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(
+                url,
+                params={"output_format": output_format},
+                headers=headers,
+                json={"text": text, "model_id": model_id},
+            )
+    except httpx.HTTPError as exc:
+        raise RuntimeError(
+            f"ElevenLabs aligned speech request failed: {type(exc).__name__}"
+        ) from exc
+
+    if response.status_code >= 400:
+        detail = response.text[:600].replace(cfg.elevenlabs_api_key, "[REDACTED]")
+        raise RuntimeError(
+            f"ElevenLabs aligned speech failed ({response.status_code}): {detail}"
+        )
+
+    try:
+        data = response.json()
+        audio_bytes = base64.b64decode(data["audio_base64"], validate=True)
+        alignment = data.get("normalized_alignment") or data.get("alignment") or {}
+        characters = alignment["characters"]
+        starts = alignment["character_start_times_seconds"]
+        ends = alignment["character_end_times_seconds"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError(
+            "ElevenLabs response did not contain valid audio and character alignment."
+        ) from exc
+    if not audio_bytes:
+        raise RuntimeError("ElevenLabs returned an empty audio payload.")
+    if (
+        not isinstance(characters, list)
+        or not isinstance(starts, list)
+        or not isinstance(ends, list)
+        or not characters
+        or len(characters) != len(starts)
+        or len(starts) != len(ends)
+    ):
+        raise RuntimeError("ElevenLabs returned empty or inconsistent character alignment.")
+
+    previous_start = previous_end = -math.inf
+    for character, raw_start, raw_end in zip(characters, starts, ends):
+        if not isinstance(character, str) or not character:
+            raise RuntimeError("ElevenLabs returned invalid alignment characters.")
+        try:
+            start, end = float(raw_start), float(raw_end)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError("ElevenLabs returned non-numeric alignment timestamps.") from exc
+        if (
+            not math.isfinite(start)
+            or not math.isfinite(end)
+            or start < 0
+            or end < start
+            or start < previous_start
+            or end < previous_end
+        ):
+            raise RuntimeError("ElevenLabs returned invalid or non-monotonic alignment timestamps.")
+        previous_start, previous_end = start, end
+
+    output_dir = cfg.media_dir / "audio"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / f"voice-{uuid.uuid4().hex[:12]}.mp3"
+    output_path.write_bytes(audio_bytes)
+    return output_path, {
+        "character_count": len(characters),
+        "duration_seconds": max(float(value) for value in ends),
+    }
+
+
 async def synthesize_episode_dialogue(
     plan: EpisodePlan,
     voice_assignments: dict[str, str],
@@ -60,6 +152,7 @@ async def synthesize_episode_dialogue(
     narrator_voice_id: str | None = None,
     model_id: str = "eleven_multilingual_v2",
     output_format: str = "mp3_44100_128",
+    include_alignment: bool = False,
 ) -> list[dict]:
     """Synthesize dialogue with stable speaker mapping and normalized timeline offsets."""
     character_ids = {character.id for character in plan.characters}
@@ -115,18 +208,30 @@ async def synthesize_episode_dialogue(
 
     async def render_one(item: dict) -> dict:
         async with semaphore:
-            path = await synthesize_with_elevenlabs(
-                item["text"],
-                voice_id=item["voice_id"],
-                model_id=model_id,
-                output_format=output_format,
-            )
-        return {
+            if include_alignment:
+                path, alignment = await synthesize_with_elevenlabs_alignment(
+                    item["text"],
+                    voice_id=item["voice_id"],
+                    model_id=model_id,
+                    output_format=output_format,
+                )
+            else:
+                path = await synthesize_with_elevenlabs(
+                    item["text"],
+                    voice_id=item["voice_id"],
+                    model_id=model_id,
+                    output_format=output_format,
+                )
+                alignment = None
+        result = {
             **item,
             "audio_url": f"/media/audio/{path.name}",
             "model_id": model_id,
             "format": output_format,
             "status": "generated",
         }
+        if alignment is not None:
+            result["provider_alignment"] = alignment
+        return result
 
     return await asyncio.gather(*(render_one(item) for item in dialogue_items))

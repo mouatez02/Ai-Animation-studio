@@ -246,3 +246,54 @@ def test_subtitle_timing_reports_overlaps_and_fails_out_of_order_cues(monkeypatc
     check = next(item for item in report["checks"] if item["name"] == "subtitle_timing")
     assert check["passed"] is False
     assert "2 overlapping cue(s)" in check["details"]
+
+
+def test_post_mix_audio_qc_reports_duration_peak_and_advisory_silence(monkeypatch, tmp_path):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    (audio_dir / "mixed.mp3").write_bytes(b"encoded audio")
+    monkeypatch.setattr(render_quality, "get_settings", lambda: type("Settings", (), {"media_dir": tmp_path})())
+    monkeypatch.setattr(render_quality.shutil, "which", lambda name: name)
+
+    def fake_run(command, **kwargs):
+        if "-show_entries" in command:
+            return type("ProbeResult", (), {
+                "returncode": 0,
+                "stderr": "",
+                "stdout": json.dumps({
+                    "format": {"duration": "9.2"},
+                    "streams": [{"codec_type": "audio"}],
+                }),
+            })()
+        return type("AudioResult", (), {
+            "returncode": 0,
+            "stderr": (
+                b"mean_volume: -17.0 dB\\nmax_volume: 0.2 dB\\n"
+                b"silence_start: 4.0\\nsilence_end: 6.5 | silence_duration: 2.5\\n"
+            ),
+            "stdout": b"",
+        })()
+
+    monkeypatch.setattr(render_quality.subprocess, "run", fake_run)
+    report = render_quality.inspect_mixed_audio(
+        "/media/audio/mixed.mp3", expected_duration_seconds=10.0
+    )
+    assert report["duration_seconds"] == 9.2
+    assert report["peak_dbfs"] == 0.2
+    assert report["mean_dbfs"] == -17.0
+    assert report["warning_count"] == 3
+    assert {item["code"] for item in report["issues"]} == {
+        "mixed_audio_duration_mismatch",
+        "mixed_audio_peak_near_full_scale",
+        "mixed_audio_long_silence",
+    }
+    assert report["passed"] is True
+
+
+def test_post_mix_audio_qc_rejects_missing_output(monkeypatch, tmp_path):
+    (tmp_path / "audio").mkdir()
+    monkeypatch.setattr(render_quality, "get_settings", lambda: type("Settings", (), {"media_dir": tmp_path})())
+    with pytest.raises(ValueError, match="does not exist"):
+        render_quality.inspect_mixed_audio(
+            "/media/audio/missing.mp3", expected_duration_seconds=10.0
+        )

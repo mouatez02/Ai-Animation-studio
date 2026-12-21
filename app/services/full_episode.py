@@ -55,7 +55,7 @@ def _cleanup_final_episode_outputs(final: dict, media_dir: Path) -> None:
         if not isinstance(url, str) or not url.startswith(prefix):
             continue
         filename = url.removeprefix(prefix)
-        if not filename or "/" in filename or "\\\\" in filename:
+        if not filename or "/" in filename or "\\" in filename:
             continue
         try:
             root = directory.resolve()

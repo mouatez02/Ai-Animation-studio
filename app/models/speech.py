@@ -38,11 +38,11 @@ class EpisodeSpeechResponse(BaseModel):
 
 class AudioMixTrack(BaseModel):
     audio_url: str = Field(pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$")
-    start_seconds: float = Field(default=0, ge=0, le=3600)
-    end_seconds: float | None = Field(default=None, gt=0, le=3600, description="Optional absolute end time on the episode timeline.")
-    volume: float = Field(default=1, ge=0, le=2)
-    fade_in_seconds: float = Field(default=0, ge=0, le=30)
-    fade_out_seconds: float = Field(default=0, ge=0, le=30)
+    start_seconds: float = Field(default=0, ge=0, le=3600, allow_inf_nan=False)
+    end_seconds: float | None = Field(default=None, gt=0, le=3600, allow_inf_nan=False, description="Optional absolute end time on the episode timeline.")
+    volume: float = Field(default=1, ge=0, le=2, allow_inf_nan=False)
+    fade_in_seconds: float = Field(default=0, ge=0, le=30, allow_inf_nan=False)
+    fade_out_seconds: float = Field(default=0, ge=0, le=30, allow_inf_nan=False)
     track_type: Literal["narration", "dialogue", "music", "sfx"] = "dialogue"
 
     @model_validator(mode="after")
@@ -57,7 +57,7 @@ class AudioMixTrack(BaseModel):
 
 class AudioMixRequest(BaseModel):
     title: str = Field(default="episode", min_length=1, max_length=120)
-    duration_seconds: float = Field(ge=1, le=600)
+    duration_seconds: float = Field(ge=1, le=600, allow_inf_nan=False)
     tracks: list[AudioMixTrack] = Field(min_length=1, max_length=200)
     normalize: bool = True
     duck_music_under_speech: bool = Field(default=False, description="Automatically lower music while narration or dialogue is present.")

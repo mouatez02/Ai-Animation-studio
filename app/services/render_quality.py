@@ -258,3 +258,82 @@ def inspect_render(request: RenderQualityRequest) -> dict:
         "silence_segments": silence_segments,
         "checks": checks,
     }
+
+
+def inspect_mixed_audio(
+    audio_url: str,
+    *,
+    expected_duration_seconds: float,
+    duration_tolerance_seconds: float = 0.25,
+) -> dict:
+    """Inspect the encoded post-mix soundtrack; editorial silence remains advisory."""
+    media_dir = get_settings().media_dir.resolve()
+    audio_dir = (media_dir / "audio").resolve()
+    filename = audio_url.rsplit("/", 1)[-1]
+    audio_path = (audio_dir / filename).resolve()
+    if audio_path.parent != audio_dir or not audio_path.is_file():
+        raise ValueError(f"Mixed audio asset does not exist: {filename}")
+
+    ffprobe = shutil.which("ffprobe")
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffprobe or not ffmpeg:
+        raise RuntimeError("FFmpeg and FFprobe are required for post-mix audio QC.")
+
+    probe = subprocess.run(
+        [ffprobe, "-v", "error", "-show_entries", "format=duration:stream=codec_type",
+         "-of", "json", str(audio_path)],
+        capture_output=True, text=True, check=False,
+    )
+    if probe.returncode != 0:
+        raise RuntimeError(f"FFprobe could not inspect mixed audio {filename}: {probe.stderr[-1200:]}")
+    try:
+        metadata = json.loads(probe.stdout)
+        duration = float(metadata["format"]["duration"])
+        has_audio = any(item.get("codec_type") == "audio" for item in metadata.get("streams", []))
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"FFprobe returned invalid mixed-audio metadata for {filename}.") from exc
+    if duration <= 0 or not has_audio:
+        raise RuntimeError(f"Mixed audio is empty or has no audio stream: {filename}")
+
+    peak, mean, silence_segments, details = _inspect_audio_levels(ffmpeg, audio_path, duration)
+    if peak is None and "max_volume: -inf dB" not in details:
+        raise RuntimeError(f"FFmpeg could not analyze mixed audio {filename}: {details}")
+    delta = abs(duration - expected_duration_seconds)
+    issues = []
+    if delta > duration_tolerance_seconds:
+        issues.append({
+            "severity": "warning",
+            "code": "mixed_audio_duration_mismatch",
+            "delta_seconds": round(delta, 3),
+            "message": f"Mixed audio is {duration:.2f}s; expected {expected_duration_seconds:.2f}s.",
+        })
+    if peak is None:
+        issues.append({
+            "severity": "warning", "code": "mixed_audio_silent",
+            "message": "The mixed soundtrack has no measurable signal.",
+        })
+    elif peak >= -0.1:
+        issues.append({
+            "severity": "warning", "code": "mixed_audio_peak_near_full_scale",
+            "peak_dbfs": round(peak, 3),
+            "message": "The mixed soundtrack peak is at or above -0.10 dBFS; inspect for clipping or harsh transients.",
+        })
+    if silence_segments:
+        issues.append({
+            "severity": "warning", "code": "mixed_audio_long_silence",
+            "segments": silence_segments,
+            "message": "Long low-level intervals were detected; they may be intentional pauses and require editorial review.",
+        })
+    return {
+        "passed": True,
+        "audio_url": audio_url,
+        "duration_seconds": round(duration, 3),
+        "expected_duration_seconds": round(expected_duration_seconds, 3),
+        "duration_delta_seconds": round(delta, 3),
+        "peak_dbfs": round(peak, 3) if peak is not None else None,
+        "mean_dbfs": round(mean, 3) if mean is not None else None,
+        "long_silence_segments": silence_segments,
+        "warning_count": len(issues),
+        "issues": issues,
+        "scope": "Advisory signal-level and duration checks on the encoded mixed soundtrack. Peak level alone does not prove audible clipping; silence may be intentional. Per-source loudness balance is not inferred from the combined waveform.",
+    }

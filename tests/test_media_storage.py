@@ -174,7 +174,7 @@ def test_persist_media_assets_rollback_preserves_destination_replaced_by_concurr
     assert {path.name for path in tmp_path.iterdir()} == {"first.png"}
 
 
-@pytest.mark.parametrize("filename", [".", "..", "bad\\x00name.png"])
+@pytest.mark.parametrize("filename", [".", "..", "bad\x00name.png"])
 def test_persist_media_assets_rejects_dot_and_null_byte_filenames(tmp_path, filename):
     with pytest.raises(ValueError, match="plain filenames"):
         persist_media_assets(tmp_path, {filename: b"payload"})

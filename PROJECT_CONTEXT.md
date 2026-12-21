@@ -271,3 +271,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Fully transparent layers and layers entirely outside the output frame return no visible rectangle. Partially clipped layers return their in-frame visible intersection.
 - This is per-layer raster geometry only. It does not combine rig descendants into a semantic character silhouette, infer character identity, or automatically reposition authored keyframes. Scene-level validation still requires an explicitly defined grouping/measurement policy.
 - Regression tests cover normalized bounds, transparent padding plus rotation, and fully invisible/off-frame layers.
+
+
+## Character-rig visible bounds aggregation
+
+- Visible per-layer alpha rectangles can now be aggregated by root character using the existing parent-layer hierarchy.
+- Descendant parts (for example, arms and heads) contribute to their root character's normalized axis-aligned bounds; independent roots remain separate.
+- Fully invisible layers are ignored, and roots with no visible pixels are omitted.
+- The aggregate is a conservative AABB union, not a pixel-perfect silhouette. Callers must supply transforms resolved for the frame being measured. The helper does not alter authored animation or validate scene overlap automatically.

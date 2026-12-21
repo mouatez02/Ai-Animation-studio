@@ -92,3 +92,34 @@ def clamp_center_to_safe_area(
         min(max(center_x, min_x), max_x),
         min(max(center_y, min_y), max_y),
     )
+
+
+def clamp_rect_to_safe_area(
+    rect: NormalizedRect,
+    safe_area: VerticalSafeArea | None = None,
+) -> NormalizedRect:
+    """Move a normalized overlay rectangle into the safe area without resizing.
+
+    This is suitable for caption, label and overlay layout once their measured
+    bounds are known. It deliberately does not estimate text dimensions.
+    """
+    if not isinstance(rect, NormalizedRect):
+        raise TypeError("rect must be a NormalizedRect instance.")
+
+    center_x = (rect.left + rect.right) / 2
+    center_y = (rect.top + rect.bottom) / 2
+    half_width = rect.width / 2
+    half_height = rect.height / 2
+    safe_center_x, safe_center_y = clamp_center_to_safe_area(
+        center_x,
+        center_y,
+        half_width,
+        half_height,
+        safe_area,
+    )
+    return NormalizedRect(
+        left=safe_center_x - half_width,
+        top=safe_center_y - half_height,
+        right=safe_center_x + half_width,
+        bottom=safe_center_y + half_height,
+    )

@@ -149,8 +149,6 @@ def test_camera_transform_preserves_output_dimensions_and_moves_crop():
 
 
 def test_prepared_frame_assets_are_pixel_equivalent_to_uncached_composition():
-    from app.models.shot_composition import ShotFaceOverlayCue
-
     background = Image.new("RGBA", (320, 180), (20, 40, 60, 255))
     character = Image.new("RGBA", (24, 36), (0, 0, 0, 0))
     for x in range(5, 20):

@@ -27,3 +27,19 @@ def test_post_synthesis_qc_warns_when_clip_crosses_shot_boundary(monkeypatch):
          "start_seconds": 3.0, "shot_id": "s1", "shot_end_seconds": 4.0},
     ], episode_duration=5.0)
     assert any(item["code"] == "speech_crosses_shot_boundary" for item in report["issues"])
+
+
+def test_post_synthesis_qc_separates_explicitly_intentional_same_speaker_overlap(monkeypatch):
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 3.0)
+    report = qc.inspect_post_synthesis_speech([
+        {"audio_url": "/media/audio/a.mp3", "track_type": "dialogue",
+         "character_id": "lina", "start_seconds": 1.0, "shot_id": "s1",
+         "shot_end_seconds": 8.0},
+        {"audio_url": "/media/audio/b.mp3", "track_type": "dialogue",
+         "character_id": "lina", "start_seconds": 3.0, "shot_id": "s2",
+         "shot_end_seconds": 8.0, "allow_same_speaker_overlap": True},
+    ], episode_duration=10.0)
+    assert report["intentional_overlap_count"] == 1
+    assert report["intentional_overlaps"][0]["overlap_seconds"] == 1.0
+    assert not any(item["code"] == "same_speaker_overlap" for item in report["issues"])

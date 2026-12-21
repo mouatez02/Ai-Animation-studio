@@ -29,6 +29,9 @@ def persist_media_assets(directory: Path, assets: dict[str, bytes]) -> dict[str,
     if len(set(assets)) != len(assets) or any(Path(name).name != name or not name for name in assets):
         raise ValueError("Media asset names must be unique plain filenames.")
     directory.mkdir(parents=True, exist_ok=True)
+    existing = [name for name in assets if (directory / name).exists()]
+    if existing:
+        raise FileExistsError(f"Media asset destination already exists: {existing[0]}")
     staged: dict[str, Path] = {}
     published: list[Path] = []
     token = uuid.uuid4().hex

@@ -8,7 +8,11 @@ from PIL import Image
 
 from app.core.config import get_settings
 from app.models.character_animation import LayeredCharacterRequest
-from app.services.vertical_layout import NormalizedRect
+from app.services.vertical_layout import (
+    NormalizedRect,
+    VerticalSafeArea,
+    validate_portrait_composition,
+)
 
 
 
@@ -409,6 +413,27 @@ def _measure_character_visible_bounds(layer_images, transforms, frame_width, fra
         name: NormalizedRect(*edges)
         for name, edges in grouped.items()
     }
+
+
+def _validate_rendered_character_composition(
+    layer_images, request, time_value, safe_area=None
+):
+    """Measure visible root-rig bounds at a timestamp and report portrait issues.
+
+    Uses the resolved animation transforms and current interaction/acting offsets.
+    Facing overrides and eye blink deformation are not included in this geometry
+    estimate; results are conservative per-layer AABB unions, not silhouettes.
+    """
+    transforms = _resolve_layer_transforms(layer_images, time_value)
+    transforms = _apply_interaction_cues(transforms, request, time_value)
+    transforms = _apply_head_orientation_cues(transforms, request, time_value)
+    transforms = _apply_eye_gaze_cues(transforms, request, time_value)
+    transforms = _apply_eye_target_cues(transforms, request, time_value)
+    transforms = _apply_facial_acting_cues(transforms, request, time_value)
+    subjects = _measure_character_visible_bounds(
+        layer_images, transforms, request.width, request.height
+    )
+    return validate_portrait_composition(subjects, safe_area or VerticalSafeArea())
 
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)

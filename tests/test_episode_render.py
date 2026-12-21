@@ -271,3 +271,16 @@ def test_render_episode_burns_captions_after_crossfades(tmp_path, monkeypatch):
     graph = captured["command"][captured["command"].index("-filter_complex") + 1]
     assert "subtitles=filename=.burn-" in graph
     assert "[captioned]" in graph
+
+
+def test_burn_in_requires_at_least_one_caption_cue():
+    with pytest.raises(ValueError, match="at least one caption cue"):
+        EpisodeRenderRequest(
+            title="Empty captions",
+            burn_captions=True,
+            shots=[{
+                "shot_id": "one",
+                "video_url": "/media/renders/a.mp4",
+                "duration_seconds": 2,
+            }],
+        )

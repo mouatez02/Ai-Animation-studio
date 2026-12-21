@@ -313,3 +313,25 @@ def test_partial_shot_cleanup_removes_only_owned_render_files(tmp_path):
     assert not owned.exists()
     assert unrelated.exists()
     assert outside.exists()
+
+
+def test_partial_shot_cleanup_does_not_follow_symlinks(tmp_path):
+    from types import SimpleNamespace
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    target = render_dir / "keep-target.mp4"
+    target.write_bytes(b"unrelated")
+    link = render_dir / "shot-link.mp4"
+    try:
+        link.symlink_to(target)
+    except (NotImplementedError, OSError):
+        pytest.skip("Symlinks are not available on this platform.")
+
+    full_episode._cleanup_rendered_shots(
+        [SimpleNamespace(video_url="/media/renders/shot-link.mp4")],
+        render_dir,
+    )
+
+    assert target.read_bytes() == b"unrelated"
+    assert link.is_symlink()

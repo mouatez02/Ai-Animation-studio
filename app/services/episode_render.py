@@ -130,9 +130,6 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
                 f"[{current_label}]{_caption_filter(request.width, request.height, burn_in_path.name)}[captioned]"
             )
             current_label = "captioned"
-        if request.burn_captions:
-            filters.append(f"[{current_label}]{_caption_filter(request.width, request.height, burn_in_path.name)}[captioned]")
-            current_label = "captioned"
         command.extend(["-filter_complex", ";".join(filters), "-map", f"[{current_label}]"])
     else:
         def concat_quote(path: Path) -> str:

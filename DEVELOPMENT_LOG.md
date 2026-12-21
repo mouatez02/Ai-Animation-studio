@@ -69,3 +69,15 @@ For each subsequent work unit, append:
 - **Decision:** PR #86 merged. README correction prepared on a separate branch for review; not yet merged.
 - **Remaining risks:** README sections elsewhere still describe stage-specific limitations; each must be checked against actual code before broad claims are changed. Approximate viseme timing is not phoneme-perfect and needs visual QA, particularly for Arabic. Full end-to-end production and throughput benchmarking remain open.
 - **Next step:** Review README sections for other stale claims, inspect full-episode orchestration and endpoint contracts, then run a real end-to-end smoke test when provider credentials/services are available.
+
+
+### 2026-12-21 — Full-episode output target mismatch identified and corrected
+
+- **Goal:** Make the one-call full episode production endpoint accept the intended TikTok/Shorts portrait target and verify its requested frame rate in final QC.
+- **Finding/root cause:** `FullEpisodeProductionRequest` constrained FPS to 12–30 and height to at most 1080, so the `/episodes/produce` orchestration could not request 1080x1920 at 60 FPS even though the lower-level shot-render and episode-assembly models allow up to 60 FPS and 1920px height. The orchestration also omitted `expected_fps` when calling final render QC, so it did not enforce the requested frame-rate target there.
+- **Changes:** Updated `app/models/full_episode.py` to support FPS 12–60, dimensions 320–1920, and default to 1080x1920 at 60 FPS. Updated `app/services/full_episode.py` to pass `request.fps` into final `RenderQualityRequest.expected_fps`. Updated `tests/test_full_episode.py` so the full-pipeline test exercises portrait 1080x1920/60 FPS and asserts the final QC request checks the requested dimensions and frame rate.
+- **Tests:** Not yet run in CI at the time of this entry. Test assertions are added; runtime performance is not benchmarked by this change.
+- **CI:** Code branch commit at this checkpoint: `a9c525272c91a9e1be65077dcf370aa3a27716f5`.
+- **Decision:** Prepared as a focused code PR; not yet merged.
+- **Remaining risks:** This removes a request-schema/orchestration restriction and enables a 60 FPS target, but does not prove the entire animation pipeline can render in real time at 60 FPS. Individual shot render services, FFmpeg resource use, provider latency, visual quality, and end-to-end output still require integration testing and benchmarking.
+- **Next step:** Run CI, review failures, then benchmark representative portrait episodes and inspect actual MP4 metadata and frames.

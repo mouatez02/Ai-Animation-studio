@@ -81,12 +81,12 @@ async def produce_episode_audio(
         "post_synthesis_speech_check": speech_continuity,
         "provider_alignment": [
             {
-                "order": item["order"],
+                "order": index,
                 "track_type": item["track_type"],
                 "character_id": item.get("character_id"),
                 **item["provider_alignment"],
             }
-            for item in voice_tracks
+            for index, item in enumerate(voice_tracks)
             if item.get("provider_alignment") is not None
         ],
     }

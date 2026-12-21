@@ -397,3 +397,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Cleanup errors are suppressed only to preserve the original sidecar-write exception. Existing shot inputs, audio assets and other render outputs are not targeted.
 - A regression test simulates FFmpeg producing the final MP4 followed by a partial SRT write failure, and asserts that both invocation-owned outputs are removed.
 - This does not introduce general media garbage collection or alter successful assembly, subtitle contents, encoding settings or output URLs.
+
+
+## Final episode cleanup after quality-inspection failure — 2026-12-21
+
+- If final render inspection raises or reports failed checks after assembly, the orchestrator now best-effort removes the final MP4 and SRT returned by that invocation.
+- Cleanup is restricted to the expected media render MP4 and captions SRT direct-child paths; traversal-shaped URLs and symlink entries are rejected.
+- Input shot clips, audio files, generated assets and unrelated final outputs are not targeted. Cleanup errors do not mask the original quality-inspection failure.
+- Regression tests cover owned artifact cleanup and traversal/symlink rejection. CI and exact-head review are required before merge.

@@ -88,4 +88,4 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Next development focus
 
-Next expand final QC coverage to detect clipped or truncated speech against expected shot/episode timing, while retaining advisory treatment for dramatic pauses and explicitly marked intentional overlaps. Preserve intentional overlap and stable character voice identity; keep final audio limited to narration, dialogue and SFX with no music.
+Post-synthesis speech QC now also reports clips that start outside or extend beyond the episode timeline. This detects timeline overruns, not semantic truncation of spoken words; true truncation detection requires expected transcript/audio alignment. Next add transcript-aware speech completeness checks without treating dramatic pauses or intentional overlaps as defects. Preserve intentional overlap and stable character voice identity; keep final audio limited to narration, dialogue and SFX with no music.

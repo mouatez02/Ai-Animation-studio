@@ -81,3 +81,13 @@ For each subsequent work unit, append:
 - **Decision:** Prepared as a focused code PR; not yet merged.
 - **Remaining risks:** This removes a request-schema/orchestration restriction and enables a 60 FPS target, but does not prove the entire animation pipeline can render in real time at 60 FPS. Individual shot render services, FFmpeg resource use, provider latency, visual quality, and end-to-end output still require integration testing and benchmarking.
 - **Next step:** Run CI, review failures, then benchmark representative portrait episodes and inspect actual MP4 metadata and frames.
+
+
+
+## Shot compositor static-asset preparation
+
+- The shot compositor previously repeated background cover-resizing for every output frame and repeated character/face-overlay scaling (plus character facing flips) inside the frame loop, although those inputs are constant for a shot.
+- Added a per-shot preparation step that computes the covered RGBA background, scaled/flipped character images and scaled face overlays once before FFmpeg frame delivery. Per-frame motion, rotation, face-cue activation, positioning, camera transforms and alpha compositing remain in the frame path.
+- Kept the uncached `_compose_frame` call path intact for existing callers and added a prepared-assets path used by `render_composed_shot`.
+- Added pixel-for-pixel regression coverage comparing cached and uncached frames across inactive/active face-cue times, character walk motion, facing flip and timed camera motion, plus prepared asset dimension checks.
+- Validation status: changes are on branch `perf/cache-shot-assets-per-frame`; CI and measured performance benchmark are pending. No speedup or real-time 60 FPS claim is made until measured on representative hardware and assets.

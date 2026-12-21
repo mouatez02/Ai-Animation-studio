@@ -156,8 +156,6 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         "audio_preflight_check": audio_preflight,
         "speech_continuity_check": speech_continuity,
         "post_synthesis_speech_check": audio["post_synthesis_speech_check"],
-        "pre_mix_track_balance_check": audio["pre_mix_track_balance_check"],
-        "post_mix_audio_check": audio["post_mix_audio_check"],
         "notes": [
             "This pipeline requires ComfyUI, ElevenLabs, FFmpeg and the optional rembg[cpu] package.",
             "Character cutouts are automatically extracted from generated character reference images; inspect cutout quality.",

@@ -141,10 +141,14 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
     command.extend(["-movflags", "+faststart", str(output_path)])
 
     try:
-        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=1200)
+    except subprocess.TimeoutExpired as exc:
+        output_path.unlink(missing_ok=True)
+        raise RuntimeError("FFmpeg episode assembly timed out after 1200 seconds.") from exc
     finally:
         concat_path.unlink(missing_ok=True)
     if result.returncode != 0:
+        output_path.unlink(missing_ok=True)
         raise RuntimeError(f"FFmpeg episode assembly failed: {result.stderr[-1800:]}")
 
     _write_srt(request, subtitle_path)

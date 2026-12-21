@@ -769,3 +769,45 @@ def test_measure_layer_visible_bounds_returns_none_when_not_visible():
 
     visible = Image.new("RGBA", (20, 10), (255, 0, 0, 255))
     assert _measure_layer_visible_bounds(layer, visible, (1000, 0, 0, 1), 100, 100) is None
+
+
+
+def test_measure_character_visible_bounds_unions_root_and_descendant_layers():
+    from app.services.character_animation import _measure_character_visible_bounds
+
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [
+            {"name": "hero", "image_name": "body.png", "keyframes": [{"time": 0}]},
+            {"name": "hero-arm", "image_name": "arm.png", "parent_layer": "hero",
+             "keyframes": [{"time": 0, "x": 30}]},
+            {"name": "rival", "image_name": "rival.png", "keyframes": [{"time": 0, "x": 150}]},
+        ],
+    })
+    images = [
+        (request.layers[0], Image.new("RGBA", (20, 20), "red")),
+        (request.layers[1], Image.new("RGBA", (10, 10), "green")),
+        (request.layers[2], Image.new("RGBA", (20, 20), "blue")),
+    ]
+    from app.services.character_animation import _resolve_layer_transforms
+    transforms = _resolve_layer_transforms(images, 0)
+    bounds = _measure_character_visible_bounds(images, transforms, 200, 100)
+
+    assert set(bounds) == {"hero", "rival"}
+    assert bounds["hero"].left == pytest.approx(0.45)
+    assert bounds["hero"].right == pytest.approx(0.65)
+    assert bounds["rival"].left == pytest.approx(0.75)
+    assert bounds["rival"].right == pytest.approx(0.85)
+
+
+def test_measure_character_visible_bounds_omits_rigs_without_visible_pixels():
+    from app.services.character_animation import _measure_character_visible_bounds
+
+    request = base_request()
+    transparent = Image.new("RGBA", (20, 20), (0, 0, 0, 0))
+    assert _measure_character_visible_bounds(
+        [(request.layers[0], transparent)],
+        {"body": (0, 0, 0, 1)},
+        100,
+        100,
+    ) == {}

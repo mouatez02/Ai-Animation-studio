@@ -811,3 +811,52 @@ def test_measure_character_visible_bounds_omits_rigs_without_visible_pixels():
         100,
         100,
     ) == {}
+
+
+
+def test_rendered_character_composition_accepts_separated_rigs_inside_safe_area():
+    from app.services.character_animation import _validate_rendered_character_composition
+
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [
+            {"name": "left", "image_name": "left.png", "keyframes": [{"time": 0, "x": -180}]},
+            {"name": "right", "image_name": "right.png", "keyframes": [{"time": 0, "x": 180}]},
+        ],
+    })
+    artwork = Image.new("RGBA", (120, 240), (255, 0, 0, 255))
+    layers = [(layer, artwork) for layer in request.layers]
+
+    assert _validate_rendered_character_composition(layers, request, 0) == ()
+
+
+def test_rendered_character_composition_reports_overlap_between_root_rigs():
+    from app.services.character_animation import _validate_rendered_character_composition
+
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [
+            {"name": "first", "image_name": "first.png", "keyframes": [{"time": 0, "x": -20}]},
+            {"name": "second", "image_name": "second.png", "keyframes": [{"time": 0, "x": 20}]},
+        ],
+    })
+    artwork = Image.new("RGBA", (200, 300), (255, 0, 0, 255))
+    layers = [(layer, artwork) for layer in request.layers]
+
+    issues = _validate_rendered_character_composition(layers, request, 0)
+    assert "first/second: overlapping subject bounds" in issues
+
+
+def test_rendered_character_composition_reports_root_rig_outside_safe_area():
+    from app.services.character_animation import _validate_rendered_character_composition
+
+    request = base_request(layers=[{
+        "name": "hero", "image_name": "hero.png",
+        "keyframes": [{"time": 0, "y": -900}],
+    }])
+    artwork = Image.new("RGBA", (120, 240), (255, 0, 0, 255))
+
+    issues = _validate_rendered_character_composition(
+        [(request.layers[0], artwork)], request, 0
+    )
+    assert "hero: outside portrait safe area" in issues

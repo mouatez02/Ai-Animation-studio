@@ -20,6 +20,9 @@ def _request():
         positive_node_id="2",
         narrator_voice_id="narrator-voice",
         voice_assignments={"robot": "robot-voice"},
+        fps=60,
+        width=1080,
+        height=1920,
     )
 
 
@@ -130,7 +133,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
             "video_url": "/media/renders/final.mp4",
             "subtitle_url": "/media/captions/final.srt",
             "duration_seconds": 15,
-            "resolution": "1280x720",
+            "resolution": "1080x1920",
         }
 
     def inspect(_request):

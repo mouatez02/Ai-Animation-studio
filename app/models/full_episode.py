@@ -23,9 +23,9 @@ class FullEpisodeProductionRequest(BaseModel):
     )
     max_effects: int = Field(default=60, ge=1, le=100)
     prompt_influence: float = Field(default=0.5, ge=0, le=1)
-    fps: int = Field(default=24, ge=12, le=30)
-    width: int = Field(default=1280, ge=640, le=1920)
-    height: int = Field(default=720, ge=360, le=1080)
+    fps: int = Field(default=60, ge=12, le=60)
+    width: int = Field(default=1080, ge=320, le=1920)
+    height: int = Field(default=1920, ge=320, le=1920)
 
     @model_validator(mode="after")
     def validate_dimensions(self):

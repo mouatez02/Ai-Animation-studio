@@ -103,3 +103,11 @@ For each subsequent work unit, append:
 - **Decision:** Merged.
 - **Remaining risks:** No representative benchmark has measured the speedup or sustained 1080x1920/60 FPS throughput; visual QA and end-to-end validation remain open.
 - **Next step:** Continue targeted audit of production render paths and add reproducible benchmark coverage.
+
+### 2026-12-21 — Bound FFmpeg shot-render process lifetime
+
+- **Finding:** `render_composed_shot` streamed raw frames to FFmpeg while keeping stderr on a pipe that was not drained until after all frames were written. A sufficiently large stderr stream could block FFmpeg and stall the producer; the process also had no execution timeout.
+- **Change:** Redirect stderr to a temporary file during streaming, enforce a 1200-second process timeout, terminate and reap the child on timeout, and remove partial MP4 output.
+- **Regression coverage:** Added a process-timeout test verifying termination, wait/reap behavior, and partial-output cleanup.
+- **Validation:** PR #91 CI pending on exact head `d46f214c128f925debe2211899e41f14e5ca085d`.
+- **Scope:** No frame composition or encoding settings changed; no performance claim is made.

@@ -135,3 +135,25 @@ def test_episode_dialogue_preserves_intentional_overlap_metadata(monkeypatch):
 
     assert result[0]["allow_same_speaker_overlap"] is True
     assert result[1]["allow_same_speaker_overlap"] is False
+
+
+
+def test_episode_dialogue_can_request_provider_alignment_without_changing_voice_mapping(monkeypatch):
+    calls = []
+
+    async def fake_aligned(text, *, voice_id, model_id, output_format):
+        calls.append((text, voice_id, model_id, output_format))
+        return Path("aligned.mp3"), {"character_count": len(text), "duration_seconds": 1.25}
+
+    monkeypatch.setattr(speech, "synthesize_with_elevenlabs_alignment", fake_aligned)
+    result = asyncio.run(
+        speech.synthesize_episode_dialogue(
+            make_plan(),
+            {"a": "voice-a", "b": "voice-b"},
+            include_alignment=True,
+        )
+    )
+
+    assert [call[1] for call in calls] == ["voice-a", "voice-b", "voice-a"]
+    assert [item["provider_alignment"]["character_count"] for item in result] == [6, 9, 9]
+    assert all(item["audio_url"] == "/media/audio/aligned.mp3" for item in result)

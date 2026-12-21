@@ -52,4 +52,5 @@ class FullEpisodeProductionResponse(BaseModel):
     composition_check: dict[str, Any]
     plan_integrity_check: dict[str, Any]
     audio_preflight_check: dict[str, Any]
+    speech_continuity_check: dict[str, Any]
     notes: list[str] = Field(default_factory=list)

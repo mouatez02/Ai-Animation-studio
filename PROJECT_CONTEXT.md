@@ -193,3 +193,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Grouped-media persistence now rejects non-string names, empty names, the special path components `.` and `..`, embedded NUL bytes, and names containing path separators before creating or writing assets.
 - This closes a validation gap where `..` passed the basename-only check and could resolve to the parent directory rather than a file inside the media directory.
 - Added regression coverage for dot components and embedded NUL characters. Valid existing filenames and generated asset URLs remain unchanged.
+
+
+## No-overwrite atomic generated-audio publication
+
+- Generated audio persistence now validates its filename prefix and requires byte payloads before creating the media directory.
+- Audio is staged under a unique temporary name and published with an atomic hard link, which fails rather than replacing an existing destination. This aligns audio publication with grouped visual-media no-overwrite behavior.
+- Cleanup removes a published destination only when it still identifies the inode created by this call; temporary staging files are removed on publication failure.
+- Added regression coverage for invalid prefixes, non-byte payloads, publication failure cleanup and a deterministic destination collision.
+- Successful audio bytes, MP3 extension, caller-provided prefixes and returned path shape remain unchanged; no audio duration or mix behavior is modified.

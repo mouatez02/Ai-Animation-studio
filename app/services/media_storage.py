@@ -40,11 +40,13 @@ def persist_media_assets(directory: Path, assets: dict[str, bytes]) -> dict[str,
             if not isinstance(content, bytes):
                 raise TypeError("Media asset content must be bytes.")
             temporary = directory / f".{name}.{token}.tmp"
+            # Register the path before any I/O so a partial write/fsync failure
+            # is covered by the same cleanup path as later staging failures.
+            staged[name] = temporary
             with temporary.open("xb") as output:
                 output.write(content)
                 output.flush()
                 os.fsync(output.fileno())
-            staged[name] = temporary
         for name, temporary in staged.items():
             destination = directory / name
             # A hard link publishes atomically only if the destination is absent.

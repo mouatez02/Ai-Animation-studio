@@ -25,7 +25,7 @@ async def produce_episode_audio(
         {
             "audio_url": item["audio_url"],
             "start_seconds": item["start_hint_seconds"],
-            "track_type": item["track_type"],
+            "track_type": "narration" if item["track_type"] == "narration" else "dialogue",
             "character_id": item.get("character_id"),
             "shot_id": item["shot_id"],
             "shot_end_seconds": round(

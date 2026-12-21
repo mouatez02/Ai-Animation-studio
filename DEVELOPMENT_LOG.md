@@ -90,4 +90,16 @@ For each subsequent work unit, append:
 - Added a per-shot preparation step that computes the covered RGBA background, scaled/flipped character images and scaled face overlays once before FFmpeg frame delivery. Per-frame motion, rotation, face-cue activation, positioning, camera transforms and alpha compositing remain in the frame path.
 - Kept the uncached `_compose_frame` call path intact for existing callers and added a prepared-assets path used by `render_composed_shot`.
 - Added pixel-for-pixel regression coverage comparing cached and uncached frames across inactive/active face-cue times, character walk motion, facing flip and timed camera motion, plus prepared asset dimension checks.
-- Validation status: changes are on branch `perf/cache-shot-assets-per-frame`; CI and measured performance benchmark are pending. No speedup or real-time 60 FPS claim is made until measured on representative hardware and assets.
+- CI: PR #89 head `02f80a2dc6b0c64c37d345ddb25ed39b7301e10d` passed Python CI run `50904098170` and tests run `50904097823`; run `50904091772` also completed successfully. PR #89 was squash-merged into `main` as `e8bfb0b4428faa60b2224f1567ae22f9c3932c46`.
+- Decision: merged after exact-head CI and patch review. No speedup or real-time 60 FPS claim is made; representative performance benchmarking remains outstanding.
+
+
+### 2026-12-21 — Shot compositor static-asset preparation merged
+
+- **Goal:** Avoid repeating shot-invariant image transforms for every rendered frame.
+- **Changes:** Prepared background cover-resize, character scale/facing flip, and face-overlay scale once per shot; retained frame-dependent motion, rotation, cue activation, camera transforms and compositing. Added pixel-equivalence and prepared-dimension regression tests.
+- **Tests:** Python CI run `50904098170` and tests workflow run `50904097823` passed on exact PR head `02f80a2dc6b0c64c37d345ddb25ed39b7301e10d`; run `50904091772` also completed successfully.
+- **CI:** PR #89 squash-merged as `e8bfb0b4428faa60b2224f1567ae22f9c3932c46`.
+- **Decision:** Merged.
+- **Remaining risks:** No representative benchmark has measured the speedup or sustained 1080x1920/60 FPS throughput; visual QA and end-to-end validation remain open.
+- **Next step:** Continue targeted audit of production render paths and add reproducible benchmark coverage.

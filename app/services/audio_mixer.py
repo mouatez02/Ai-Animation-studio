@@ -1,4 +1,5 @@
 """Mix generated narration, dialogue, music and effects into one episode soundtrack."""
+import math
 import shutil
 import subprocess
 import uuid
@@ -6,6 +7,35 @@ from pathlib import Path
 
 from app.core.config import get_settings
 from app.models.speech import AudioMixRequest
+
+
+def _probe_audio_duration(path: Path) -> float | None:
+    """Return the encoded file duration when ffprobe is available and reports a valid value."""
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        return None
+    try:
+        result = subprocess.run(
+            [
+                ffprobe,
+                "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=15,
+        )
+        if result.returncode != 0:
+            return None
+        duration = float(result.stdout.strip())
+        if duration <= 0 or not math.isfinite(duration):
+            return None
+        return round(duration, 3)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
 
 
 def mix_episode_audio(request: AudioMixRequest) -> dict:
@@ -110,12 +140,16 @@ def mix_episode_audio(request: AudioMixRequest) -> dict:
     if result.returncode != 0:
         raise RuntimeError(f"FFmpeg audio mix failed: {result.stderr[-1600:]}")
 
-    return {
+    response = {
         "audio_url": f"/media/audio/{output_name}",
         "duration_seconds": request.duration_seconds,
         "track_count": len(request.tracks),
         "format": "mp3",
     }
+    measured_duration = _probe_audio_duration(output_path)
+    if measured_duration is not None:
+        response["measured_duration_seconds"] = measured_duration
+    return response
 
 
 def mux_video_with_audio(video_url: str, audio_url: str, title: str) -> dict:

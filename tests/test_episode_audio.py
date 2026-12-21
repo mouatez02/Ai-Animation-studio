@@ -100,3 +100,36 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     assert captured["speech_tracks"][1]["aligned_text"] == "Hello there!"
     assert captured["speech_tracks"][0]["expected_text"] == "This is the opening narration."
     assert captured["speech_tracks"][0]["aligned_text"] == "This is the opening narration."
+
+
+def test_standard_audio_pipeline_runs_alignment_qc_for_narration_and_dialogue(monkeypatch):
+    plan = _plan()
+    tracks = [
+        {"audio_url": "/media/audio/narrator.mp3", "track_type": "narration",
+         "shot_id": "shot-1", "start_hint_seconds": 1.5,
+         "shot_end_seconds": 30.0, "text": "This is the opening narration.",
+         "aligned_text": "This is the opening narration."},
+        {"audio_url": "/media/audio/lina.mp3", "track_type": "character_dialogue",
+         "character_id": "lina", "shot_id": "shot-1", "start_hint_seconds": 3.0,
+         "shot_end_seconds": 30.0, "text": "Hello there!",
+         "aligned_text": "Hello there!", "allow_same_speaker_overlap": True},
+    ]
+    monkeypatch.setattr(episode_audio, "synthesize_episode_dialogue",
+                        lambda *args, **kwargs: asyncio.sleep(0, result=tracks))
+    async def no_sfx(*args, **kwargs):
+        return []
+    monkeypatch.setattr(sound_effects, "generate_episode_sound_effects", no_sfx)
+    captured = {}
+    def inspect(items, **kwargs):
+        captured["tracks"] = items
+        return {"passed": True, "alignment_check_count": 2, "issues": []}
+    monkeypatch.setattr(episode_audio, "inspect_post_synthesis_speech", inspect)
+    monkeypatch.setattr(episode_audio, "mix_episode_audio",
+                        lambda request: {"audio_url": "/media/audio/mixed.mp3"})
+    result = asyncio.run(episode_audio.produce_episode_audio(
+        plan, {"lina": "voice-lina"}, narrator_voice_id="voice-narrator"
+    ))
+    assert result["post_synthesis_speech_check"]["alignment_check_count"] == 2
+    assert [item["track_type"] for item in captured["tracks"]] == ["narration", "dialogue"]
+    assert captured["tracks"][0]["expected_text"] == "This is the opening narration."
+    assert captured["tracks"][1]["aligned_text"] == "Hello there!"

@@ -209,3 +209,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The /media StaticFiles mount now resolves its configured root directory once during application setup and explicitly sets follow_symlink=False.
 - Added an ASGI regression test proving ordinary media files remain servable while a symlink inside the media root pointing to an external file returns 404.
 - This hardens static-file containment without changing generated media URLs or the normal serving path for files stored under the configured media directory.
+
+
+## Failed still-motion render cleanup
+
+- The still-image motion renderer now removes its generated MP4 destination whenever frame delivery or FFmpeg completion fails, including non-zero encoder exits after a partial file has been created.
+- Added a regression test with a simulated FFmpeg failure after writing a partial output and verified the render directory contains no incomplete MP4.
+- Successful render command arguments, frame generation, duration, FPS, motion presets and output URL contract are unchanged.

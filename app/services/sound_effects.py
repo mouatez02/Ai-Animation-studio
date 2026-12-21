@@ -1,12 +1,12 @@
 """Generate timed scene-specific sound effects with ElevenLabs."""
 import asyncio
-import uuid
 from pathlib import Path
 
 import httpx
 
 from app.core.config import get_settings
 from app.models.production import EpisodePlan, normalized_shot_durations
+from app.services.media_storage import persist_audio_asset
 
 
 async def generate_sound_effect(
@@ -44,10 +44,7 @@ async def generate_sound_effect(
         raise RuntimeError("ElevenLabs returned an empty sound-effect response.")
 
     output_dir = cfg.media_dir / "audio"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / f"sfx-{uuid.uuid4().hex[:12]}.mp3"
-    output_path.write_bytes(response.content)
-    return output_path
+    return persist_audio_asset(output_dir, "sfx", response.content)
 
 
 async def generate_episode_sound_effects(

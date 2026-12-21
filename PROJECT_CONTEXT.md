@@ -126,3 +126,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Episode assembly in `app/services/episode_render.py` now bounds the FFmpeg process to 1,200 seconds. A timeout removes the incomplete MP4 and raises a clear runtime error; a non-zero FFmpeg exit also removes the partial destination. The temporary concat manifest is removed in either case.
 - Regression tests simulate timeout and non-zero exit after a partial MP4 has been written, assert the configured timeout, and verify both the partial MP4 and concat manifest are absent.
 - This is failure-path resilience only. Successful encoding arguments, shot/crossfade timing, subtitle generation and audio mapping are unchanged. No background music is introduced.
+
+
+## Atomic generated-audio persistence
+
+- Standard ElevenLabs speech, timestamp-aligned speech and generated SFX now publish audio files atomically: bytes are written to a unique temporary file in the destination directory, flushed, then renamed to the final MP3 path.
+- If writing or publishing fails, temporary and destination artifacts are removed before the error propagates. This prevents incomplete generated audio from appearing under a final asset URL.
+- The change does not alter provider requests, audio bytes, voice assignments, timing, SFX mix policy or final-video audio policy.

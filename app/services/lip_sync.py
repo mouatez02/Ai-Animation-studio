@@ -131,6 +131,36 @@ def _merge_short_viseme_runs(runs, min_duration_seconds):
             merged.pop(0)
     return [(viseme, start, end) for viseme, start, end in merged]
 
+def _validate_character_alignment(characters, starts, ends):
+    """Normalize provider timestamps and reject malformed or non-monotonic alignment."""
+    if not isinstance(characters, list) or not isinstance(starts, list) or not isinstance(ends, list):
+        raise ValueError("Character alignment arrays must be lists.")
+    if not characters or len(characters) != len(starts) or len(starts) != len(ends):
+        raise ValueError("Character alignment arrays must be non-empty and have matching lengths.")
+
+    normalized = []
+    previous_start = -math.inf
+    previous_end = -math.inf
+    for character, raw_start, raw_end in zip(characters, starts, ends):
+        if not isinstance(character, str) or not character:
+            raise ValueError("Character alignment entries must be non-empty strings.")
+        try:
+            start = float(raw_start)
+            end = float(raw_end)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Character alignment timestamps must be numeric.") from exc
+        if not math.isfinite(start) or not math.isfinite(end):
+            raise ValueError("Character alignment timestamps must be finite.")
+        if start < 0 or end < start:
+            raise ValueError("Character alignment timestamps must be non-negative and ordered.")
+        if start < previous_start or end < previous_end:
+            raise ValueError("Character alignment timestamps must be monotonic.")
+        normalized.append((character, start, end))
+        previous_start, previous_end = start, end
+
+    return normalized, max(end for _, _, end in normalized)
+
+
 def _viseme_for_character(character: str) -> str:
     """Approximate visible mouth shape from an aligned written character."""
     char = character.lower()
@@ -195,8 +225,12 @@ async def synthesize_aligned_visemes(request):
         ends = alignment["character_end_times_seconds"]
     except (ValueError, KeyError, TypeError) as exc:
         raise RuntimeError("ElevenLabs response did not contain valid audio and character alignment.") from exc
-    if not audio_bytes or not characters or len(characters) != len(starts) or len(starts) != len(ends):
-        raise RuntimeError("ElevenLabs returned empty or inconsistent character alignment.")
+    if not audio_bytes:
+        raise RuntimeError("ElevenLabs returned an empty audio payload.")
+    try:
+        aligned_characters, duration = _validate_character_alignment(characters, starts, ends)
+    except ValueError as exc:
+        raise RuntimeError(f"ElevenLabs returned invalid character alignment: {exc}") from exc
 
     audio_dir = cfg.media_dir / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)
@@ -208,10 +242,8 @@ async def synthesize_aligned_visemes(request):
     current_viseme = None
     current_start = None
     current_end = None
-    for char, start, end in zip(characters, starts, ends):
+    for char, start, end in aligned_characters:
         viseme = _viseme_for_character(char)
-        start = max(0.0, float(start))
-        end = max(start, float(end))
         if current_viseme is None:
             current_viseme, current_start, current_end = viseme, start, end
         elif viseme == current_viseme and start <= current_end + 0.08:
@@ -231,11 +263,12 @@ async def synthesize_aligned_visemes(request):
         "end_time": round(request.start_offset_seconds + end, 3),
         "x": request.x, "y": request.y, "z_index": request.z_index,
     } for viseme, start, end in runs]
-    duration = max(float(value) for value in ends)
     return {
         "audio_url": f"/media/audio/{audio_name}",
         "duration_seconds": round(duration, 3),
         "cue_count": len(cues),
+        "alignment_character_count": len(aligned_characters),
+        "alignment_duration_seconds": round(duration, 3),
         "cues": cues,
         "method": "ElevenLabs character timestamps mapped to six approximate viseme groups",
         "note": "Character timing comes from the speech provider; viseme shape is approximated from written letters, not phonetic transcription. For best results, provide carefully aligned transparent artwork for each viseme.",

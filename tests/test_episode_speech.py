@@ -1,9 +1,9 @@
 import asyncio
 import base64
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
-from pathlib import Path
 
 import pytest
 
@@ -163,8 +163,9 @@ def test_episode_dialogue_can_request_provider_alignment_without_changing_voice_
     assert all(item["audio_url"] == "/media/audio/aligned.mp3" for item in result)
 
 
-
-def test_elevenlabs_alignment_adapter_decodes_audio_and_preserves_request_options(monkeypatch, tmp_path):
+def test_elevenlabs_alignment_adapter_decodes_audio_and_preserves_request_options(
+    monkeypatch, tmp_path
+):
     audio_bytes = b"fake-mp3-audio"
     payload = {
         "audio_base64": base64.b64encode(audio_bytes).decode("ascii"),
@@ -191,14 +192,18 @@ def test_elevenlabs_alignment_adapter_decodes_audio_and_preserves_request_option
             captured.update(kwargs)
             return httpx.Response(200, json=payload)
 
-    monkeypatch.setattr(speech, "get_settings", lambda: SimpleNamespace(
-        elevenlabs_api_key="test-key", media_dir=tmp_path
-    ))
+    monkeypatch.setattr(
+        speech,
+        "get_settings",
+        lambda: SimpleNamespace(elevenlabs_api_key="test-key", media_dir=tmp_path),
+    )
     monkeypatch.setattr(speech.httpx, "AsyncClient", FakeClient)
 
     path, alignment = asyncio.run(
         speech.synthesize_with_elevenlabs_alignment(
-            "Hi", voice_id="stable-voice", model_id="eleven_multilingual_v2",
+            "Hi",
+            voice_id="stable-voice",
+            model_id="eleven_multilingual_v2",
             output_format="mp3_44100_128",
         )
     )
@@ -211,13 +216,36 @@ def test_elevenlabs_alignment_adapter_decodes_audio_and_preserves_request_option
     assert captured["headers"]["xi-api-key"] == "test-key"
 
 
-@pytest.mark.parametrize("alignment", [
-    {"characters": [], "character_start_times_seconds": [], "character_end_times_seconds": []},
-    {"characters": ["H", "i"], "character_start_times_seconds": [0.0], "character_end_times_seconds": [0.1, 0.2]},
-    {"characters": ["H"], "character_start_times_seconds": [float("nan")], "character_end_times_seconds": [0.2]},
-    {"characters": ["H"], "character_start_times_seconds": [0.3], "character_end_times_seconds": [0.2]},
-    {"characters": [""], "character_start_times_seconds": [0.0], "character_end_times_seconds": [0.1]},
-])
+@pytest.mark.parametrize(
+    "alignment",
+    [
+        {
+            "characters": [],
+            "character_start_times_seconds": [],
+            "character_end_times_seconds": [],
+        },
+        {
+            "characters": ["H", "i"],
+            "character_start_times_seconds": [0.0],
+            "character_end_times_seconds": [0.1, 0.2],
+        },
+        {
+            "characters": ["H"],
+            "character_start_times_seconds": [float("nan")],
+            "character_end_times_seconds": [0.2],
+        },
+        {
+            "characters": ["H"],
+            "character_start_times_seconds": [0.3],
+            "character_end_times_seconds": [0.2],
+        },
+        {
+            "characters": [""],
+            "character_start_times_seconds": [0.0],
+            "character_end_times_seconds": [0.1],
+        },
+    ],
+)
 def test_elevenlabs_alignment_adapter_rejects_invalid_provider_alignment(
     monkeypatch, tmp_path, alignment
 ):

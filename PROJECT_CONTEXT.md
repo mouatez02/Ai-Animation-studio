@@ -153,3 +153,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Procedural character lip-sync mouth assets are now encoded into memory first and published through the shared grouped-media persistence helper, rather than writing each of the six final PNG paths sequentially.
 - If publication of any member fails, the helper removes staged files and any already-published members from that generated set. Existing viseme names, image dimensions, PNG/alpha output, and response URLs remain unchanged.
 - Added a regression test that simulates failure during the second viseme-file publication and verifies that no partial generated set remains.
+
+
+## Existing grouped-media destination protection
+
+- The shared grouped-media persistence helper now rejects a batch before staging when any requested destination filename already exists. This prevents a failed replacement batch from deleting a previously valid generated asset during rollback, particularly for deterministic viseme filenames.
+- Added a regression test proving an existing asset remains byte-for-byte intact and no sibling output is created when a batch collides with an existing destination.
+- This is a collision-safety guard; generated payloads, filenames, image/audio formats, response URLs and successful first-time publication behavior remain unchanged.

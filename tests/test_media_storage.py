@@ -76,3 +76,19 @@ def test_persist_media_assets_cleans_staged_files_when_later_staging_fails(monke
         persist_media_assets(tmp_path, {"first.png": b"first", "second.png": b"second"})
 
     assert list(tmp_path.iterdir()) == []
+
+
+
+def test_persist_media_assets_does_not_overwrite_existing_destination(tmp_path):
+    existing = tmp_path / "first.png"
+    existing.write_bytes(b"previous-good-asset")
+
+    with pytest.raises(FileExistsError, match="destination already exists"):
+        persist_media_assets(
+            tmp_path,
+            {"first.png": b"replacement", "second.png": b"new-asset"},
+        )
+
+    assert existing.read_bytes() == b"previous-good-asset"
+    assert not (tmp_path / "second.png").exists()
+    assert {path.name for path in tmp_path.iterdir()} == {"first.png"}

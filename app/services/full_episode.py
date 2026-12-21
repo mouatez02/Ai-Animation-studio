@@ -131,6 +131,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         expected_duration_seconds=final["duration_seconds"],
         expected_width=request.width,
         expected_height=request.height,
+        expected_fps=request.fps,
     ))
     if not quality["passed"]:
         failed = "; ".join(f"{item['name']}: {item['details']}" for item in quality["checks"] if not item["passed"])

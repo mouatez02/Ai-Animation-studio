@@ -342,3 +342,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - A follow-up README audit found and corrected two stale overview bullets that understated current episode audio mixing and lip-sync capabilities. The updated overview distinguishes approximate six-shape viseme mapping from language-aware phoneme recognition.
 - The README correction is on branch \`docs/sync-readme-production-capabilities\` and has not yet been merged. Documentation-only change; no runtime test result is claimed for it.
 - Remaining documentation sections require incremental review against actual endpoint/service behavior. Full end-to-end production validation and render-throughput benchmarking remain separate acceptance tasks.
+
+
+## Full-episode portrait 60 FPS target correction — 2026-12-21
+
+- The one-call `/api/v1/episodes/produce` request model previously limited FPS to 30 and height to 1080, preventing the target 1080x1920/60 FPS request despite broader limits in lower-level shot and assembly models.
+- The orchestration also did not pass the requested FPS to final render QC. A focused branch now raises the full-episode model limits to 60 FPS and 1920px height, defaults to 1080x1920/60 FPS, and passes `expected_fps` to final QC.
+- The full-episode regression test now exercises the portrait 60 FPS request and checks the final QC target. This is request/QC wiring coverage, not a real-time throughput benchmark or proof of visual quality.
+- Branch: `fix/full-episode-portrait-60fps`; current head: `a9c525272c91a9e1be65077dcf370aa3a27716f5`. CI pending.

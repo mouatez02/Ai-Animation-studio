@@ -856,7 +856,12 @@ def test_rendered_character_composition_reports_root_rig_outside_safe_area():
     }])
     artwork = Image.new("RGBA", (120, 240), (255, 0, 0, 255))
 
+    from app.services.vertical_layout import VerticalSafeArea
+
     issues = _validate_rendered_character_composition(
-        [(request.layers[0], artwork)], request, 0
+        [(request.layers[0], artwork)],
+        request,
+        0,
+        safe_area=VerticalSafeArea(top=0.45, bottom=0.45),
     )
     assert "hero: outside portrait safe area" in issues

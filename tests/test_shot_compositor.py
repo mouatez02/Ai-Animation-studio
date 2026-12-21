@@ -232,3 +232,57 @@ def test_prepare_frame_assets_applies_static_resizing_once():
     assert prepared[0].size == (640, 360)
     assert prepared[1][0][1].size == (40, 20)
     assert prepared[2][0][1].size == (12, 9)
+
+
+
+def test_render_composed_shot_times_out_and_removes_partial_output(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    render_dir = tmp_path / "renders"
+    asset_dir = tmp_path / "assets"
+    render_dir.mkdir()
+    asset_dir.mkdir()
+    Image.new("RGB", (64, 64), "blue").save(asset_dir / "background.png")
+    monkeypatch.setattr(shot_compositor, "get_settings", lambda: type(
+        "Settings", (), {"media_dir": tmp_path}
+    )())
+    monkeypatch.setattr(shot_compositor.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+
+    class FakeProcess:
+        def __init__(self, command, **kwargs):
+            self.stdin = type("Input", (), {
+                "write": lambda self, data: len(data),
+                "close": lambda self: None,
+            })()
+            self.killed = False
+            self.wait_calls = []
+
+        def wait(self, timeout=None):
+            self.wait_calls.append(timeout)
+            if len(self.wait_calls) == 1:
+                raise shot_compositor.subprocess.TimeoutExpired("ffmpeg", timeout)
+            return -9
+
+        def poll(self):
+            return None if not self.killed else -9
+
+        def kill(self):
+            self.killed = True
+
+    process = FakeProcess(None)
+    monkeypatch.setattr(shot_compositor.subprocess, "Popen", lambda *args, **kwargs: process)
+
+    request = ShotCompositionRequest(
+        title="Timeout cleanup",
+        background_image="background.png",
+        duration_seconds=1,
+        fps=12,
+        width=640,
+        height=360,
+    )
+    with pytest.raises(RuntimeError, match="timed out after 1200 seconds"):
+        shot_compositor.render_composed_shot(request)
+
+    assert process.wait_calls == [1200, None]
+    assert process.killed is True
+    assert list(render_dir.glob("shot-*.mp4")) == []

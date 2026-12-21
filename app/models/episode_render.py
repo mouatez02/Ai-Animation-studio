@@ -28,6 +28,7 @@ class EpisodeRenderRequest(BaseModel):
     width: int = Field(default=1080, ge=320, le=1920)
     height: int = Field(default=1920, ge=320, le=1920)
     audio_url: str | None = Field(default=None, pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$")
+    burn_captions: bool = Field(default=False, description="Burn timed captions into the MP4 inside the portrait safe area.")
 
     @field_validator("width", "height")
     @classmethod

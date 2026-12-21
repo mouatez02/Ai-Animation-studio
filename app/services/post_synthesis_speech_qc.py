@@ -67,14 +67,23 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
 
     for speaker, clips in by_speaker.items():
         clips.sort(key=lambda item: item["start_seconds"])
-        for previous, current in zip(clips, clips[1:]):
-            delta = current["start_seconds"] - previous["end_seconds"]
-            if delta < -0.05:
+        # Compare every still-active earlier clip, not only adjacent starts:
+        # a long clip can overlap several later clips.
+        active = []
+        for current in clips:
+            active = [
+                previous for previous in active
+                if previous["end_seconds"] - current["start_seconds"] > 0.05
+            ]
+            for previous in active:
+                overlap_seconds = min(previous["end_seconds"], current["end_seconds"]) - current["start_seconds"]
                 overlap = {
                     "character_id": speaker,
                     "previous_shot_id": previous["shot_id"],
                     "current_shot_id": current["shot_id"],
-                    "overlap_seconds": round(-delta, 3),
+                    "previous_start_seconds": previous["start_seconds"],
+                    "current_start_seconds": current["start_seconds"],
+                    "overlap_seconds": round(overlap_seconds, 3),
                 }
                 if previous["allow_same_speaker_overlap"] or current["allow_same_speaker_overlap"]:
                     intentional_overlaps.append(overlap)
@@ -82,8 +91,26 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
                     issues.append({
                         "severity": "warning", "code": "same_speaker_overlap",
                         "character_id": speaker,
-                        "message": f"Two clips for character '{speaker}' overlap by {-delta:.2f}s.",
+                        "overlap_seconds": round(overlap_seconds, 3),
+                        "message": f"Two clips for character '{speaker}' overlap by {overlap_seconds:.2f}s.",
                     })
+            active.append(current)
+
+    for clip in speech:
+        if clip["start_seconds"] < -boundary_tolerance_seconds:
+            issues.append({
+                "severity": "warning", "code": "speech_starts_outside_episode",
+                "shot_id": clip["shot_id"],
+                "overrun_seconds": round(-clip["start_seconds"], 3),
+                "message": "Speech starts before the episode timeline.",
+            })
+        if clip["end_seconds"] > episode_duration + boundary_tolerance_seconds:
+            issues.append({
+                "severity": "warning", "code": "speech_exceeds_episode_boundary",
+                "shot_id": clip["shot_id"],
+                "overrun_seconds": round(clip["end_seconds"] - episode_duration, 3),
+                "message": "Speech extends beyond the episode timeline.",
+            })
 
     ordered = sorted(speech, key=lambda item: item["start_seconds"])
     gaps = []
@@ -116,5 +143,5 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
         "intentional_overlaps": intentional_overlaps,
         "intentional_overlap_count": len(intentional_overlaps),
         "issues": issues,
-        "scope": "Uses probed audio durations; explicitly marked same-speaker overlaps are reported separately and long pauses remain advisory.",
+        "scope": "Uses probed audio durations; checks every overlapping same-speaker interval, reports explicitly marked intentional overlaps separately, detects episode-boundary overruns and keeps long pauses advisory.",
     }

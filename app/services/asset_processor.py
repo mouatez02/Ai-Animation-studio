@@ -44,7 +44,6 @@ def prepare_image_asset(data: bytes, asset_id: str) -> dict:
     out_dir = get_settings().media_dir / "assets"
     out_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{safe_id}-{unique}.png"
-    output = out_dir / filename
     preview = image.copy()
     preview.thumbnail((512, 512), Image.Resampling.LANCZOS)
     preview_name = f"{safe_id}-{unique}-preview.png"

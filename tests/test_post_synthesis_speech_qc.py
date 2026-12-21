@@ -1,0 +1,29 @@
+from app.services import post_synthesis_speech_qc as qc
+
+
+def test_post_synthesis_qc_uses_actual_durations_and_reports_overlap_gaps(monkeypatch):
+    durations = {"/media/audio/a.mp3": 3.0, "/media/audio/b.mp3": 2.0}
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: durations[url])
+    report = qc.inspect_post_synthesis_speech([
+        {"audio_url": "/media/audio/a.mp3", "track_type": "dialogue",
+         "character_id": "lina", "start_seconds": 1.0, "shot_id": "s1",
+         "shot_end_seconds": 4.0},
+        {"audio_url": "/media/audio/b.mp3", "track_type": "dialogue",
+         "character_id": "lina", "start_seconds": 3.5, "shot_id": "s2",
+         "shot_end_seconds": 8.0},
+    ], episode_duration=12.0)
+    assert report["speech_tracks"][0]["duration_seconds"] == 3.0
+    assert any(item["code"] == "same_speaker_overlap" for item in report["issues"])
+    assert any(item["code"] == "long_speech_gap" for item in report["issues"])
+    assert report["long_gaps"][-1]["duration_seconds"] == 6.5
+
+
+def test_post_synthesis_qc_warns_when_clip_crosses_shot_boundary(monkeypatch):
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 2.0)
+    report = qc.inspect_post_synthesis_speech([
+        {"audio_url": "/media/audio/a.mp3", "track_type": "narration",
+         "start_seconds": 3.0, "shot_id": "s1", "shot_end_seconds": 4.0},
+    ], episode_duration=5.0)
+    assert any(item["code"] == "speech_crosses_shot_boundary" for item in report["issues"])

@@ -79,10 +79,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Voice preflight validates that dialogue speakers have configured voices and that voice assignments do not reference unknown characters; it does not validate provider credentials.
 - SFX start offsets, durations and fade envelopes are scaled from shot-local time to normalized shot time.
 - In both the lip-sync full-episode path and batched speech synthesis, narration/dialogue start offsets scale by the normalized shot factor. Keep actual synthesized speech duration unchanged.
-- Speech continuity preflight checks normalized shot-boundary placement, speaker voice presence and duplicate same-speaker start times before asset generation. Simultaneous different-speaker starts and narration/dialogue starts are advisory, because intentional overlap is valid. It does not yet assess actual speech-duration overlap; that requires post-synthesis media-duration analysis.
+- Speech continuity preflight checks normalized shot-boundary placement, speaker voice presence and duplicate same-speaker start times before asset generation. Simultaneous different-speaker starts and narration/dialogue starts are advisory, because intentional overlap is valid.
+- PR #43 adds post-synthesis FFprobe duration inspection for narration/dialogue clips, same-speaker overlap warnings, long speech-gap warnings and clips crossing normalized shot boundaries. Gap and overlap findings are advisory pending editorial intent; the report is exposed in the full-episode response. SFX are not counted as speech coverage, and no music is introduced.
 - Render QC covers audio presence, peak/clipping, silence/trailing silence, stream duration alignment and subtitle timing when supplied.
 - Distinguish a QC utility from an enforced production gate; verify integration before claiming it blocks delivery.
 
 ## Next development focus
 
-Next improve post-synthesis speech continuity analysis using actual audio durations to identify accidental overlaps, dead-air gaps and abrupt speaker handoffs across shot boundaries. Preserve intentional overlap and stable character voice identity; keep final audio limited to narration, dialogue and SFX with no music.
+Next improve continuity diagnostics with explicit editorial-intent metadata so intentional same-speaker overlaps and dramatic pauses can be distinguished from accidental timing defects; then expand final QC coverage. Preserve intentional overlap and stable character voice identity; keep final audio limited to narration, dialogue and SFX with no music.

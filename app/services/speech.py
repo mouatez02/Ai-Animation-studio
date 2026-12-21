@@ -2,7 +2,6 @@
 import asyncio
 import base64
 import math
-import uuid
 from pathlib import Path
 
 import httpx

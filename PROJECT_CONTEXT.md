@@ -92,6 +92,14 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Next development focus
 
+- PR #51 CI follow-up: the first rerun exposed three pre-existing mixer tests whose `shutil.which` stub returned the FFmpeg path for every executable name; once optional FFprobe probing was introduced, that stub caused the second subprocess call to overwrite the captured FFmpeg command. The tests now explicitly report FFprobe unavailable unless the test is exercising the probe, keeping their original scope deterministic.
+
+
+- PR #51 CI follow-up hardens the optional FFprobe diagnostic against incomplete mocked/subprocess result objects by treating missing or empty stdout as unavailable; the measured-duration test fixture now uses a real newline-terminated numeric output. This remains diagnostic-only and does not affect the FFmpeg mix command or requested duration.
+
+
+- PR #51 adds optional FFprobe measurement of the encoded episode-mix file as `measured_duration_seconds`. The requested `duration_seconds` and FFmpeg `-t` output limit remain unchanged; probe absence/errors/invalid values omit the diagnostic rather than failing production. This measurement is not treated as proof of truncation or audible defects.
+
 - PR #50 hardens the ElevenLabs timestamp adapter against structurally invalid but valid-JSON provider responses: the top-level response and selected alignment payload must be JSON objects. Regression cases cover array, string, null and non-object alignment payloads; no provider call or audio timeline behavior is changed.
 
 - The standard batch synthesis path can now opt into ElevenLabs `/with-timestamps` through the same voice ID, model ID and output format used by ordinary synthesis. The standard full-episode audio path requests this mode and returns per-track alignment character counts and provider alignment end times; the default batch helper remains backward-compatible when alignment is not requested.

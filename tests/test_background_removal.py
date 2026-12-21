@@ -38,3 +38,38 @@ def test_remove_background_creates_transparent_cutout(tmp_path, monkeypatch):
 def test_remove_background_rejects_path_traversal():
     with pytest.raises(ValueError, match="filename"):
         background_removal.remove_image_background("../secret.png")
+
+
+def test_remove_background_cleans_both_outputs_when_preview_publish_fails(tmp_path, monkeypatch):
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    Image.new("RGB", (20, 30), "white").save(assets / "character.png")
+    output = BytesIO()
+    result_image = Image.new("RGBA", (20, 30), (255, 0, 0, 255))
+    result_image.putpixel((0, 0), (255, 0, 0, 0))
+    result_image.save(output, format="PNG")
+    monkeypatch.setattr(
+        background_removal,
+        "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setitem(
+        __import__("sys").modules,
+        "rembg",
+        SimpleNamespace(remove=lambda data: output.getvalue()),
+    )
+    from pathlib import Path
+    original_replace = Path.replace
+    calls = 0
+
+    def fail_second_publish(self, target):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("simulated preview publish failure")
+        return original_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", fail_second_publish)
+    with pytest.raises(OSError, match="preview publish failure"):
+        background_removal.remove_image_background("character.png")
+    assert sorted(path.name for path in assets.iterdir()) == ["character.png"]

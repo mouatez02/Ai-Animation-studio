@@ -303,3 +303,9 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Regression tests cover a 1080x1920, 60 FPS metadata case that passes and a 30 FPS output against a 60 FPS target that fails.
 - This validates inspection logic against mocked FFprobe metadata; it is not an end-to-end render benchmark or proof of real 60 FPS production throughput. The episode assembly request supports up to 60 FPS, but actual output must be inspected and benchmarked.
 
+## FFmpeg-backed portrait episode render integration coverage
+
+- The GitHub Actions test workflow installs FFmpeg before running pytest, so the episode-render integration tests execute against real FFmpeg and FFprobe binaries instead of being skipped for missing dependencies.
+- CI run 1167 completed successfully on commit 0650acd0901f7e8925f181824370d1cc77c9b6ea: 379 tests passed, with no skipped tests and one warning.
+- The real integration test exercises episode assembly both with and without a transition, then probes the resulting MP4 and verifies 1080x1920 dimensions and an average frame rate of 60 FPS (within ±0.1).
+- This confirms the tested episode-assembly paths produce probeable portrait 60 FPS files in CI. It is not a throughput benchmark and does not establish that every animation pipeline stage sustains real-time 60 FPS rendering.

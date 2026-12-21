@@ -92,6 +92,9 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Next development focus
 
+- PR #51 CI follow-up: the first rerun exposed three pre-existing mixer tests whose `shutil.which` stub returned the FFmpeg path for every executable name; once optional FFprobe probing was introduced, that stub caused the second subprocess call to overwrite the captured FFmpeg command. The tests now explicitly report FFprobe unavailable unless the test is exercising the probe, keeping their original scope deterministic.
+
+
 - PR #51 CI follow-up hardens the optional FFprobe diagnostic against incomplete mocked/subprocess result objects by treating missing or empty stdout as unavailable; the measured-duration test fixture now uses a real newline-terminated numeric output. This remains diagnostic-only and does not affect the FFmpeg mix command or requested duration.
 
 

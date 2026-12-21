@@ -80,3 +80,27 @@ def test_post_synthesis_qc_reports_speech_outside_episode_boundaries(monkeypatch
     codes = {item["code"] for item in report["issues"]}
     assert "speech_starts_outside_episode" in codes
     assert "speech_exceeds_episode_boundary" in codes
+
+
+
+def test_post_synthesis_qc_rejects_invalid_episode_and_threshold_values():
+    import pytest
+
+    with pytest.raises(ValueError, match="Episode duration"):
+        qc.inspect_post_synthesis_speech([], episode_duration=float("inf"))
+    with pytest.raises(ValueError, match="Gap warning threshold"):
+        qc.inspect_post_synthesis_speech([], episode_duration=10.0, gap_warning_seconds=float("nan"))
+    with pytest.raises(ValueError, match="Boundary tolerance"):
+        qc.inspect_post_synthesis_speech([], episode_duration=10.0, boundary_tolerance_seconds=-0.1)
+
+
+def test_post_synthesis_qc_rejects_non_finite_track_timing(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 1.0)
+    with pytest.raises(ValueError, match="start time must be finite"):
+        qc.inspect_post_synthesis_speech([
+            {"audio_url": "/media/audio/a.mp3", "track_type": "narration",
+             "start_seconds": float("nan"), "shot_id": "s1"},
+        ], episode_duration=10.0)

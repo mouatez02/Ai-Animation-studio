@@ -104,3 +104,53 @@ def test_post_synthesis_qc_rejects_non_finite_track_timing(monkeypatch):
             {"audio_url": "/media/audio/a.mp3", "track_type": "narration",
              "start_seconds": float("nan"), "shot_id": "s1"},
         ], episode_duration=10.0)
+
+
+def test_post_synthesis_qc_reports_materially_missing_trailing_aligned_text(monkeypatch):
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 2.0)
+    report = qc.inspect_post_synthesis_speech([
+        {
+            "audio_url": "/media/audio/a.mp3",
+            "track_type": "dialogue",
+            "character_id": "lina",
+            "shot_id": "shot-1",
+            "start_seconds": 0.0,
+            "expected_text": "The character opens the ancient wooden door.",
+            "aligned_text": "The character opens the ancient",
+        },
+    ], episode_duration=5.0)
+
+    check = report["alignment_checks"][0]
+    assert check["status"] == "suspected_truncation"
+    assert check["suspected_missing_trailing_characters"] > 4
+    assert report["alignment_check_count"] == 1
+    assert any(item["code"] == "speech_alignment_trailing_text_missing" for item in report["issues"])
+    assert report["passed"] is True
+
+
+def test_post_synthesis_qc_accepts_complete_alignment_and_ignores_unavailable_alignment(monkeypatch):
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 2.0)
+    report = qc.inspect_post_synthesis_speech([
+        {
+            "audio_url": "/media/audio/a.mp3",
+            "track_type": "dialogue",
+            "character_id": "lina",
+            "shot_id": "shot-1",
+            "start_seconds": 0.0,
+            "expected_text": "Hello, Lina!",
+            "aligned_text": "Hello Lina",
+        },
+        {
+            "audio_url": "/media/audio/b.mp3",
+            "track_type": "narration",
+            "shot_id": "shot-2",
+            "start_seconds": 2.0,
+            "expected_text": "Alignment was not returned.",
+        },
+    ], episode_duration=5.0)
+
+    assert report["alignment_check_count"] == 1
+    assert report["alignment_checks"][0]["status"] == "alignment_consistent"
+    assert not any(item["code"] == "speech_alignment_trailing_text_missing" for item in report["issues"])

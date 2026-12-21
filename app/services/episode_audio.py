@@ -24,7 +24,7 @@ def _owned_audio_paths(items) -> list[Path]:
             not filename
             or filename in {".", ".."}
             or "/" in filename
-            or "\\\\" in filename
+            or "\\" in filename
             or Path(filename).name != filename
             or Path(filename).suffix.lower() != ".mp3"
         ):
@@ -102,6 +102,7 @@ async def produce_episode_audio(
         _cleanup_audio_results(voice_tracks)
         raise
 
+    mixed = None
     try:
         mix_tracks = []
         for item in voice_tracks:
@@ -157,7 +158,7 @@ async def produce_episode_audio(
             ],
         }
     except BaseException:
-        _cleanup_audio_results(voice_tracks, sfx_tracks)
+        _cleanup_audio_results(voice_tracks, sfx_tracks, [mixed] if isinstance(mixed, dict) else [])
         raise
 
 

@@ -68,6 +68,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - PR #37: enforce plan integrity preflight before asset generation.
 - PR #38: enforce character/narrator voice configuration preflight before asset generation; merged with Python CI and Tests passing.
 - PR #39: scale SFX duration and fades with normalized shot timing; merged with Python CI and Tests passing. Merge commit: `228ff3e2ed6e6dfa3c3dc482173a2eb2137cc6f7`.
+- PR #40: align dialogue, narration and generated lip-sync offsets with normalized shot timing; merged with Python CI and Tests passing. Merge commit: `b1c071c2de87232a342e0a96c60c51ec049910bd`.
 
 ## Current audio/QC boundaries
 
@@ -75,9 +76,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The generic mixer retains a legacy/general music track type; the full-episode orchestration must not use it.
 - Voice preflight validates that dialogue speakers have configured voices and that voice assignments do not reference unknown characters; it does not validate provider credentials.
 - SFX start offsets, durations and fade envelopes are scaled from shot-local time to normalized shot time.
+- In both the lip-sync full-episode path and batched speech synthesis, narration/dialogue start offsets must scale by the normalized shot factor. Keep actual synthesized speech duration unchanged.
 - Render QC covers audio presence, peak/clipping, silence/trailing silence, stream duration alignment and subtitle timing when supplied.
 - Distinguish a QC utility from an enforced production gate; verify integration before claiming it blocks delivery.
 
 ## Next development focus
 
-Keep narration start offsets, dialogue start offsets and generated viseme timestamps on the same normalized shot timeline as video and SFX. Speech audio duration itself must remain the actual synthesized duration; only the authored placement offset is scaled. Add regression tests that verify both the mixed voice-track positions and the downstream lip-sync cue positions.
+Audit every speech orchestration path so narration/dialogue offsets, generated viseme timestamps, video and SFX share the normalized shot timeline. Preserve actual synthesized speech duration and stable voice-ID assignment for each recurring character. Validate speaker handoffs and timing in multi-shot episodes.

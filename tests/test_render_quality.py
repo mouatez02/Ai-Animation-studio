@@ -302,3 +302,22 @@ def test_subtitle_timing_fails_when_cues_overlap_without_other_timing_errors(mon
     assert report["subtitle_out_of_order_cues"] == 0
     check = next(item for item in report["checks"] if item["name"] == "subtitle_timing")
     assert check["passed"] is False
+
+
+def test_inspect_render_rejects_non_finite_media_duration(monkeypatch, tmp_path):
+    probe = json.dumps({
+        "format": {"duration": "NaN"},
+        "streams": [
+            {"codec_type": "video", "width": 640, "height": 360, "avg_frame_rate": "24/1"},
+            {"codec_type": "audio", "duration": "2"},
+        ],
+    })
+    _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
+    with pytest.raises(RuntimeError, match="invalid media metadata"):
+        render_quality.inspect_render(RenderQualityRequest(video_url="/media/renders/episode.mp4"))
+
+
+def test_stream_duration_rejects_non_finite_values():
+    assert render_quality._stream_duration({"duration": "NaN"}) is None
+    assert render_quality._stream_duration({"duration": "inf"}) is None
+    assert render_quality._stream_duration({"duration": "2.5"}) == 2.5

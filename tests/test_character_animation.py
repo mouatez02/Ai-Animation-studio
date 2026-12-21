@@ -718,7 +718,7 @@ def test_composition_trims_padding_without_shifting_visible_character():
     request = base_request(layers=[{
         "name": "character", "image_name": "character.png",
         "pivot_x": 0.5, "pivot_y": 0.5, "keyframes": [{"time": 0}],
-    }])
+    }], width=1080, height=1920)
     padded = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
     for x in range(40, 60):
         for y in range(40, 60):
@@ -728,5 +728,5 @@ def test_composition_trims_padding_without_shifting_visible_character():
     assert cropped.size == (20, 20)
     assert (px, py) == pytest.approx((0.5, 0.5))
     frame = _compose_character_frame([(request.layers[0], padded)], request, 0)
-    assert frame.getpixel((640, 960)) == (255, 0, 0)
-    assert frame.getpixel((620, 960)) == (0, 0, 0)
+    assert frame.getpixel((540, 960)) == (255, 0, 0)
+    assert frame.getpixel((520, 960)) == (0, 0, 0)

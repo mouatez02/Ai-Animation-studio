@@ -111,3 +111,14 @@ For each subsequent work unit, append:
 - **Regression coverage:** Added a process-timeout test verifying termination, wait/reap behavior, and partial-output cleanup.
 - **Validation:** All three GitHub Actions test checks passed on updated PR head `14f6213a92f0657e74bd25ca725560a1351346cb`.
 - **Scope:** No frame composition or encoding settings changed; no performance claim is made.
+
+
+### 2026-12-21 — Exercise shot-render watchdog during stdin delivery
+
+- **Goal:** Directly cover the watchdog path that protects against FFmpeg stopping consumption while the producer writes raw frames to stdin.
+- **Finding:** The existing timeout regression raised `TimeoutExpired` from `wait()`; it did not exercise the earlier frame-write phase where a blocked stdin can otherwise prevent reaching `wait()`.
+- **Changes:** Added a deterministic fake-timer regression. The fake stdin write fires the watchdog callback, simulates the resulting broken pipe, and verifies process termination/reaping, watchdog cancellation, and removal of the partial MP4.
+- **Tests:** Added focused coverage in `tests/test_shot_compositor.py`. CI validation is pending; no local or remote test pass is claimed yet.
+- **Decision:** Opened as a separate test-only PR; production rendering code and encoding settings are unchanged.
+- **Remaining risks:** The test deterministically exercises the watchdog callback during frame delivery but does not reproduce an OS-level blocked pipe or validate throughput.
+- **Next step:** Review the exact patch, run all required CI checks, and merge only if the exact PR head passes.

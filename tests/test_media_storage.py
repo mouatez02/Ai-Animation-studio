@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.media_storage import persist_audio_asset
+from app.services.media_storage import persist_audio_asset, persist_media_assets
 
 
 def test_persist_audio_asset_publishes_complete_bytes_without_temp_file(tmp_path):
@@ -27,9 +27,6 @@ def test_persist_audio_asset_removes_temporary_file_when_publish_fails(monkeypat
         persist_audio_asset(tmp_path, "sfx", b"audio")
 
     assert list(tmp_path.iterdir()) == []
-
-
-from app.services.media_storage import persist_media_assets
 
 
 def test_persist_media_assets_publishes_complete_set(tmp_path):

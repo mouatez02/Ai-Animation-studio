@@ -333,4 +333,11 @@ def test_pre_mix_track_balance_reports_voice_spread_and_loud_sfx(monkeypatch, tm
         "voice_track_level_spread",
         "sfx_track_above_voice_reference",
     }
+    assert report["recommendations_applied"] is False
+    assert report["recommendation_limit_db"] == 3.0
+    assert report["tracks"][0]["suggested_adjustment_db"] == 1.0
+    assert report["tracks"][0]["recommendation_basis"] == "align_voice_mean_to_median_reference"
+    assert report["tracks"][1]["suggested_adjustment_db"] == 0.0
+    assert report["tracks"][2]["suggested_adjustment_db"] == -3.0
+    assert report["tracks"][2]["recommendation_basis"] == "reduce_sfx_above_voice_reference"
     assert report["passed"] is True

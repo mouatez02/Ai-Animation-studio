@@ -335,3 +335,60 @@ def test_partial_shot_cleanup_does_not_follow_symlinks(tmp_path):
 
     assert target.read_bytes() == b"unrelated"
     assert link.is_symlink()
+
+
+def test_final_episode_cleanup_removes_only_owned_video_and_subtitle(tmp_path):
+    render_dir = tmp_path / "renders"
+    captions_dir = tmp_path / "captions"
+    render_dir.mkdir()
+    captions_dir.mkdir()
+    owned_video = render_dir / "episode-owned.mp4"
+    owned_subtitle = captions_dir / "episode-owned.srt"
+    unrelated_video = render_dir / "keep.mp4"
+    unrelated_subtitle = captions_dir / "keep.srt"
+    for path in (owned_video, owned_subtitle, unrelated_video, unrelated_subtitle):
+        path.write_bytes(b"artifact")
+
+    full_episode._cleanup_final_episode_outputs(
+        {
+            "video_url": "/media/renders/episode-owned.mp4",
+            "subtitle_url": "/media/captions/episode-owned.srt",
+        },
+        tmp_path,
+    )
+
+    assert not owned_video.exists()
+    assert not owned_subtitle.exists()
+    assert unrelated_video.exists()
+    assert unrelated_subtitle.exists()
+
+
+def test_final_episode_cleanup_rejects_traversal_and_symlinks(tmp_path):
+    render_dir = tmp_path / "renders"
+    captions_dir = tmp_path / "captions"
+    render_dir.mkdir()
+    captions_dir.mkdir()
+    outside_video = tmp_path / "outside.mp4"
+    outside_subtitle = tmp_path / "outside.srt"
+    outside_video.write_bytes(b"keep")
+    outside_subtitle.write_bytes(b"keep")
+    link = render_dir / "linked.mp4"
+    try:
+        link.symlink_to(outside_video)
+    except (NotImplementedError, OSError):
+        pytest.skip("Symlinks are not available on this platform.")
+
+    full_episode._cleanup_final_episode_outputs(
+        {
+            "video_url": "/media/renders/../outside.mp4",
+            "subtitle_url": "/media/captions/../outside.srt",
+        },
+        tmp_path,
+    )
+    full_episode._cleanup_final_episode_outputs(
+        {"video_url": "/media/renders/linked.mp4"}, tmp_path
+    )
+
+    assert outside_video.read_bytes() == b"keep"
+    assert outside_subtitle.read_bytes() == b"keep"
+    assert link.is_symlink()

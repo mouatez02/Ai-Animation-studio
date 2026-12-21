@@ -297,3 +297,40 @@ def test_post_mix_audio_qc_rejects_missing_output(monkeypatch, tmp_path):
         render_quality.inspect_mixed_audio(
             "/media/audio/missing.mp3", expected_duration_seconds=10.0
         )
+
+
+def test_pre_mix_track_balance_reports_voice_spread_and_loud_sfx(monkeypatch, tmp_path):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    for name in ("narrator.mp3", "dialogue.mp3", "impact.mp3"):
+        (audio_dir / name).write_bytes(b"source audio")
+    monkeypatch.setattr(render_quality, "get_settings", lambda: type("Settings", (), {"media_dir": tmp_path})())
+    monkeypatch.setattr(render_quality.shutil, "which", lambda name: name)
+
+    def fake_run(command, **kwargs):
+        path = command[command.index("-i") + 1]
+        levels = {
+            "narrator.mp3": (-2.0, -30.0),
+            "dialogue.mp3": (-1.0, -12.0),
+            "impact.mp3": (0.0, -3.0),
+        }
+        peak, mean = levels[path.rsplit("/", 1)[-1]]
+        return type("AudioResult", (), {
+            "returncode": 0,
+            "stderr": f"mean_volume: {mean} dB\\nmax_volume: {peak} dB\\n".encode(),
+            "stdout": b"",
+        })()
+
+    monkeypatch.setattr(render_quality.subprocess, "run", fake_run)
+    report = render_quality.inspect_audio_track_balance([
+        {"audio_url": "/media/audio/narrator.mp3", "track_type": "narration", "volume": 1.0},
+        {"audio_url": "/media/audio/dialogue.mp3", "track_type": "dialogue", "volume": 0.8},
+        {"audio_url": "/media/audio/impact.mp3", "track_type": "sfx", "volume": 0.7},
+    ])
+    assert report["track_count"] == 3
+    assert report["voice_reference_mean_dbfs"] == -12.0
+    assert {item["code"] for item in report["issues"]} == {
+        "voice_track_level_spread",
+        "sfx_track_above_voice_reference",
+    }
+    assert report["passed"] is True

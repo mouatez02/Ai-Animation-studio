@@ -932,3 +932,48 @@ def test_render_layered_character_collects_composition_warnings_when_enabled(mon
     assert transform_calls == pytest.approx(expected_times)
     assert result["composition_validation_enabled"] is True
     assert result["composition_warnings"] == ["hero: diagnostic"]
+
+
+def test_shared_frame_transforms_preserve_composed_pixels_and_diagnostics():
+    from app.services.character_animation import (
+        _compose_character_frame,
+        _resolve_frame_transforms,
+        _validate_rendered_character_composition,
+    )
+
+    request = LayeredCharacterRequest.model_validate({
+        "duration_seconds": 2,
+        "layers": [
+            {
+                "name": "hero",
+                "image_name": "hero.png",
+                "keyframes": [
+                    {"time": 0, "x": -12, "y": 8, "rotation": -4},
+                    {"time": 1, "x": 18, "y": -6, "rotation": 9},
+                ],
+            },
+            {
+                "name": "rival",
+                "image_name": "rival.png",
+                "keyframes": [{"time": 0, "x": 170}],
+            },
+        ],
+    })
+    artwork = Image.new("RGBA", (64, 96), (220, 30, 40, 255))
+    layers = [(layer, artwork) for layer in request.layers]
+    time_value = 0.4
+
+    resolved = _resolve_frame_transforms(layers, request, time_value)
+    legacy_frame = _compose_character_frame(layers, request, time_value)
+    shared_frame = _compose_character_frame(
+        layers, request, time_value, resolved_transforms=resolved
+    )
+    legacy_warnings = _validate_rendered_character_composition(
+        layers, request, time_value
+    )
+    shared_warnings = _validate_rendered_character_composition(
+        layers, request, time_value, resolved_transforms=resolved
+    )
+
+    assert list(shared_frame.getdata()) == list(legacy_frame.getdata())
+    assert shared_warnings == legacy_warnings

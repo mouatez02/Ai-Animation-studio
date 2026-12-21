@@ -21,6 +21,23 @@ async def produce_episode_audio(
         voice_assignments,
         narrator_voice_id=narrator_voice_id,
     )
+    speech_tracks = [
+        {
+            "audio_url": item["audio_url"],
+            "start_seconds": item["start_hint_seconds"],
+            "track_type": item["track_type"],
+            "character_id": item.get("character_id"),
+            "shot_id": item["shot_id"],
+            "shot_end_seconds": round(
+                sum(normalized_shot_durations(plan)[: item["shot_index"] + 1]), 3
+            ),
+            "allow_same_speaker_overlap": item.get("allow_same_speaker_overlap", False),
+        }
+        for item in voice_tracks
+    ]
+    speech_continuity = inspect_post_synthesis_speech(
+        speech_tracks, episode_duration=float(plan.target_duration_seconds)
+    )
     sfx_tracks = await generate_episode_sound_effects(
         plan,
         max_effects=max_effects,
@@ -60,6 +77,7 @@ async def produce_episode_audio(
         "voice_track_count": len(voice_tracks),
         "sound_effect_count": len(sfx_tracks),
         "track_count": len(mix_tracks),
+        "post_synthesis_speech_check": speech_continuity,
     }
 
 

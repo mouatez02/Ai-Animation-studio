@@ -162,3 +162,10 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_fails(tmp_path, monkey
         episode_render.render_episode(_render_request_for_failure_test())
     assert list(render_dir.glob("episode-*.mp4")) == []
     assert list(render_dir.glob(".concat-*.txt")) == []
+
+
+def test_episode_request_defaults_to_vertical_short_form_output():
+    request = EpisodeRenderRequest(title="Short", shots=[
+        {"shot_id": "one", "video_url": "/media/renders/a.mp4", "duration_seconds": 2},
+    ])
+    assert (request.width, request.height, request.fps) == (1080, 1920, 30)

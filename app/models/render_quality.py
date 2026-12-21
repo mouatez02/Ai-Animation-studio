@@ -8,6 +8,8 @@ class RenderQualityRequest(BaseModel):
     expected_duration_seconds: float | None = Field(default=None, gt=0, le=7200)
     expected_width: int | None = Field(default=None, ge=320, le=3840)
     expected_height: int | None = Field(default=None, ge=320, le=2160)
+    expected_fps: float | None = Field(default=None, gt=0, le=120)
+    fps_tolerance: float = Field(default=0.1, ge=0, le=5)
     duration_tolerance_seconds: float = Field(default=1.0, ge=0.1, le=10)
     sample_fps: float = Field(default=1.0, ge=0.2, le=2.0)
     black_luma_threshold: int = Field(default=8, ge=0, le=32)

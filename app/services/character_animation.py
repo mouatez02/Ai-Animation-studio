@@ -415,36 +415,42 @@ def _measure_character_visible_bounds(layer_images, transforms, frame_width, fra
     }
 
 
-def _validate_rendered_character_composition(
-    layer_images, request, time_value, safe_area=None
-):
-    """Measure visible root-rig bounds at a timestamp and report portrait issues.
-
-    Uses the resolved animation transforms and current interaction/acting offsets.
-    Facing overrides and eye blink deformation are not included in this geometry
-    estimate; results are conservative per-layer AABB unions, not silhouettes.
-    """
+def _resolve_frame_transforms(layer_images, request, time_value):
+    """Resolve all frame-time rig transforms and animation cue offsets once."""
     transforms = _resolve_layer_transforms(layer_images, time_value)
     transforms = _apply_interaction_cues(transforms, request, time_value)
     transforms = _apply_head_orientation_cues(transforms, request, time_value)
     transforms = _apply_eye_gaze_cues(transforms, request, time_value)
     transforms = _apply_eye_target_cues(transforms, request, time_value)
-    transforms = _apply_facial_acting_cues(transforms, request, time_value)
+    return _apply_facial_acting_cues(transforms, request, time_value)
+
+
+def _validate_rendered_character_composition(
+    layer_images, request, time_value, safe_area=None, resolved_transforms=None
+):
+    """Measure visible root-rig bounds at a timestamp and report portrait issues.
+
+    Facing overrides and eye blink deformation are not included in this geometry
+    estimate; results are conservative per-layer AABB unions, not silhouettes.
+    """
+    transforms = resolved_transforms
+    if transforms is None:
+        transforms = _resolve_frame_transforms(layer_images, request, time_value)
     subjects = _measure_character_visible_bounds(
         layer_images, transforms, request.width, request.height
     )
     return validate_portrait_composition(subjects, safe_area or VerticalSafeArea())
 
-def _compose_character_frame(layer_images, request, time_value, face_images=()):
+
+def _compose_character_frame(
+    layer_images, request, time_value, face_images=(), resolved_transforms=None
+):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     width, height = request.width, request.height
     canvas = Image.new("RGBA", (width, height), background)
-    transforms = _resolve_layer_transforms(layer_images, time_value)
-    transforms = _apply_interaction_cues(transforms, request, time_value)
-    transforms = _apply_head_orientation_cues(transforms, request, time_value)
-    transforms = _apply_eye_gaze_cues(transforms, request, time_value)
-    transforms = _apply_eye_target_cues(transforms, request, time_value)
-    transforms = _apply_facial_acting_cues(transforms, request, time_value)
+    transforms = resolved_transforms
+    if transforms is None:
+        transforms = _resolve_frame_transforms(layer_images, request, time_value)
     facing_overrides = _resolve_facing_overrides(layer_images, transforms, request, time_value)
     for layer, image in layer_images:
         x, y, rotation, scale = transforms[layer.name]
@@ -534,11 +540,19 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
         composition_warnings = set()
         for index in range(frame_count):
             t = index / request.fps
+            resolved_transforms = None
             if request.validate_composition:
+                resolved_transforms = _resolve_frame_transforms(layer_images, request, t)
                 composition_warnings.update(
-                    _validate_rendered_character_composition(layer_images, request, t)
+                    _validate_rendered_character_composition(
+                        layer_images, request, t,
+                        resolved_transforms=resolved_transforms,
+                    )
                 )
-            frame = _compose_character_frame(layer_images, request, t, face_images)
+            frame = _compose_character_frame(
+                layer_images, request, t, face_images,
+                resolved_transforms=resolved_transforms,
+            )
             process.stdin.write(frame.tobytes())
         process.stdin.close()
         stderr = process.stderr.read() if process.stderr else b""

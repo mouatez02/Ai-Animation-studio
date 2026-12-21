@@ -177,7 +177,7 @@ def test_mixer_reports_measured_encoded_duration_without_changing_requested_dura
         calls.append(command)
         if command[0] == "/usr/bin/ffmpeg":
             return SimpleNamespace(returncode=0, stderr="", stdout="")
-        return SimpleNamespace(returncode=0, stderr="", stdout="12.034\\n")
+        return SimpleNamespace(returncode=0, stderr="", stdout="12.034\n")
 
     monkeypatch.setattr(audio_mixer.subprocess, "run", fake_run)
 

@@ -531,8 +531,13 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
     process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         assert process.stdin is not None
+        composition_warnings = set()
         for index in range(frame_count):
             t = index / request.fps
+            if request.validate_composition:
+                composition_warnings.update(
+                    _validate_rendered_character_composition(layer_images, request, t)
+                )
             frame = _compose_character_frame(layer_images, request, t, face_images)
             process.stdin.write(frame.tobytes())
         process.stdin.close()
@@ -558,5 +563,7 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
         "audio_included": False,
         "motion_presets": sorted({layer.motion_preset for layer, _ in layer_images if layer.motion_preset != "none"}),
         "facial_tracks": sorted({cue.kind for cue, _ in face_images}),
+        "composition_validation_enabled": request.validate_composition,
+        "composition_warnings": sorted(composition_warnings),
         "note": "Layered 2D animation with timed transparent expression and mouth overlays. Overlay artwork must be supplied as PNG assets; audio-driven lip-sync and automatic facial rigging are not included. Transparent backgrounds are composited onto black for MP4 output.",
     }

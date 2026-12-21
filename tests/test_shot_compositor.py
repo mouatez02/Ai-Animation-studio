@@ -284,3 +284,93 @@ def test_render_composed_shot_times_out_and_removes_partial_output(tmp_path, mon
     assert process.wait_calls == [1200, None]
     assert process.killed is True
     assert list(render_dir.glob("shot-*.mp4")) == []
+
+
+
+def test_render_composed_shot_watchdog_kills_process_during_blocked_stdin_write(
+    tmp_path, monkeypatch
+):
+    render_dir = tmp_path / "renders"
+    asset_dir = tmp_path / "assets"
+    render_dir.mkdir()
+    asset_dir.mkdir()
+    Image.new("RGB", (64, 64), "blue").save(asset_dir / "background.png")
+    monkeypatch.setattr(shot_compositor, "get_settings", lambda: type(
+        "Settings", (), {"media_dir": tmp_path}
+    )())
+    monkeypatch.setattr(shot_compositor.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+
+    timers = []
+
+    class FakeTimer:
+        def __init__(self, interval, callback):
+            self.interval = interval
+            self.callback = callback
+            self.cancelled = False
+            timers.append(self)
+
+        def start(self):
+            pass
+
+        def cancel(self):
+            self.cancelled = True
+
+        def fire(self):
+            self.callback()
+
+    monkeypatch.setattr(shot_compositor.threading, "Timer", FakeTimer)
+
+    class FakeProcess:
+        def __init__(self, command, **kwargs):
+            self.output_path = __import__("pathlib").Path(command[-1])
+            self.output_path.write_bytes(b"partial mp4")
+            self.killed = False
+            self.wait_calls = []
+
+            class Input:
+                def write(inner_self, data):
+                    timers[0].fire()
+                    raise BrokenPipeError("simulated blocked stdin closed by watchdog")
+
+                def close(inner_self):
+                    pass
+
+            self.stdin = Input()
+
+        def wait(self, timeout=None):
+            self.wait_calls.append(timeout)
+            return -9
+
+        def poll(self):
+            return -9 if self.killed else None
+
+        def kill(self):
+            self.killed = True
+
+    process = FakeProcess
+    instances = []
+
+    def create_process(command, **kwargs):
+        instance = FakeProcess(command, **kwargs)
+        instances.append(instance)
+        return instance
+
+    monkeypatch.setattr(shot_compositor.subprocess, "Popen", create_process)
+    request = ShotCompositionRequest(
+        title="Watchdog blocked stdin",
+        background_image="background.png",
+        duration_seconds=1,
+        fps=12,
+        width=640,
+        height=360,
+    )
+
+    with pytest.raises(RuntimeError, match="timed out after 1200 seconds"):
+        shot_compositor.render_composed_shot(request)
+
+    assert len(instances) == 1
+    assert instances[0].killed is True
+    assert instances[0].wait_calls == [None]
+    assert timers[0].interval == shot_compositor.SHOT_RENDER_TIMEOUT_SECONDS
+    assert timers[0].cancelled is True
+    assert list(render_dir.glob("shot-*.mp4")) == []

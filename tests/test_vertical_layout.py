@@ -113,3 +113,42 @@ def test_clamp_rect_requires_normalized_rect_instance():
 
     with pytest.raises(TypeError, match="NormalizedRect"):
         clamp_rect_to_safe_area((0.1, 0.1, 0.9, 0.9))
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 4])
+def test_character_staging_is_deterministic_and_keeps_subjects_in_safe_area(count):
+    from app.services.vertical_layout import stage_character_centers
+
+    result = stage_character_centers(count, 0.08, 0.10)
+    assert result == stage_character_centers(count, 0.08, 0.10)
+    bounds = VerticalSafeArea().bounds
+    assert len(result) == count
+    for center_x, center_y in result:
+        assert center_x - 0.08 >= bounds.left - 1e-12
+        assert center_x + 0.08 <= bounds.right + 1e-12
+        assert center_y - 0.10 >= bounds.top - 1e-12
+        assert center_y + 0.10 <= bounds.bottom + 1e-12
+    for first, second in zip(result, result[1:]):
+        assert first[1] != second[1] or second[0] - first[0] >= 0.16
+
+
+def test_character_staging_centers_single_and_partial_rows():
+    from app.services.vertical_layout import stage_character_centers
+
+    single = stage_character_centers(1, 0.1, 0.1)
+    assert single == pytest.approx(((0.5, 0.44),))
+    three = stage_character_centers(3, 0.1, 0.1)
+    assert len(three) == 3
+    assert three[0][1] == three[1][1]
+
+
+@pytest.mark.parametrize(
+    ("count", "half_width", "half_height", "gap"),
+    [(0, 0.1, 0.1, 0.04), (1, 0, 0.1, 0.04), (1, 0.1, 0.1, -0.1),
+     (1, math.nan, 0.1, 0.04), (100, 0.1, 0.1, 0.04)],
+)
+def test_character_staging_rejects_invalid_or_impossible_layout(count, half_width, half_height, gap):
+    from app.services.vertical_layout import stage_character_centers
+
+    with pytest.raises(ValueError):
+        stage_character_centers(count, half_width, half_height, gap=gap)

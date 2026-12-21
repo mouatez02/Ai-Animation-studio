@@ -92,6 +92,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Next development focus
 
+- PR #52 adds response-model contract validation for optional `measured_duration_seconds`: legacy responses may omit it, valid positive finite measurements are accepted, and zero/negative/non-finite values are rejected. This validates metadata only; it does not change audio bytes, requested duration or FFmpeg behavior.
+
+
+
 - PR #51 CI follow-up: the first rerun exposed three pre-existing mixer tests whose `shutil.which` stub returned the FFmpeg path for every executable name; once optional FFprobe probing was introduced, that stub caused the second subprocess call to overwrite the captured FFmpeg command. The tests now explicitly report FFprobe unavailable unless the test is exercising the probe, keeping their original scope deterministic.
 
 

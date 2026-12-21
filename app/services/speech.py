@@ -9,6 +9,7 @@ import httpx
 
 from app.core.config import get_settings
 from app.models.production import EpisodePlan, normalized_shot_durations
+from app.services.media_storage import persist_audio_asset
 
 
 async def synthesize_with_elevenlabs(
@@ -49,10 +50,7 @@ async def synthesize_with_elevenlabs(
         raise RuntimeError("ElevenLabs returned an empty audio response.")
 
     output_dir = cfg.media_dir / "audio"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / f"voice-{uuid.uuid4().hex[:12]}.mp3"
-    output_path.write_bytes(response.content)
-    return output_path
+    return persist_audio_asset(output_dir, "voice", response.content)
 
 
 async def synthesize_with_elevenlabs_alignment(
@@ -140,9 +138,7 @@ async def synthesize_with_elevenlabs_alignment(
         previous_start, previous_end = start, end
 
     output_dir = cfg.media_dir / "audio"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / f"voice-{uuid.uuid4().hex[:12]}.mp3"
-    output_path.write_bytes(audio_bytes)
+    output_path = persist_audio_asset(output_dir, "voice", audio_bytes)
     return output_path, {
         "character_count": len(characters),
         "duration_seconds": max(float(value) for value in ends),

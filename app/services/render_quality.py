@@ -337,3 +337,81 @@ def inspect_mixed_audio(
         "issues": issues,
         "scope": "Advisory signal-level and duration checks on the encoded mixed soundtrack. Peak level alone does not prove audible clipping; silence may be intentional. Per-source loudness balance is not inferred from the combined waveform.",
     }
+
+
+def inspect_audio_track_balance(tracks: list[dict]) -> dict:
+    """Measure each source after its configured gain, before summing tracks."""
+    media_dir = get_settings().media_dir.resolve()
+    audio_dir = (media_dir / "audio").resolve()
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("FFmpeg is required for pre-mix audio track balance inspection.")
+
+    measurements = []
+    for index, track in enumerate(tracks):
+        audio_url = track["audio_url"]
+        filename = audio_url.rsplit("/", 1)[-1]
+        audio_path = (audio_dir / filename).resolve()
+        if audio_path.parent != audio_dir or not audio_path.is_file():
+            raise ValueError(f"Audio track asset does not exist: {filename}")
+        gain = float(track.get("volume", 1.0))
+        if not 0 <= gain <= 2:
+            raise ValueError(f"Audio track gain is outside the supported range: {filename}")
+        command = [
+            ffmpeg, "-hide_banner", "-i", str(audio_path),
+            "-af", f"volume={gain:.6f},volumedetect",
+            "-f", "null", "-",
+        ]
+        result = subprocess.run(command, capture_output=True, check=False)
+        details = result.stderr.decode(errors="replace") if isinstance(result.stderr, bytes) else str(result.stderr or "")
+        if result.returncode != 0:
+            raise RuntimeError(f"FFmpeg could not inspect source track {filename}: {details[-1000:]}")
+        peak_match = re.search(r"max_volume:\\s*(-?inf|-?\\d+(?:\\.\\d+)?)\\s*dB", details)
+        mean_match = re.search(r"mean_volume:\\s*(-?inf|-?\\d+(?:\\.\\d+)?)\\s*dB", details)
+        if not peak_match or not mean_match:
+            raise RuntimeError(f"FFmpeg returned incomplete level metrics for source track {filename}.")
+        def parse_db(match):
+            return None if match.group(1) == "-inf" else float(match.group(1))
+        measurements.append({
+            "track_index": index,
+            "audio_url": audio_url,
+            "track_type": track.get("track_type", "dialogue"),
+            "applied_gain": gain,
+            "peak_dbfs": parse_db(peak_match),
+            "mean_dbfs": parse_db(mean_match),
+        })
+
+    voice_levels = [
+        item["mean_dbfs"] for item in measurements
+        if item["track_type"] in {"narration", "dialogue"} and item["mean_dbfs"] is not None
+    ]
+    issues = []
+    if len(voice_levels) >= 2 and max(voice_levels) - min(voice_levels) > 12:
+        issues.append({
+            "severity": "warning",
+            "code": "voice_track_level_spread",
+            "spread_db": round(max(voice_levels) - min(voice_levels), 2),
+            "message": "Narration/dialogue source levels differ by more than 12 dB after configured gain; review track-by-track balance.",
+        })
+    voice_reference = sorted(voice_levels)[len(voice_levels) // 2] if voice_levels else None
+    if voice_reference is not None:
+        for item in measurements:
+            if item["track_type"] == "sfx" and item["mean_dbfs"] is not None:
+                difference = item["mean_dbfs"] - voice_reference
+                if difference > 6:
+                    issues.append({
+                        "severity": "warning",
+                        "code": "sfx_track_above_voice_reference",
+                        "track_index": item["track_index"],
+                        "difference_db": round(difference, 2),
+                        "message": "This SFX source is more than 6 dB louder on average than the median voice source; review whether it masks speech.",
+                    })
+    return {
+        "passed": True,
+        "track_count": len(measurements),
+        "voice_reference_mean_dbfs": round(voice_reference, 2) if voice_reference is not None else None,
+        "warning_count": len(issues),
+        "tracks": measurements,
+        "issues": issues,
+        "scope": "Per-source mean and peak levels are measured after configured static gain and before mixing. This is a review aid, not automatic gain correction; fades, overlap, masking, perceived loudness and final bus processing are not fully modeled.",
+    }

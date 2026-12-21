@@ -248,3 +248,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The safe-area geometry layer now includes `clamp_rect_to_safe_area`, which relocates an already-measured normalized caption/overlay rectangle into the configured safe region without resizing it.
 - The helper rejects rectangles that cannot fit and validates its input type. Regression tests cover no-op placement, edge clamping, custom insets, oversized overlays and invalid input.
 - This remains a geometry primitive: actual font measurement, line wrapping, subtitle burn-in and renderer integration are not claimed by this change. Platform insets remain configurable conservative defaults pending visual verification against current app UI.
+
+
+## Optional portrait-safe burned-in captions
+
+- Episode assembly now accepts `burn_captions` (default `false`) to render timed SRT captions directly into the MP4 using FFmpeg's subtitles/libass filter. The existing downloadable SRT sidecar remains available.
+- Caption styling uses bottom-center alignment and configurable frame-relative safe margins derived from output dimensions (6% horizontal margins and approximately 21.5% bottom margin), with a width-scaled font size. The filter is applied after shot concatenation or crossfades so captions remain on the final timeline.
+- Burn-in requests require at least one caption cue. The response reports `captions_burned_in`. This is opt-in to preserve existing render behavior and clients; deployments must have FFmpeg built with the subtitles/libass filter. Actual font availability and platform UI overlap still require rendered visual QA.

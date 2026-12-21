@@ -58,18 +58,19 @@ def test_remove_background_cleans_both_outputs_when_preview_publish_fails(tmp_pa
         "rembg",
         SimpleNamespace(remove=lambda data: output.getvalue()),
     )
-    from pathlib import Path
-    original_replace = Path.replace
+    import os
+
+    original_link = os.link
     calls = 0
 
-    def fail_second_publish(self, target):
+    def fail_second_publish(source, target, *args, **kwargs):
         nonlocal calls
         calls += 1
         if calls == 2:
             raise OSError("simulated preview publish failure")
-        return original_replace(self, target)
+        return original_link(source, target, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "replace", fail_second_publish)
+    monkeypatch.setattr(os, "link", fail_second_publish)
     with pytest.raises(OSError, match="preview publish failure"):
         background_removal.remove_image_background("character.png")
     assert sorted(path.name for path in assets.iterdir()) == ["character.png"]

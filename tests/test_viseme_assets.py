@@ -1,4 +1,3 @@
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -82,17 +81,19 @@ def test_viseme_asset_generation_rolls_back_when_group_publish_fails(tmp_path, m
         "get_settings",
         lambda: SimpleNamespace(media_dir=tmp_path),
     )
-    original_replace = Path.replace
+    import os
+
+    original_link = os.link
     calls = 0
 
-    def fail_second_publish(self, target):
+    def fail_second_publish(source, target, *args, **kwargs):
         nonlocal calls
         calls += 1
         if calls == 2:
             raise OSError("simulated viseme publication failure")
-        return original_replace(self, target)
+        return original_link(source, target, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "replace", fail_second_publish)
+    monkeypatch.setattr(os, "link", fail_second_publish)
     request = VisemeAssetRequest(character_id="rollback", width=256, height=128)
 
     with pytest.raises(OSError, match="viseme publication failure"):

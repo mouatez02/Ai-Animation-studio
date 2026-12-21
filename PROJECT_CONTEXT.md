@@ -160,3 +160,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The shared grouped-media persistence helper now rejects a batch before staging when any requested destination filename already exists. This prevents a failed replacement batch from deleting a previously valid generated asset during rollback, particularly for deterministic viseme filenames.
 - Added a regression test proving an existing asset remains byte-for-byte intact and no sibling output is created when a batch collides with an existing destination.
 - This is a collision-safety guard; generated payloads, filenames, image/audio formats, response URLs and successful first-time publication behavior remain unchanged.
+
+
+
+## Race-safe grouped media publication
+
+- Grouped media assets are now published with an atomic no-overwrite filesystem operation (os.link) after staging, rather than Path.replace. This closes the time-of-check/time-of-use window where another writer could create a destination after the preflight collision check and have its file overwritten.
+- If a destination appears concurrently, publication fails with FileExistsError; rollback removes only destinations successfully linked by the current batch and preserves the concurrent writer's file.
+- Regression coverage simulates a concurrent destination creation and a later publication failure, including cleanup of this batch's already-published members.
+- This relies on staging and final destinations remaining in the same directory/filesystem, as implemented by the helper. Existing file formats, names, URLs and successful first-time publication behavior are unchanged.

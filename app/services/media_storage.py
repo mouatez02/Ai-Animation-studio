@@ -47,8 +47,12 @@ def persist_media_assets(directory: Path, assets: dict[str, bytes]) -> dict[str,
             staged[name] = temporary
         for name, temporary in staged.items():
             destination = directory / name
-            temporary.replace(destination)
+            # A hard link publishes atomically only if the destination is absent.
+            # Unlike replace(), it cannot overwrite a file created after preflight.
+            os.link(temporary, destination)
             published.append(destination)
+        for temporary in staged.values():
+            temporary.unlink()
         return {name: directory / name for name in assets}
     except BaseException:
         for temporary in staged.values():

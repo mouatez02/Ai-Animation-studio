@@ -318,3 +318,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - GitHub Actions run 1171 passed on commit 722514c017b5fd5d19395313a3b7a30de0b13096: 381 tests passed, no failures or skips, and one warning.
 - The integration assertions verify 1080x1920 video, 60 FPS, an AAC audio stream, and the renderer's audio-included result for both assembly paths.
 - This validates the tested soundtrack mux/assembly cases only. It does not add background music, change the project's dialogue/narration/SFX-only audio policy, or establish an end-to-end throughput benchmark or real-time 60 FPS guarantee.
+
+
+## Portrait composition validator edge-case coverage
+
+- GitHub Actions run 1175 passed on commit 96658d1ed62c9434dbed3ac902ebd3dfce103c56: 385 tests passed, no failures or skips, and one warning.
+- Additional validator regressions confirm that edge-touching subjects are not classified as overlapping, a subject exactly on every safe-area boundary is accepted, empty input yields no diagnostics, and diagnostic ordering follows subject insertion order.
+- The CI result validates the current automated test suite; it does not replace visual review of rendered animation or establish a real-time rendering throughput guarantee.

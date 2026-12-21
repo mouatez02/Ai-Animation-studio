@@ -132,3 +132,16 @@ def test_persist_media_assets_preserves_destination_created_after_preflight(monk
     assert raced_destination.read_bytes() == b"concurrent-writer-asset"
     assert not (tmp_path / "second.png").exists()
     assert {path.name for path in tmp_path.iterdir()} == {"first.png"}
+
+
+
+def test_persist_media_assets_cleans_current_file_when_fsync_fails(monkeypatch, tmp_path):
+    def fail_fsync(_descriptor):
+        raise OSError("simulated staged-file fsync failure")
+
+    monkeypatch.setattr(os, "fsync", fail_fsync)
+
+    with pytest.raises(OSError, match="staged-file fsync failure"):
+        persist_media_assets(tmp_path, {"first.png": b"first"})
+
+    assert list(tmp_path.iterdir()) == []

@@ -80,6 +80,8 @@ class AudioMixResponse(BaseModel):
     duration_seconds: float
     measured_duration_seconds: float | None = Field(
         default=None,
+        gt=0,
+        allow_inf_nan=False,
         description="Optional FFprobe measurement of the encoded file; does not alter the requested mix duration.",
     )
     track_count: int

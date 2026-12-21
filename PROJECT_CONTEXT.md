@@ -371,4 +371,13 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 - Added deterministic regression coverage for the watchdog firing during raw-frame stdin delivery, rather than only timing out in the later `wait()` call.
 - The fake stdin write triggers the watchdog callback and simulates the broken pipe caused by child termination. Assertions cover kill/reap, timer cancellation, and partial MP4 cleanup.
-- Test-only change; no production render or encoding behavior changed. CI is pending for the branch and no passing result is claimed yet.
+- Test-only change; no production render or encoding behavior changed. All three GitHub Actions test checks passed on exact PR head `8e303b6f1843ce7ea01c2eb9ffc3cbe75c1b8807`. PR #92 was squash-merged as `5a5bce825cb8d6b4a9c731fc8535904adb973c28`.
+
+
+## Shot-render benchmark harness — 2026-12-21
+
+- Added `scripts/benchmark_shot_render.py`, a local benchmark that generates synthetic assets and invokes the actual FFmpeg-backed shot compositor.
+- The default profile is a lightweight smoke run. A target profile can be selected with `--width 1080 --height 1920 --fps 60 --duration 5 --warmup 1 --iterations 3`.
+- The JSON report includes elapsed times, median rendered FPS, real-time factor, output sizes, frame count, requested render profile, Python/platform and FFmpeg version.
+- This measures the composed-shot stage only. It excludes planning, external asset generation, background removal, speech synthesis, audio mixing, multi-shot assembly and final QC.
+- No benchmark has yet been executed on representative deployment hardware; the harness is tooling, not evidence of sustained 60 FPS throughput. Production rendering behavior and encoding settings are unchanged.

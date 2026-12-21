@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import uuid
 
 from PIL import Image
@@ -12,6 +13,7 @@ from app.core.config import get_settings
 from app.models.shot_composition import ShotCompositionRequest
 
 MAX_PIXELS = 40_000_000
+SHOT_RENDER_TIMEOUT_SECONDS = 1200
 
 
 def _load_asset(asset_dir, name, require_alpha=False):
@@ -206,6 +208,16 @@ def render_composed_shot(request: ShotCompositionRequest) -> dict:
             stdout=subprocess.DEVNULL,
             stderr=stderr_file,
         )
+        timed_out = threading.Event()
+
+        def terminate_on_timeout():
+            timed_out.set()
+            if process.poll() is None:
+                process.kill()
+
+        watchdog = threading.Timer(SHOT_RENDER_TIMEOUT_SECONDS, terminate_on_timeout)
+        watchdog.daemon = True
+        watchdog.start()
         try:
             assert process.stdin is not None
             for index in range(frame_count):
@@ -215,7 +227,11 @@ def render_composed_shot(request: ShotCompositionRequest) -> dict:
                 )
                 process.stdin.write(frame.tobytes())
             process.stdin.close()
-            code = process.wait(timeout=1200)
+            code = process.wait(timeout=SHOT_RENDER_TIMEOUT_SECONDS)
+            if timed_out.is_set():
+                raise RuntimeError(
+                    f"FFmpeg shot composition timed out after {SHOT_RENDER_TIMEOUT_SECONDS} seconds."
+                )
             stderr_file.seek(0)
             stderr = stderr_file.read()
             if code:
@@ -225,15 +241,23 @@ def render_composed_shot(request: ShotCompositionRequest) -> dict:
         except subprocess.TimeoutExpired as exc:
             if process.poll() is None:
                 process.kill()
-                process.wait()
+            process.wait()
             output_path.unlink(missing_ok=True)
-            raise RuntimeError("FFmpeg shot composition timed out after 1200 seconds.") from exc
-        except Exception:
+            raise RuntimeError(
+                f"FFmpeg shot composition timed out after {SHOT_RENDER_TIMEOUT_SECONDS} seconds."
+            ) from exc
+        except Exception as exc:
             if process.poll() is None:
                 process.kill()
-                process.wait()
+            process.wait()
             output_path.unlink(missing_ok=True)
+            if timed_out.is_set():
+                raise RuntimeError(
+                    f"FFmpeg shot composition timed out after {SHOT_RENDER_TIMEOUT_SECONDS} seconds."
+                ) from exc
             raise
+        finally:
+            watchdog.cancel()
 
     return {
         "title": request.title,

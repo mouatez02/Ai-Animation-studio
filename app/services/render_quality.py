@@ -396,7 +396,15 @@ def inspect_audio_track_balance(tracks: list[dict]) -> dict:
     voice_reference = sorted(voice_levels)[len(voice_levels) // 2] if voice_levels else None
     if voice_reference is not None:
         for item in measurements:
-            if item["track_type"] == "sfx" and item["mean_dbfs"] is not None:
+            if item["track_type"] in {"narration", "dialogue"} and item["mean_dbfs"] is not None:
+                adjustment = max(-3.0, min(3.0, voice_reference - item["mean_dbfs"]))
+                # Do not recommend a positive boost that would move the measured
+                # source peak above the conservative -1 dBFS review ceiling.
+                if adjustment > 0 and item["peak_dbfs"] is not None:
+                    adjustment = min(adjustment, max(0.0, -1.0 - item["peak_dbfs"]))
+                item["suggested_adjustment_db"] = round(adjustment, 2)
+                item["recommendation_basis"] = "align_voice_mean_to_median_reference"
+            elif item["track_type"] == "sfx" and item["mean_dbfs"] is not None:
                 difference = item["mean_dbfs"] - voice_reference
                 if difference > 6:
                     issues.append({
@@ -406,12 +414,26 @@ def inspect_audio_track_balance(tracks: list[dict]) -> dict:
                         "difference_db": round(difference, 2),
                         "message": "This SFX source is more than 6 dB louder on average than the median voice source; review whether it masks speech.",
                     })
+                    item["suggested_adjustment_db"] = round(-min(3.0, difference - 6.0), 2)
+                    item["recommendation_basis"] = "reduce_sfx_above_voice_reference"
+                else:
+                    item["suggested_adjustment_db"] = None
+                    item["recommendation_basis"] = None
+            else:
+                item["suggested_adjustment_db"] = None
+                item["recommendation_basis"] = None
+    else:
+        for item in measurements:
+            item["suggested_adjustment_db"] = None
+            item["recommendation_basis"] = None
     return {
         "passed": True,
         "track_count": len(measurements),
         "voice_reference_mean_dbfs": round(voice_reference, 2) if voice_reference is not None else None,
+        "recommendation_limit_db": 3.0,
+        "recommendations_applied": False,
         "warning_count": len(issues),
         "tracks": measurements,
         "issues": issues,
-        "scope": "Per-source mean and peak levels are measured after configured static gain and before mixing. This is a review aid, not automatic gain correction; fades, overlap, masking, perceived loudness and final bus processing are not fully modeled.",
+        "scope": "Per-source mean and peak levels are measured after configured static gain and before mixing. Suggested per-track dB changes are advisory, capped at +/-3 dB, and positive voice boosts are additionally limited to keep the measured peak at or below -1 dBFS. Recommendations are not applied to the mixer; fades, overlap, masking, perceived loudness and final bus processing are not fully modeled.",
     }

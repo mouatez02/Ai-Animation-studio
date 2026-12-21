@@ -3,116 +3,81 @@
 > Persistent source of truth for continuing development of **Ai-Animation-studio** across conversations.
 > Last verified/updated: 2026-12-21.
 
-## 1. Project identity and product vision
+## Product direction
 
-- Repository: [mouatez02/Ai-Animation-studio](https://github.com/mouatez02/Ai-Animation-studio)
-- Primary branch: `main`
-- Product: an agent-first AI animation production studio.
-- Core goal: turn an episode brief or script into a professionally produced animated episode, from story planning and reusable character/location assets through shot composition, character acting, dialogue, sound effects, assembly, and final quality control.
-- This is intended to become a complete production pipeline, not merely an animation utility library or a manual editor.
+Build an agent-first AI animation production studio that turns an episode brief or script into editable, professionally produced scenes and a finished episode. The long-term workflow covers story breakdown, reusable character/location/prop assets, shot staging and camera direction, character acting, dialogue and sound design, timeline continuity, assembly, export and quality control.
 
-The production agent should progressively own:
-1. Story and episode breakdown.
-2. Character, location, prop and visual asset planning/generation.
-3. Shot composition, staging, camera and lighting direction.
-4. Character performance: body, face, gaze, expressions, gestures and lip-sync.
-5. Dialogue/narration synthesis and scene-specific sound design.
-6. Timeline management, continuity and episode assembly.
-7. Professional export, validation and quality control.
-8. End-to-end automation from script to editable production scenes.
+## Non-negotiable audio policy
 
-## 2. Non-negotiable audio direction
+**Final videos contain character dialogue/voices, narration when appropriate, and sound effects (SFX) only. No background music or musical score.**
 
-**Final videos must contain character voices/dialogue, narration when appropriate, and sound effects (SFX) only. No background music or musical score.**
-
-- Preserve distinct, stable voice assignments for recurring characters.
-- Keep narration and dialogue aligned to the episode timeline.
-- Synchronize mouth/viseme animation to actual dialogue audio as the pipeline advances.
-- Use appropriate scene-specific SFX such as footsteps, doors, impacts, movement and laughter.
-- Mix and QC voice, narration and SFX.
+- Preserve distinct voice assignments for recurring characters.
+- Keep dialogue, narration, lip-sync and SFX aligned to the normalized episode timeline.
+- Mix and QC voice, narration and SFX only in the full-episode path.
 - Do not add music beds or wire music assets into final episode rendering.
+- PR #22's generic music-ducking infrastructure is not permission to add music. PR #23's optional full-episode music bed was closed without merging by explicit user direction.
 
-Historical implementation note:
-- PR #22 added generic speech-aware music-ducking capability to the mixer. It is generic infrastructure only and must not be used to add music to final videos.
-- PR #23, which proposed an optional music bed in the full-episode pipeline, was explicitly closed without merging after the user clarified the no-music requirement. Do not reopen or merge it.
+## Current implementation (verify code before extending)
 
-## 3. Current product implementation (verify before extending)
+The FastAPI backend includes LLM-backed episode planning, reusable asset planning/generation, ComfyUI image generation, background removal, ElevenLabs narration/dialogue/SFX synthesis, layered character animation, timed acting/facial cues, audio-driven visemes, shot rendering, audio mixing, episode assembly, subtitles and render QC.
 
-The README documents a growing FastAPI-based production backend, including:
-- LLM-backed episode planning and normalized shot/dialogue/subtitle/sound-design output.
-- Reusable character/location/shot asset prompt planning.
-- Asset upload normalization and optional background removal.
-- Local ComfyUI image generation and episode asset-pack generation.
-- ElevenLabs speech synthesis, batch narration/dialogue synthesis and SFX generation.
-- Still-image camera motion and layered character animation with procedural presets and timed facial cues.
-- Shot composition and automatic shot rendering from generated assets.
-- Audio mixing and muxing, episode assembly, shot transitions and subtitle output.
-- Vector/procedural scene rendering.
-- Audio controls including track/effect gains, fades and normalized SFX timing.
-- Render quality inspection.
+Do not overstate completeness: distinguish planned assets from generated assets, reference sheets from rig-ready layers, manual cues from audio-driven lip-sync, and shot assembly from autonomous scene composition.
 
-Do not assume every roadmap capability is already complete. Read the current code, schemas, tests and README before claiming a feature exists. In particular, distinguish prompt/asset planning from actual image generation, reference sheets from rig-ready separated layers, manual facial cues from audio-driven lip-sync, and shot assembly from fully autonomous composition.
+## Roadmap
 
-## 4. Development roadmap
+1. Character creation, canonical model sheets, layer segmentation and rig preparation.
+2. Body/face/eyes/lips/hands animation and reusable motion.
+3. Acting: expressions, gaze, blinking, gestures and interaction.
+4. Scene production: camera, composition, transitions, backgrounds, props and lighting.
+5. Audio: stable character voices, narration, dialogue timing, lip-sync and rich SFX; no music.
+6. Production management: timeline, continuity, preview, revisions and editing.
+7. Professional export and actionable QC.
+8. End-to-end automation from script to editable scenes and finished episode.
 
-Use this as a direction, not as a claim that every stage is complete. Inspect the repository and identify the next highest-value, technically grounded increment.
+## Engineering workflow
 
-1. **Character creation and rig preparation** — canonical model sheets, consistent reusable assets, layer segmentation, transparent parts and rig setup.
-2. **Core character animation** — body, face, eyes, lips, hands, procedural movement and keyframe controls.
-3. **Acting and performance** — emotion, expressions, gaze, blinking, gestures, interaction and coordinated multi-character staging.
-4. **Scene production** — camera language, shot composition, angles, transitions, backgrounds, props and lighting.
-5. **Audio production** — stable character voices, narration, dialogue timing, audio-driven lip-sync and rich SFX; no music.
-6. **Production management** — episode/scene timelines, reusable assets, continuity, preview, revisions and editing workflow.
-7. **Professional delivery and QC** — robust export presets, audio/video validation, loudness/peak checks, frame integrity and actionable reports.
-8. **AI end-to-end orchestration** — convert a script into editable scenes and a finished episode, with explicit failure reporting and resumable stages.
+- Inspect current main, relevant source/tests and open PRs before changing code.
+- Make cohesive changes with regression tests.
+- Check workflows for the exact PR head SHA.
+- Never merge until all required checks appear and pass.
+- Verify merged state and merge commit after merging.
+- Keep this file updated at significant milestones.
+- Never claim tests, CI, integration or merge success without tool evidence.
+- Preserve the no-background-music rule in every final-render path.
 
-## 5. Engineering workflow and quality gates
+## Selected merged history
 
-- Work proactively across multiple related improvements; avoid pausing for confirmation after every small step.
-- Prefer cohesive, reviewable pull requests that group related changes.
-- Inspect current `main`, relevant source files, tests and open PRs before starting work.
-- Add or update regression tests for behavior changes and update README/API documentation when user-facing behavior changes.
-- Run the most relevant tests when the environment permits; report exactly what was and was not run.
-- Check GitHub Actions for the exact PR head SHA after pushing.
-- **Never merge a PR until all required CI checks have appeared and passed.**
-- If checks are queued, in progress or not yet visible, leave the PR open and re-check later. Never infer success from missing checks.
-- After merging, verify the PR's merged state and merge commit, then continue to the next useful milestone.
-- Never claim a change, test, CI run or merge succeeded without evidence from the tool result.
-- Respect the user's no-background-music requirement in every final-render path and in documentation.
-- Keep changes compatible with the existing API and tests unless a deliberate migration is documented.
+- PRs #1–#13: foundational full-episode fixes, eased keyframes, procedural gait, role-aware poses, smooth pose transitions, multi-character staging, facing, head orientation, gaze, facial fades and blinking.
+- PR #14: earlier stacked eye-gaze attempt closed unmerged.
+- PR #15: target-aware timed eye-gaze tracking.
+- PR #16: timed virtual camera moves.
+- PR #17: synchronized facial acting cues.
+- PR #18: aligned viseme timing stabilization.
+- PR #19: per-track audio fades and timeline bounds.
+- PR #20: earlier stacked shot-crossfade attempt closed unmerged.
+- PR #21: shot crossfade transitions.
+- PR #22: generic speech-aware music ducking support; never use it to add music to final videos.
+- PR #23: optional full-episode music bed, closed unmerged by explicit user request.
+- PR #24: per-effect gain and fade controls.
+- PR #25: SFX cue offsets aligned to normalized shot timing.
+- PR #26: final render audio peak/mean analysis and silence detection.
+- PR #28: trailing-silence intervals closed at media duration.
+- PR #29: audio/video stream duration mismatch detection.
+- PR #30: subtitle timing and continuity QC.
+- PR #35: episode plan integrity preflight utility.
+- PR #37: enforce plan integrity preflight before asset generation.
+- PR #38: enforce character/narrator voice configuration preflight before asset generation; merged with Python CI and Tests passing.
+- PR #39: scale SFX duration and fades with normalized shot timing; merged with Python CI and Tests passing. Merge commit: `228ff3e2ed6e6dfa3c3dc482173a2eb2137cc6f7`.
 
-## 6. Selected development history
+## Current audio/QC boundaries
 
-- PRs #1–#13: initial full-episode test fixes; eased keyframes; procedural running gait; role-aware pose presets; smooth timed pose transitions; coordinated two-character staging; explicit and target-aware facing; timed head orientation and eye gaze; facial overlay fades; procedural blinks and closed-eye holds.
-- PR #14: earlier stacked eye-gaze attempt closed without merging.
-- PR #15: clean target-aware timed eye-gaze tracking, merged.
-- PR #16: timed virtual camera moves, merged.
-- PR #17: synchronized facial acting cues, merged.
-- PR #18: aligned viseme timing stabilization, merged.
-- PR #19: per-track audio fades and timeline bounds, merged.
-- PR #20: earlier stacked shot-crossfade attempt closed without merging.
-- PR #21: clean shot crossfade transitions, merged.
-- PR #22: generic speech-aware music ducking support, merged; never use it to add music to final videos.
-- PR #23: optional full-episode music bed, closed without merging by explicit user direction.
-- PR #24: per-effect gain and fade controls, merged.
-- PR #25: align SFX cue offsets to normalized shot timing, merged.
-- PR #26: final render audio peak/mean analysis and silence detection, merged.
-- PR #28: trailing-silence intervals closed at FFprobe media duration, merged.
-- PR #29: audio/video stream duration mismatch detection, merged.
-- PR #30: subtitle cue timing and continuity QC, merged.
-- PR #35: episode plan integrity preflight utility, merged; initially standalone.
-- PR #37: integrated episode plan integrity preflight before asset generation, merged.
-- PR #38: integrated character/narrator voice configuration preflight before asset generation, merged. Merge commit: `f8df7247a1565485672d85c57481eea8ce0fb6da`. Python CI and Tests both passed.
+- Full-episode audio is narration, character dialogue and story-specific SFX only.
+- The generic mixer retains a legacy/general music track type; the full-episode orchestration must not use it.
+- Voice preflight validates that dialogue speakers have configured voices and that voice assignments do not reference unknown characters; it does not validate provider credentials.
+- SFX start offsets, durations and fade envelopes are scaled from shot-local time to normalized shot time.
+- Render QC covers audio presence, peak/clipping, silence/trailing silence, stream duration alignment and subtitle timing when supplied.
+- Distinguish a QC utility from an enforced production gate; verify integration before claiming it blocks delivery.
 
-## 7. Current audio and QC boundaries
+## Next development focus
 
-- Full-episode audio is built from narration, character dialogue and story-specific SFX. Do not add music.
-- The generic mixer still has a `music` track type for legacy/general use; it is not used by the full-episode audio orchestration.
-- Audio preflight checks voice assignment presence and unknown character IDs before image/asset generation. It does not verify remote provider credentials or synthesize audio.
-- SFX local cue start, duration and fade timing must be scaled consistently when shot durations are normalized to the episode timeline.
-- Render QC validates audio presence, clipping/peak level, silence/trailing silence, stream duration alignment and subtitle timing when subtitle input is supplied.
-- Distinguish a static QC report from a check enforced in the full production pipeline; verify integration before claiming a check blocks delivery.
-
-## 8. Next development focus
-
-Audit SFX cue timing against normalized shot durations. A local SFX cue's start, duration and fades are authored in shot-local time and should all scale by the same normalized-shot factor before the effect is generated and placed on the episode timeline. Preserve authored gain and permit intentional sound bridges across shot boundaries.
+Keep narration start offsets, dialogue start offsets and generated viseme timestamps on the same normalized shot timeline as video and SFX. Speech audio duration itself must remain the actual synthesized duration; only the authored placement offset is scaled. Add regression tests that verify both the mixed voice-track positions and the downstream lip-sync cue positions.

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.models.speech import AudioMixRequest, AudioMixResponse
+from app.models.speech import AudioMixRequest, AudioMixResponse, VideoAudioMuxRequest
 from app.services import audio_mixer
 
 
@@ -347,3 +347,59 @@ def test_video_audio_mux_requires_ffmpeg(tmp_path, monkeypatch):
             "/media/audio/episode.mp3",
             "Unavailable episode",
         )
+
+
+
+@pytest.mark.parametrize(
+    ("video_url", "audio_url"),
+    [
+        ("/media/renders/../secret.mp4", "/media/audio/episode.mp3"),
+        ("/media/renders/episode.mp4", "/media/audio/../secret.mp3"),
+        ("/media/audio/episode.mp3", "/media/audio/episode.mp3"),
+        ("/media/renders/episode.mov", "/media/audio/episode.mp3"),
+        ("/media/renders/episode.mp4", "/media/audio/episode.wav"),
+    ],
+)
+def test_video_audio_mux_request_rejects_invalid_media_paths(video_url, audio_url):
+    with pytest.raises(ValidationError):
+        VideoAudioMuxRequest(video_url=video_url, audio_url=audio_url)
+
+
+def test_video_audio_mux_request_accepts_expected_media_paths():
+    request = VideoAudioMuxRequest(
+        video_url="/media/renders/episode-final.mp4",
+        audio_url="/media/audio/episode-mix.mp3",
+        title="Final episode",
+    )
+
+    assert request.video_url == "/media/renders/episode-final.mp4"
+    assert request.audio_url == "/media/audio/episode-mix.mp3"
+
+
+@pytest.mark.parametrize(
+    ("video_url", "audio_url", "expected_error"),
+    [
+        ("/media/renders/missing.mp4", "/media/audio/episode.mp3", "rendered video"),
+        ("/media/renders/silent.mp4", "/media/audio/missing.mp3", "soundtrack"),
+    ],
+)
+def test_video_audio_mux_rejects_missing_media_inputs(
+    tmp_path, monkeypatch, video_url, audio_url, expected_error
+):
+    renders_dir = tmp_path / "renders"
+    audio_dir = tmp_path / "audio"
+    renders_dir.mkdir()
+    audio_dir.mkdir()
+    if video_url.endswith("silent.mp4"):
+        (renders_dir / "silent.mp4").write_bytes(b"video")
+    monkeypatch.setattr(
+        audio_mixer, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(
+        audio_mixer.shutil, "which",
+        lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None,
+    )
+
+    with pytest.raises(ValueError, match=expected_error):
+        audio_mixer.mux_video_with_audio(video_url, audio_url, "Missing input")

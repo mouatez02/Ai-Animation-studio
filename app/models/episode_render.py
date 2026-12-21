@@ -28,6 +28,7 @@ class EpisodeRenderRequest(BaseModel):
     width: int = Field(default=1080, ge=320, le=1920)
     height: int = Field(default=1920, ge=320, le=1920)
     audio_url: str | None = Field(default=None, pattern=r"^/media/audio/[A-Za-z0-9_.-]+\.mp3$")
+    burn_captions: bool = Field(default=False, description="Burn timed captions into the MP4 inside the portrait safe area.")
 
     @field_validator("width", "height")
     @classmethod
@@ -38,6 +39,8 @@ class EpisodeRenderRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_shot_sequence(self):
+        if self.burn_captions and not any(shot.captions for shot in self.shots):
+            raise ValueError("Burned-in captions require at least one caption cue.")
         ids = [shot.shot_id for shot in self.shots]
         if len(ids) != len(set(ids)):
             raise ValueError("shot_id values must be unique.")
@@ -58,3 +61,4 @@ class EpisodeRenderResponse(BaseModel):
     fps: int
     resolution: str
     audio_included: bool
+    captions_burned_in: bool = False

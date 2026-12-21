@@ -95,8 +95,12 @@ async def synthesize_with_elevenlabs_alignment(
 
     try:
         data = response.json()
+        if not isinstance(data, dict):
+            raise TypeError("ElevenLabs response must be a JSON object.")
         audio_bytes = base64.b64decode(data["audio_base64"], validate=True)
         alignment = data.get("normalized_alignment") or data.get("alignment") or {}
+        if not isinstance(alignment, dict):
+            raise TypeError("ElevenLabs alignment must be a JSON object.")
         characters = alignment["characters"]
         starts = alignment["character_start_times_seconds"]
         ends = alignment["character_end_times_seconds"]

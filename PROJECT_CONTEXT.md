@@ -92,6 +92,8 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Next development focus
 
+- PR #50 hardens the ElevenLabs timestamp adapter against structurally invalid but valid-JSON provider responses: the top-level response and selected alignment payload must be JSON objects. Regression cases cover array, string, null and non-object alignment payloads; no provider call or audio timeline behavior is changed.
+
 - The standard batch synthesis path can now opt into ElevenLabs `/with-timestamps` through the same voice ID, model ID and output format used by ordinary synthesis. The standard full-episode audio path requests this mode and returns per-track alignment character counts and provider alignment end times; the default batch helper remains backward-compatible when alignment is not requested.
 - PR #49's initial CI run exposed that the HTTP JSON encoder correctly rejects a literal NaN before the adapter receives it; the malformed timestamp fixture now uses the provider-representable string `"nan"` to exercise the adapter's finite-number validation.
 - PR #48 added the standard-path ElevenLabs timestamp adapter and a compatibility-safe per-track alignment response. Follow-up adapter-contract coverage exercises request URL/options, base64 audio persistence, normalized-alignment preference and rejection of malformed provider timing payloads.

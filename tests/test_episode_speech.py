@@ -276,3 +276,32 @@ def test_elevenlabs_alignment_adapter_rejects_invalid_provider_alignment(
         asyncio.run(
             speech.synthesize_with_elevenlabs_alignment("Hi", voice_id="voice")
         )
+
+
+@pytest.mark.parametrize("payload", [[], "unexpected", None, {"audio_base64": "YXVkaW8=", "alignment": []}])
+def test_elevenlabs_alignment_adapter_rejects_non_object_response_shapes(
+    monkeypatch, tmp_path, payload
+):
+    class FakeClient:
+        def __init__(self, timeout):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, **kwargs):
+            return httpx.Response(200, json=payload)
+
+    monkeypatch.setattr(
+        speech, "get_settings",
+        lambda: SimpleNamespace(elevenlabs_api_key="test-key", media_dir=tmp_path),
+    )
+    monkeypatch.setattr(speech.httpx, "AsyncClient", FakeClient)
+
+    with pytest.raises(RuntimeError, match="valid audio and character alignment"):
+        asyncio.run(
+            speech.synthesize_with_elevenlabs_alignment("Hi", voice_id="voice")
+        )

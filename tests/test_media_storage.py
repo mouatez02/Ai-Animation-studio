@@ -27,3 +27,55 @@ def test_persist_audio_asset_removes_temporary_file_when_publish_fails(monkeypat
         persist_audio_asset(tmp_path, "sfx", b"audio")
 
     assert list(tmp_path.iterdir()) == []
+
+
+from app.services.media_storage import persist_media_assets
+
+
+def test_persist_media_assets_publishes_complete_set(tmp_path):
+    result = persist_media_assets(
+        tmp_path,
+        {"character.png": b"image-payload", "character-preview.png": b"preview-payload"},
+    )
+
+    assert set(result) == {"character.png", "character-preview.png"}
+    assert result["character.png"].read_bytes() == b"image-payload"
+    assert result["character-preview.png"].read_bytes() == b"preview-payload"
+    assert {path.name for path in tmp_path.iterdir()} == set(result)
+
+
+@pytest.mark.parametrize(
+    "assets",
+    [
+        {},
+        {"../escape.png": b"payload"},
+        {"nested/file.png": b"payload"},
+        {"": b"payload"},
+        {"image.png": "not-bytes"},
+    ],
+)
+def test_persist_media_assets_rejects_invalid_input(tmp_path, assets):
+    with pytest.raises((ValueError, TypeError)):
+        persist_media_assets(tmp_path, assets)
+
+    assert list(tmp_path.iterdir()) == [] if tmp_path.exists() else True
+
+
+def test_persist_media_assets_cleans_staged_files_when_later_staging_fails(monkeypatch, tmp_path):
+    original_open = Path.open
+    calls = 0
+
+    def fail_second_stage(self, mode="r", *args, **kwargs):
+        nonlocal calls
+        if mode == "xb":
+            calls += 1
+            if calls == 2:
+                raise OSError("simulated staging failure")
+        return original_open(self, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", fail_second_stage)
+
+    with pytest.raises(OSError, match="staging failure"):
+        persist_media_assets(tmp_path, {"first.png": b"first", "second.png": b"second"})
+
+    assert list(tmp_path.iterdir()) == []

@@ -202,3 +202,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Cleanup removes a published destination only when it still identifies the inode created by this call; temporary staging files are removed on publication failure.
 - Added regression coverage for invalid prefixes, non-byte payloads, publication failure cleanup and a deterministic destination collision.
 - Successful audio bytes, MP3 extension, caller-provided prefixes and returned path shape remain unchanged; no audio duration or mix behavior is modified.
+
+
+## Static media symlink containment
+
+- The /media StaticFiles mount now resolves its configured root directory once during application setup and explicitly sets follow_symlink=False.
+- Added an ASGI regression test proving ordinary media files remain servable while a symlink inside the media root pointing to an external file returns 404.
+- This hardens static-file containment without changing generated media URLs or the normal serving path for files stored under the configured media directory.

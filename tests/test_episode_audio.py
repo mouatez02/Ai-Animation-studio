@@ -131,6 +131,7 @@ def test_standard_audio_pipeline_runs_alignment_qc_for_narration_and_dialogue(mo
     monkeypatch.setattr(episode_audio, "mix_episode_audio",
                         lambda request: {"audio_url": "/media/audio/mixed.mp3"})
     monkeypatch.setattr(episode_audio, "inspect_mixed_audio", lambda *_args, **_kwargs: {"passed": True, "warning_count": 0, "issues": []})
+    monkeypatch.setattr(episode_audio, "inspect_audio_track_balance", lambda *_args, **_kwargs: {"passed": True, "warning_count": 0, "issues": []})
     result = asyncio.run(episode_audio.produce_episode_audio(
         plan, {"lina": "voice-lina"}, narrator_voice_id="voice-narrator"
     ))

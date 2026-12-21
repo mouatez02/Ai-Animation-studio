@@ -904,7 +904,7 @@ def _run_render_with_composition_flag(monkeypatch, tmp_path, enabled):
         lambda layers, request, t, face_images=(): Image.new("RGB", (request.width, request.height)),
     )
 
-    request = base_request(duration_seconds=1, fps=1, validate_composition=enabled)
+    request = base_request(duration_seconds=1, fps=12, validate_composition=enabled)
     result = service.render_layered_character(request)
     return result, calls
 

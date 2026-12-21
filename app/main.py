@@ -17,7 +17,11 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(router, prefix="/api/v1")
-app.mount(\n    "/media",\n    StaticFiles(directory=str(settings.media_dir.resolve()), follow_symlink=False),\n    name="media",\n)
+app.mount(
+    "/media",
+    StaticFiles(directory=str(settings.media_dir.resolve()), follow_symlink=False),
+    name="media",
+)
 
 
 @app.get("/health")

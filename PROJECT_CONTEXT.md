@@ -255,3 +255,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Episode assembly now accepts `burn_captions` (default `false`) to render timed SRT captions directly into the MP4 using FFmpeg's subtitles/libass filter. The existing downloadable SRT sidecar remains available.
 - Caption styling uses bottom-center alignment and configurable frame-relative safe margins derived from output dimensions (6% horizontal margins and approximately 21.5% bottom margin), with a width-scaled font size. The filter is applied after shot concatenation or crossfades so captions remain on the final timeline.
 - Burn-in requests require at least one caption cue. The response reports `captions_burned_in`. This is opt-in to preserve existing render behavior and clients; deployments must have FFmpeg built with the subtitles/libass filter. Actual font availability and platform UI overlap still require rendered visual QA.
+
+
+## Character alpha-bound normalization
+
+- Layered character composition now trims fully transparent PNG padding before scaling and rotation. This makes the visible artwork bounds, rather than the exported canvas padding, determine the rendered footprint.
+- The layer pivot is transformed into cropped-image coordinates so attachment points remain stable after trimming. Left-facing mirroring uses the adjusted pivot; fully transparent assets remain unchanged.
+- Regression tests cover centered and off-center pivots, transparent-only images, and portrait-frame placement.
+- This is deterministic alpha-bound normalization, not semantic pose detection or automatic subject segmentation. Character placement remains authored through existing keyframes; this change does not infer ideal positions for a multi-character scene.

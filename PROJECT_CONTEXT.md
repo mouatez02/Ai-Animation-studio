@@ -263,3 +263,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The layer pivot is transformed into cropped-image coordinates so attachment points remain stable after trimming. Left-facing mirroring uses the adjusted pivot; fully transparent assets remain unchanged.
 - Regression tests cover centered and off-center pivots, transparent-only images, and portrait-frame placement.
 - This is deterministic alpha-bound normalization, not semantic pose detection or automatic subject segmentation. Character placement remains authored through existing keyframes; this change does not infer ideal positions for a multi-character scene.
+
+
+## Rendered character layer alpha-bound measurement
+
+- The layered-character service now exposes a deterministic helper that measures one layer's visible alpha AABB after transparent-padding trim, scale, facing flip, rotation and pivot placement, normalized to the output frame.
+- Fully transparent layers and layers entirely outside the output frame return no visible rectangle. Partially clipped layers return their in-frame visible intersection.
+- This is per-layer raster geometry only. It does not combine rig descendants into a semantic character silhouette, infer character identity, or automatically reposition authored keyframes. Scene-level validation still requires an explicitly defined grouping/measurement policy.
+- Regression tests cover normalized bounds, transparent padding plus rotation, and fully invisible/off-frame layers.

@@ -57,7 +57,7 @@ def test_face_overlay_appears_only_during_its_interval():
     before = _compose_character_frame([(request.layers[0], body)], request, 0.49, [(cue, mouth)])
     during = _compose_character_frame([(request.layers[0], body)], request, 0.5, [(cue, mouth)])
     after = _compose_character_frame([(request.layers[0], body)], request, 1.5, [(cue, mouth)])
-    assert before.getpixel((640, 360)) == (255, 0, 0)
+    assert before.getpixel((540, 960)) == (255, 0, 0)
     assert during.getpixel((640, 360)) == (0, 255, 0)
     assert after.getpixel((640, 360)) == (255, 0, 0)
 
@@ -659,3 +659,13 @@ def test_facial_acting_cues_validate_rig_roles_ownership_and_conflicts():
             layers=layers,
             facial_acting_cues=[cue, {**cue, "start_time": 0.5, "end_time": 1.5}],
         )
+
+
+def test_layered_character_defaults_to_vertical_short_form_canvas():
+    request = base_request()
+    assert (request.width, request.height, request.fps) == (1080, 1920, 30)
+
+
+def test_layered_character_rejects_odd_output_dimensions():
+    with pytest.raises(ValueError, match="even numbers"):
+        base_request(width=1081)

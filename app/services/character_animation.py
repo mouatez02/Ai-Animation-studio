@@ -289,6 +289,29 @@ def _face_cue_opacity(cue, time_value):
     return opacity
 
 
+
+def _trim_transparent_bounds(image, pivot_x=0.5, pivot_y=0.5):
+    """Trim transparent padding and preserve the pivot in cropped-image coordinates.
+
+    Fully transparent images are left unchanged. The returned pivot remains
+    normalized to the returned image, so existing attachment math is preserved.
+    """
+    if image.mode != "RGBA":
+        image = image.convert("RGBA")
+    alpha_bounds = image.getchannel("A").getbbox()
+    if alpha_bounds is None:
+        return image, pivot_x, pivot_y
+
+    left, top, right, bottom = alpha_bounds
+    if (left, top, right, bottom) == (0, 0, image.width, image.height):
+        return image, pivot_x, pivot_y
+
+    cropped = image.crop(alpha_bounds)
+    adjusted_pivot_x = (pivot_x * image.width - left) / cropped.width
+    adjusted_pivot_y = (pivot_y * image.height - top) / cropped.height
+    return cropped, adjusted_pivot_x, adjusted_pivot_y
+
+
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
     width, height = request.width, request.height
@@ -305,15 +328,16 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
         blink_scale = 1.0
         if layer.pose_role == "eyes":
             blink_scale = min(_blink_vertical_scale(request.blink_cues, layer.name, time_value), _facial_acting_blink_scale(request.facial_acting_cues, layer.name, time_value))
+        image, pivot_x, pivot_y = _trim_transparent_bounds(image, layer.pivot_x, layer.pivot_y)
         new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale * blink_scale)))
         transformed = image.resize(new_size, Image.Resampling.LANCZOS)
         facing = facing_overrides.get(layer.name, layer.facing)
         if facing == "left":
             transformed = transformed.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-            pivot_x = (1 - layer.pivot_x) * new_size[0]
+            pivot_x = (1 - pivot_x) * new_size[0]
         else:
-            pivot_x = layer.pivot_x * new_size[0]
-        pivot_y = layer.pivot_y * new_size[1]
+            pivot_x = pivot_x * new_size[0]
+        pivot_y = pivot_y * new_size[1]
         if rotation:
             transformed = transformed.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
             angle = math.radians(rotation)

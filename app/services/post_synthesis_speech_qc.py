@@ -1,5 +1,6 @@
 """Post-synthesis continuity checks using probed speech-audio durations."""
 import json
+import math
 import shutil
 import subprocess
 
@@ -32,6 +33,12 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
                                   gap_warning_seconds: float = 2.5,
                                   boundary_tolerance_seconds: float = 0.15) -> dict:
     """Probe speech clips and report same-speaker overlaps, long pauses and shot overruns."""
+    if not math.isfinite(episode_duration) or episode_duration <= 0:
+        raise ValueError("Episode duration must be a finite positive number.")
+    if not math.isfinite(gap_warning_seconds) or gap_warning_seconds < 0:
+        raise ValueError("Gap warning threshold must be a finite non-negative number.")
+    if not math.isfinite(boundary_tolerance_seconds) or boundary_tolerance_seconds < 0:
+        raise ValueError("Boundary tolerance must be a finite non-negative number.")
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
         raise RuntimeError("FFprobe is required for post-synthesis speech continuity QC.")
@@ -39,6 +46,11 @@ def inspect_post_synthesis_speech(tracks: list[dict], *, episode_duration: float
     for item in tracks:
         duration = _probe_duration(item["audio_url"], ffprobe)
         start = float(item["start_seconds"])
+        if not math.isfinite(start):
+            raise ValueError(f"Speech track start time must be finite: {item.get('shot_id', 'unknown shot')}.")
+        boundary = item.get("shot_end_seconds")
+        if boundary is not None and not math.isfinite(float(boundary)):
+            raise ValueError(f"Speech shot boundary must be finite: {item.get('shot_id', 'unknown shot')}.")
         end = start + duration
         speech.append({
             "track_type": item["track_type"],

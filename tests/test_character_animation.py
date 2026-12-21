@@ -66,22 +66,22 @@ def test_frame_composition_returns_hd_rgb_frame():
     request = base_request()
     layer = Image.new("RGBA", (100, 100), (255, 0, 0, 255))
     frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
-    assert frame.size == (1280, 720) and frame.mode == "RGB"
+    assert frame.size == (1080, 1920) and frame.mode == "RGB"
 
 
 def test_layer_pivot_controls_attachment_position():
     request = base_request(layers=[{"name": "arm", "image_name": "arm.png", "pivot_x": 0, "pivot_y": 0, "keyframes": [{"time": 0}]}])
     layer = Image.new("RGBA", (20, 20), (255, 0, 0, 255))
     frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
-    assert frame.getpixel((640, 360)) == (255, 0, 0)
-    assert frame.getpixel((630, 350)) == (0, 0, 0)
+    assert frame.getpixel((540, 960)) == (255, 0, 0)
+    assert frame.getpixel((530, 950)) == (0, 0, 0)
 
 
 def test_rotation_keeps_configured_pivot_fixed():
     request = base_request(layers=[{"name": "arm", "image_name": "arm.png", "pivot_x": 0, "pivot_y": 0, "keyframes": [{"time": 0, "rotation": 90}]}])
     layer = Image.new("RGBA", (10, 30), (255, 0, 0, 255))
     frame = _compose_character_frame([(request.layers[0], layer)], request, 0)
-    assert frame.getpixel((640, 355)) == (255, 0, 0)
+    assert frame.getpixel((540, 955)) == (255, 0, 0)
 
 
 def test_wave_motion_changes_layer_rotation():
@@ -335,8 +335,8 @@ def test_layer_facing_left_mirrors_artwork_without_moving_center_pivot():
         for y in range(10):
             artwork.putpixel((x, y), (255, 0, 0, 255) if x < 10 else (0, 0, 255, 255))
     frame = _compose_character_frame([(request.layers[0], artwork)], request, 0)
-    assert frame.getpixel((632, 360)) == (0, 0, 255)
-    assert frame.getpixel((647, 360)) == (255, 0, 0)
+    assert frame.getpixel((532, 960)) == (0, 0, 255)
+    assert frame.getpixel((547, 960)) == (255, 0, 0)
 
 
 def test_layer_facing_defaults_right_and_rejects_unknown_direction():
@@ -796,8 +796,8 @@ def test_measure_character_visible_bounds_unions_root_and_descendant_layers():
     assert set(bounds) == {"hero", "rival"}
     assert bounds["hero"].left == pytest.approx(0.45)
     assert bounds["hero"].right == pytest.approx(0.675)
-    assert bounds["rival"].left == pytest.approx(0.65)
-    assert bounds["rival"].right == pytest.approx(0.75)
+    assert bounds["rival"].left == pytest.approx(0.70)
+    assert bounds["rival"].right == pytest.approx(0.80)
 
 
 def test_measure_character_visible_bounds_omits_rigs_without_visible_pixels():

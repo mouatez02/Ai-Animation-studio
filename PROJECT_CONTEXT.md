@@ -186,3 +186,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - If a later publication fails, rollback compares each published destination's device/inode with the staged file identity and skips cleanup when a replacement is already visible at that check. This narrows the race window and preserves replacements observed by the check; portable Python filesystem APIs do not provide an atomic compare-and-unlink operation, so a final path-swap race remains.
 - Added a regression test that replaces an already-published destination with a concurrent writer's file before forcing a later link failure; rollback must preserve the replacement and remove only the batch's remaining temporary files.
 - Successful publication, no-overwrite semantics, generated media bytes, filenames and response URLs are unchanged.
+
+
+## Media filename path-component validation
+
+- Grouped-media persistence now rejects non-string names, empty names, the special path components `.` and `..`, embedded NUL bytes, and names containing path separators before creating or writing assets.
+- This closes a validation gap where `..` passed the basename-only check and could resolve to the parent directory rather than a file inside the media directory.
+- Added regression coverage for dot components and embedded NUL characters. Valid existing filenames and generated asset URLs remain unchanged.

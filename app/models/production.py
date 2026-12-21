@@ -23,6 +23,10 @@ class DialogueLine(BaseModel):
     text: str = Field(min_length=1, max_length=1600)
     delivery: str = Field(default="natural", max_length=120)
     start_hint_seconds: float = Field(default=0, ge=0)
+    allow_same_speaker_overlap: bool = Field(
+        default=False,
+        description="Mark this line as an intentional overlap with another line by the same character.",
+    )
 
 
 class CaptionCue(BaseModel):

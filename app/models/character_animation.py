@@ -207,6 +207,7 @@ class LayeredCharacterRequest(BaseModel):
     width: int = Field(default=1080, ge=640, le=1920)
     height: int = Field(default=1920, ge=360, le=1920)
     background: Literal["transparent", "white"] = "transparent"
+    validate_composition: bool = Field(default=False, description="Collect non-blocking portrait safe-area and character-overlap diagnostics during rendering.")
     layers: list[CharacterLayer] = Field(min_length=1, max_length=20)
     face_cues: list[FaceOverlayCue] = Field(default_factory=list, max_length=300)
     interaction_cues: list[CharacterInteractionCue] = Field(default_factory=list, max_length=100)

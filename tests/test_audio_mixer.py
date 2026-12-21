@@ -42,6 +42,35 @@ def test_audio_track_rejects_fades_longer_than_track_interval():
         _request(fade_in_seconds=3, fade_out_seconds=4)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("start_seconds", float("nan")),
+        ("start_seconds", float("inf")),
+        ("end_seconds", float("nan")),
+        ("end_seconds", float("inf")),
+        ("volume", float("nan")),
+        ("volume", float("inf")),
+        ("fade_in_seconds", float("nan")),
+        ("fade_in_seconds", float("inf")),
+        ("fade_out_seconds", float("nan")),
+        ("fade_out_seconds", float("inf")),
+    ],
+)
+def test_audio_track_rejects_non_finite_numeric_values(field, value):
+    with pytest.raises(ValidationError):
+        _request(**{field: value})
+
+
+@pytest.mark.parametrize("duration", [float("nan"), float("inf"), float("-inf")])
+def test_audio_mix_rejects_non_finite_episode_duration(duration):
+    with pytest.raises(ValidationError):
+        AudioMixRequest(
+            duration_seconds=duration,
+            tracks=[{"audio_url": "/media/audio/dialogue.mp3"}],
+        )
+
+
 def test_audio_mix_rejects_track_ending_after_episode():
     with pytest.raises(ValidationError, match="cannot exceed episode duration"):
         AudioMixRequest(

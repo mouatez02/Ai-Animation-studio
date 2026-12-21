@@ -236,8 +236,6 @@ def test_prepare_frame_assets_applies_static_resizing_once():
 
 
 def test_render_composed_shot_times_out_and_removes_partial_output(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
     render_dir = tmp_path / "renders"
     asset_dir = tmp_path / "assets"
     render_dir.mkdir()

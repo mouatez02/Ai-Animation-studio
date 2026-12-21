@@ -46,7 +46,6 @@ def test_persist_audio_asset_rejects_non_bytes_content(tmp_path):
 
 
 def test_persist_audio_asset_does_not_overwrite_existing_destination(monkeypatch, tmp_path):
-    original_uuid4 = uuid.uuid4
     token = "a" * 32
     destination = tmp_path / f"voice-{token}.mp3"
 

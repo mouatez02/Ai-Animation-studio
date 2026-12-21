@@ -154,3 +154,12 @@ For each subsequent work unit, append:
 - **Tests:** Added a regression test that simulates successful FFmpeg output followed by a partial SRT write failure and verifies both generated artifacts are cleaned up.
 - **Scope:** Existing input shot clips, soundtrack assets, and outputs from other invocations are not targeted. FFmpeg timeout/non-zero exit cleanup remains unchanged.
 - **Next step:** Run the full FFmpeg-backed CI suite and inspect the exact PR head before merge.
+
+
+### 2026-12-21 — Clean final episode artifacts after quality-inspection failure
+
+- **Finding:** The full-episode orchestrator assembled the final MP4 and SRT, then ran final render inspection. If inspection raised or returned failed checks, the request failed while both final deliverables could remain in storage.
+- **Changes:** Final quality inspection is now guarded; on an exception or failed quality report, best-effort cleanup targets only the returned invocation-specific final MP4 and subtitle URLs under their respective media directories.
+- **Safety:** Cleanup rejects non-matching routes, nested/traversal paths, wrong extensions and symlink entries. It does not remove shot clips, audio, generated assets or unrelated episode outputs; cleanup errors do not replace the quality failure.
+- **Tests:** Added regression coverage for owned artifact deletion and rejection of traversal and symlink targets. CI validation is pending.
+- **Next step:** Review the exact patch and require all checks on the final PR head before merge.

@@ -72,8 +72,6 @@ def test_prepare_image_asset_cleans_both_outputs_when_preview_publish_fails(tmp_
     original = asset_processor.persist_media_assets
 
     def fail_after_first_publish(directory, assets):
-        from app.services import media_storage
-
         def fail_second(self, target):
             if not hasattr(fail_second, "calls"):
                 fail_second.calls = 0

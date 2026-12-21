@@ -1,11 +1,41 @@
 """One-call orchestration for narrator, character voices and SFX."""
+from pathlib import Path
+
+from app.core.config import get_settings
 from app.models.production import EpisodePlan, normalized_shot_durations
 from app.models.speech import AudioMixRequest
 from app.services.audio_mixer import mix_episode_audio
+from app.services.media_storage import cleanup_generated_audio
 from app.services.sound_effects import generate_episode_sound_effects
 from app.services.speech import synthesize_episode_dialogue
 from app.services.post_synthesis_speech_qc import inspect_post_synthesis_speech
 from app.services.render_quality import inspect_mixed_audio, inspect_audio_track_balance
+
+
+def _owned_audio_paths(items) -> list[Path]:
+    """Extract only safe generated-audio URLs from this invocation's results."""
+    paths = []
+    for item in items:
+        url = item.get("audio_url") if isinstance(item, dict) else None
+        if not isinstance(url, str) or not url.startswith("/media/audio/"):
+            continue
+        filename = url.removeprefix("/media/audio/")
+        if (
+            not filename
+            or filename in {".", ".."}
+            or "/" in filename
+            or "\\\\" in filename
+            or Path(filename).name != filename
+            or Path(filename).suffix.lower() != ".mp3"
+        ):
+            continue
+        paths.append(Path(filename))
+    return paths
+
+
+def _cleanup_audio_results(*groups) -> None:
+    paths = [path for group in groups for path in _owned_audio_paths(group)]
+    cleanup_generated_audio(paths, get_settings().media_dir / "audio")
 
 
 def _advisory_audio_qc(check, *args, **kwargs) -> dict:
@@ -62,65 +92,73 @@ async def produce_episode_audio(
     speech_continuity = inspect_post_synthesis_speech(
         speech_tracks, episode_duration=float(plan.target_duration_seconds)
     )
-    sfx_tracks = await generate_episode_sound_effects(
-        plan,
-        max_effects=max_effects,
-        prompt_influence=prompt_influence,
-    )
+    try:
+        sfx_tracks = await generate_episode_sound_effects(
+            plan,
+            max_effects=max_effects,
+            prompt_influence=prompt_influence,
+        )
+    except BaseException:
+        _cleanup_audio_results(voice_tracks)
+        raise
 
-    mix_tracks = []
-    for item in voice_tracks:
-        mix_tracks.append({
-            "audio_url": item["audio_url"],
-            "start_seconds": item["start_hint_seconds"],
-            "volume": 1.0,
-            "track_type": "narration" if item["track_type"] == "narration" else "dialogue",
-        })
-    for item in sfx_tracks:
-        mix_tracks.append({
-            "audio_url": item["audio_url"],
-            "start_seconds": item["start_seconds"],
-            "volume": item.get("volume", 0.8),
-            "fade_in_seconds": item.get("fade_in_seconds", 0),
-            "fade_out_seconds": item.get("fade_out_seconds", 0),
-            "track_type": "sfx",
-        })
-
-    if not mix_tracks:
-        raise ValueError("The episode plan contains no voice or sound-effect tracks.")
-
-    pre_mix_track_balance_check = _advisory_audio_qc(inspect_audio_track_balance, mix_tracks)
-    mixed = mix_episode_audio(AudioMixRequest(
-        title=plan.title,
-        duration_seconds=float(plan.target_duration_seconds),
-        tracks=mix_tracks,
-        normalize=normalize,
-    ))
-    post_mix_audio_check = _advisory_audio_qc(
-        inspect_mixed_audio,
-        mixed["audio_url"],
-        expected_duration_seconds=float(plan.target_duration_seconds),
-    )
-    return {
-        "title": plan.title,
-        **mixed,
-        "pre_mix_track_balance_check": pre_mix_track_balance_check,
-        "post_mix_audio_check": post_mix_audio_check,
-        "voice_track_count": len(voice_tracks),
-        "sound_effect_count": len(sfx_tracks),
-        "track_count": len(mix_tracks),
-        "post_synthesis_speech_check": speech_continuity,
-        "provider_alignment": [
-            {
-                "order": index,
-                "track_type": item["track_type"],
-                "character_id": item.get("character_id"),
-                **item["provider_alignment"],
-            }
-            for index, item in enumerate(voice_tracks)
-            if item.get("provider_alignment") is not None
-        ],
-    }
+    try:
+        mix_tracks = []
+        for item in voice_tracks:
+            mix_tracks.append({
+                "audio_url": item["audio_url"],
+                "start_seconds": item["start_hint_seconds"],
+                "volume": 1.0,
+                "track_type": "narration" if item["track_type"] == "narration" else "dialogue",
+            })
+        for item in sfx_tracks:
+            mix_tracks.append({
+                "audio_url": item["audio_url"],
+                "start_seconds": item["start_seconds"],
+                "volume": item.get("volume", 0.8),
+                "fade_in_seconds": item.get("fade_in_seconds", 0),
+                "fade_out_seconds": item.get("fade_out_seconds", 0),
+                "track_type": "sfx",
+            })
+    
+        if not mix_tracks:
+            raise ValueError("The episode plan contains no voice or sound-effect tracks.")
+    
+        pre_mix_track_balance_check = _advisory_audio_qc(inspect_audio_track_balance, mix_tracks)
+        mixed = mix_episode_audio(AudioMixRequest(
+            title=plan.title,
+            duration_seconds=float(plan.target_duration_seconds),
+            tracks=mix_tracks,
+            normalize=normalize,
+        ))
+        post_mix_audio_check = _advisory_audio_qc(
+            inspect_mixed_audio,
+            mixed["audio_url"],
+            expected_duration_seconds=float(plan.target_duration_seconds),
+        )
+        return {
+            "title": plan.title,
+            **mixed,
+            "pre_mix_track_balance_check": pre_mix_track_balance_check,
+            "post_mix_audio_check": post_mix_audio_check,
+            "voice_track_count": len(voice_tracks),
+            "sound_effect_count": len(sfx_tracks),
+            "track_count": len(mix_tracks),
+            "post_synthesis_speech_check": speech_continuity,
+            "provider_alignment": [
+                {
+                    "order": index,
+                    "track_type": item["track_type"],
+                    "character_id": item.get("character_id"),
+                    **item["provider_alignment"],
+                }
+                for index, item in enumerate(voice_tracks)
+                if item.get("provider_alignment") is not None
+            ],
+        }
+    except BaseException:
+        _cleanup_audio_results(voice_tracks, sfx_tracks)
+        raise
 
 
 async def produce_episode_audio_with_lipsync(

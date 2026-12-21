@@ -203,7 +203,7 @@ class FacialActingCue(BaseModel):
 
 class LayeredCharacterRequest(BaseModel):
     duration_seconds: float = Field(default=5, ge=1, le=30)
-    fps: int = Field(default=24, ge=12, le=30)
+    fps: int = Field(default=24, ge=12, le=60)
     background: Literal["transparent", "white"] = "transparent"
     layers: list[CharacterLayer] = Field(min_length=1, max_length=20)
     face_cues: list[FaceOverlayCue] = Field(default_factory=list, max_length=300)

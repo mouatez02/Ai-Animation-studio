@@ -26,9 +26,9 @@ class EpisodeShotRenderRequest(BaseModel):
         default_factory=dict,
         description="Map character asset IDs (for example character-lina) to transparent PNG filenames in media/assets.",
     )
-    fps: int = Field(default=24, ge=12, le=60)
-    width: int = Field(default=1280, ge=640, le=1920)
-    height: int = Field(default=720, ge=360, le=1080)
+    fps: int = Field(default=30, ge=12, le=60)
+    width: int = Field(default=1080, ge=640, le=1920)
+    height: int = Field(default=1920, ge=360, le=1920)
 
 
 class RenderedEpisodeShot(BaseModel):

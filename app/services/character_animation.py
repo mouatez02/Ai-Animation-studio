@@ -8,9 +8,8 @@ from PIL import Image
 
 from app.core.config import get_settings
 from app.models.character_animation import LayeredCharacterRequest
+from app.services.vertical_layout import NormalizedRect
 
-
-WIDTH, HEIGHT = 1280, 720
 
 
 def _sample_keyframes(keyframes, time_value):
@@ -291,9 +290,97 @@ def _face_cue_opacity(cue, time_value):
     return opacity
 
 
+
+def _trim_transparent_bounds(image, pivot_x=0.5, pivot_y=0.5):
+    """Trim transparent padding and preserve the pivot in cropped-image coordinates.
+
+    Fully transparent images are left unchanged. The returned pivot remains
+    normalized to the returned image, so existing attachment math is preserved.
+    """
+    if image.mode != "RGBA":
+        image = image.convert("RGBA")
+    alpha_bounds = image.getchannel("A").getbbox()
+    if alpha_bounds is None:
+        return image, pivot_x, pivot_y
+
+    left, top, right, bottom = alpha_bounds
+    if (left, top, right, bottom) == (0, 0, image.width, image.height):
+        return image, pivot_x, pivot_y
+
+    cropped = image.crop(alpha_bounds)
+    adjusted_pivot_x = (pivot_x * image.width - left) / cropped.width
+    adjusted_pivot_y = (pivot_y * image.height - top) / cropped.height
+    return cropped, adjusted_pivot_x, adjusted_pivot_y
+
+
+
+def _measure_layer_visible_bounds(layer, image, transform, frame_width, frame_height):
+    """Measure one layer's visible alpha AABB after its resolved render transform.
+
+    The result is normalized to the output frame. It mirrors the compositor's
+    trim, scale, facing, rotation and pivot placement math. Fully transparent
+    layers return None. This measures a single layer, not a semantic character
+    silhouette or a union of a rig's descendants.
+    """
+    if frame_width <= 0 or frame_height <= 0:
+        raise ValueError("Frame dimensions must be positive.")
+    x, y, rotation, scale = transform
+    if not all(math.isfinite(value) for value in (x, y, rotation, scale)):
+        raise ValueError("Layer transform values must be finite.")
+    if scale <= 0:
+        raise ValueError("Layer scale must be positive.")
+
+    image, pivot_x, pivot_y = _trim_transparent_bounds(
+        image, layer.pivot_x, layer.pivot_y
+    )
+    if image.getchannel("A").getbbox() is None:
+        return None
+
+    new_size = (
+        max(1, round(image.width * scale)),
+        max(1, round(image.height * scale)),
+    )
+    transformed = image.resize(new_size, Image.Resampling.LANCZOS)
+    if layer.facing == "left":
+        transformed = transformed.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        pivot_x = (1 - pivot_x) * new_size[0]
+    else:
+        pivot_x *= new_size[0]
+    pivot_y *= new_size[1]
+
+    if rotation:
+        transformed = transformed.rotate(
+            rotation, resample=Image.Resampling.BICUBIC, expand=True
+        )
+        angle = math.radians(rotation)
+        dx, dy = pivot_x - new_size[0] / 2, pivot_y - new_size[1] / 2
+        rotated_pivot_x = transformed.width / 2 + dx * math.cos(angle) + dy * math.sin(angle)
+        rotated_pivot_y = transformed.height / 2 - dx * math.sin(angle) + dy * math.cos(angle)
+    else:
+        rotated_pivot_x, rotated_pivot_y = pivot_x, pivot_y
+
+    paste_x = round(frame_width / 2 + x - rotated_pivot_x)
+    paste_y = round(frame_height / 2 + y - rotated_pivot_y)
+    alpha_bounds = transformed.getchannel("A").getbbox()
+    if alpha_bounds is None:
+        return None
+    left, top, right, bottom = alpha_bounds
+    frame_left, frame_top = max(0, paste_x + left), max(0, paste_y + top)
+    frame_right = min(frame_width, paste_x + right)
+    frame_bottom = min(frame_height, paste_y + bottom)
+    if frame_left >= frame_right or frame_top >= frame_bottom:
+        return None
+    return NormalizedRect(
+        left=frame_left / frame_width,
+        top=frame_top / frame_height,
+        right=frame_right / frame_width,
+        bottom=frame_bottom / frame_height,
+    )
+
 def _compose_character_frame(layer_images, request, time_value, face_images=()):
     background = (255, 255, 255, 255) if request.background == "white" else (0, 0, 0, 255)
-    canvas = Image.new("RGBA", (WIDTH, HEIGHT), background)
+    width, height = request.width, request.height
+    canvas = Image.new("RGBA", (width, height), background)
     transforms = _resolve_layer_transforms(layer_images, time_value)
     transforms = _apply_interaction_cues(transforms, request, time_value)
     transforms = _apply_head_orientation_cues(transforms, request, time_value)
@@ -306,15 +393,16 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
         blink_scale = 1.0
         if layer.pose_role == "eyes":
             blink_scale = min(_blink_vertical_scale(request.blink_cues, layer.name, time_value), _facial_acting_blink_scale(request.facial_acting_cues, layer.name, time_value))
+        image, pivot_x, pivot_y = _trim_transparent_bounds(image, layer.pivot_x, layer.pivot_y)
         new_size = (max(1, round(image.width * scale)), max(1, round(image.height * scale * blink_scale)))
         transformed = image.resize(new_size, Image.Resampling.LANCZOS)
         facing = facing_overrides.get(layer.name, layer.facing)
         if facing == "left":
             transformed = transformed.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-            pivot_x = (1 - layer.pivot_x) * new_size[0]
+            pivot_x = (1 - pivot_x) * new_size[0]
         else:
-            pivot_x = layer.pivot_x * new_size[0]
-        pivot_y = layer.pivot_y * new_size[1]
+            pivot_x = pivot_x * new_size[0]
+        pivot_y = pivot_y * new_size[1]
         if rotation:
             transformed = transformed.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
             angle = math.radians(rotation)
@@ -324,8 +412,8 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
             rotated_pivot_y = transformed.height / 2 - dx * math.sin(angle) + dy * math.cos(angle)
         else:
             rotated_pivot_x, rotated_pivot_y = pivot_x, pivot_y
-        px = round(WIDTH / 2 + x - rotated_pivot_x)
-        py = round(HEIGHT / 2 + y - rotated_pivot_y)
+        px = round(width / 2 + x - rotated_pivot_x)
+        py = round(height / 2 + y - rotated_pivot_y)
         canvas.paste(transformed, (px, py), transformed)
 
     active = [(cue, image) for cue, image in face_images if cue.start_time <= time_value < cue.end_time]
@@ -337,8 +425,8 @@ def _compose_character_frame(layer_images, request, time_value, face_images=()):
         if opacity < 1:
             overlay = image.copy()
             overlay.putalpha(image.getchannel("A").point(lambda alpha: round(alpha * opacity)))
-        px = round(WIDTH / 2 + cue.x - image.width / 2)
-        py = round(HEIGHT / 2 + cue.y - image.height / 2)
+        px = round(width / 2 + cue.x - image.width / 2)
+        py = round(height / 2 + cue.y - image.height / 2)
         canvas.paste(overlay, (px, py), overlay)
     return canvas.convert("RGB")
 
@@ -378,7 +466,7 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
     output_path = output_dir / output_name
     command = [
         ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-vcodec", "rawvideo",
-        "-pix_fmt", "rgb24", "-s", f"{WIDTH}x{HEIGHT}", "-r", str(request.fps),
+        "-pix_fmt", "rgb24", "-s", f"{request.width}x{request.height}", "-r", str(request.fps),
         "-i", "-", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", str(output_path),
     ]
@@ -406,7 +494,7 @@ def render_layered_character(request: LayeredCharacterRequest) -> dict:
         "duration_seconds": request.duration_seconds,
         "fps": request.fps,
         "frame_count": frame_count,
-        "resolution": f"{WIDTH}x{HEIGHT}",
+        "resolution": f"{request.width}x{request.height}",
         "layer_count": len(layer_images),
         "face_overlay_count": len(face_images),
         "audio_included": False,

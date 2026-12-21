@@ -246,8 +246,6 @@ def test_render_composed_shot_times_out_and_removes_partial_output(tmp_path, mon
     )())
     monkeypatch.setattr(shot_compositor.shutil, "which", lambda _: "/usr/bin/ffmpeg")
 
-    from pathlib import Path
-
     class FakeProcess:
         def __init__(self, command, **kwargs):
             self.stdin = type("Input", (), {
@@ -321,6 +319,8 @@ def test_render_composed_shot_watchdog_kills_process_during_blocked_stdin_write(
             self.callback()
 
     monkeypatch.setattr(shot_compositor.threading, "Timer", FakeTimer)
+
+    from pathlib import Path
 
     class FakeProcess:
         def __init__(self, command, **kwargs):

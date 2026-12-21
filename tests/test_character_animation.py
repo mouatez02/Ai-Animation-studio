@@ -669,3 +669,64 @@ def test_layered_character_defaults_to_vertical_short_form_canvas():
 def test_layered_character_rejects_odd_output_dimensions():
     with pytest.raises(ValueError, match="even numbers"):
         base_request(width=1081)
+
+
+def test_trim_transparent_bounds_crops_padding_and_preserves_pivot():
+    from app.services.character_animation import _trim_transparent_bounds
+
+    image = Image.new("RGBA", (100, 80), (0, 0, 0, 0))
+    for x in range(20, 80):
+        for y in range(10, 70):
+            image.putpixel((x, y), (255, 0, 0, 255))
+
+    cropped, pivot_x, pivot_y = _trim_transparent_bounds(image, 0.5, 0.5)
+
+    assert cropped.size == (60, 60)
+    assert pivot_x == pytest.approx(30 / 60)
+    assert pivot_y == pytest.approx(30 / 60)
+    assert cropped.getchannel("A").getbbox() == (0, 0, 60, 60)
+
+
+def test_trim_transparent_bounds_adjusts_off_center_pivot():
+    from app.services.character_animation import _trim_transparent_bounds
+
+    image = Image.new("RGBA", (100, 80), (0, 0, 0, 0))
+    image.putpixel((20, 10), (255, 0, 0, 255))
+    image.putpixel((79, 69), (255, 0, 0, 255))
+
+    cropped, pivot_x, pivot_y = _trim_transparent_bounds(image, 0.25, 0.25)
+
+    assert cropped.size == (60, 60)
+    assert pivot_x == pytest.approx((25 - 20) / 60)
+    assert pivot_y == pytest.approx((20 - 10) / 60)
+
+
+def test_trim_transparent_bounds_keeps_fully_transparent_images_stable():
+    from app.services.character_animation import _trim_transparent_bounds
+
+    image = Image.new("RGBA", (32, 24), (255, 0, 0, 0))
+
+    cropped, pivot_x, pivot_y = _trim_transparent_bounds(image, 0.2, 0.7)
+
+    assert cropped.size == (32, 24)
+    assert (pivot_x, pivot_y) == pytest.approx((0.2, 0.7))
+
+
+def test_composition_trims_padding_without_shifting_visible_character():
+    from app.services.character_animation import _trim_transparent_bounds
+
+    request = base_request(layers=[{
+        "name": "character", "image_name": "character.png",
+        "pivot_x": 0.5, "pivot_y": 0.5, "keyframes": [{"time": 0}],
+    }])
+    padded = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    for x in range(40, 60):
+        for y in range(40, 60):
+            padded.putpixel((x, y), (255, 0, 0, 255))
+
+    cropped, px, py = _trim_transparent_bounds(padded, 0.5, 0.5)
+    assert cropped.size == (20, 20)
+    assert (px, py) == pytest.approx((0.5, 0.5))
+    frame = _compose_character_frame([(request.layers[0], padded)], request, 0)
+    assert frame.getpixel((640, 960)) == (255, 0, 0)
+    assert frame.getpixel((620, 960)) == (0, 0, 0)

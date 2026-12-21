@@ -140,3 +140,9 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Image ingestion and local background removal now encode the full-resolution PNG and its preview before publishing either file. Both payloads are staged in the destination directory and then renamed into place.
 - If staging or publication fails, temporary files and any already-published member of that output pair are removed, preventing a failed request from leaving a partial asset/preview pair. The original source image is never included in rollback.
 - Regression tests simulate failure on the second rename for both image preparation and background removal and verify cleanup. Image formats, dimensions, alpha handling, preview sizing and returned URLs remain unchanged.
+
+
+## Grouped media persistence contract coverage
+
+- Added direct tests for successful publication of a complete multi-file media set, rejection of empty/invalid filenames and non-bytes payloads, and cleanup when staging a later member fails before publication begins.
+- These tests exercise the shared `persist_media_assets` helper independently of image-processing callers. They do not change media storage behavior or output URL contracts.

@@ -246,3 +246,36 @@ def test_subtitle_timing_reports_overlaps_and_fails_out_of_order_cues(monkeypatc
     check = next(item for item in report["checks"] if item["name"] == "subtitle_timing")
     assert check["passed"] is False
     assert "2 overlapping cue(s)" in check["details"]
+
+def test_expected_frame_rate_passes_when_render_matches_target(monkeypatch, tmp_path):
+    probe = json.dumps({"format": {"duration": "2"}, "streams": [
+        {"codec_type": "video", "width": 1080, "height": 1920, "avg_frame_rate": "60/1"},
+        {"codec_type": "audio", "duration": "2"},
+    ]})
+    _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
+    report = render_quality.inspect_render(RenderQualityRequest(
+        video_url="/media/renders/episode.mp4",
+        expected_width=1080,
+        expected_height=1920,
+        expected_fps=60,
+    ))
+    assert report["fps"] == 60
+    assert next(item for item in report["checks"] if item["name"] == "frame_rate")["passed"] is True
+    assert report["passed"] is True
+
+
+def test_expected_frame_rate_fails_when_render_is_below_target(monkeypatch, tmp_path):
+    probe = json.dumps({"format": {"duration": "2"}, "streams": [
+        {"codec_type": "video", "width": 1080, "height": 1920, "avg_frame_rate": "30/1"},
+        {"codec_type": "audio", "duration": "2"},
+    ]})
+    _configure(monkeypatch, tmp_path, probe, bytes([255]) * (64 * 36 * 3))
+    report = render_quality.inspect_render(RenderQualityRequest(
+        video_url="/media/renders/episode.mp4",
+        expected_fps=60,
+    ))
+    check = next(item for item in report["checks"] if item["name"] == "frame_rate")
+    assert check["passed"] is False
+    assert "Actual 30.000 fps" in check["details"]
+    assert report["passed"] is False
+

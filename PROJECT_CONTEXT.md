@@ -287,3 +287,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - It reports deterministic warnings for root characters outside the safe area or overlapping another root character. It never moves or rewrites authored keyframes.
 - Measurement remains an axis-aligned union of visible layer bounds. Facing overrides and eye-blink deformation are not included in this estimate, so final-frame visual QA remains necessary before publication.
 - This is an explicit service helper; it is not yet a blocking render-request validation step.
+
+
+## Portrait composition validation transform reuse
+
+- When opt-in composition diagnostics are enabled during layered-character rendering, frame-time rig transforms and interaction/acting offsets are resolved once per frame and shared by the validator and frame compositor.
+- The default path with diagnostics disabled does not perform the validation-only transform resolution.
+- Regression coverage checks one transform resolution per rendered frame when enabled, no validation resolution when disabled, and pixel-for-pixel frame plus warning equivalence between shared-transform and independently resolved helper paths.
+- This removes duplicate transform/cue evaluation from the opt-in validation path; it does not establish a measured end-to-end 60 fps rendering guarantee. Benchmarking at target resolution and frame rate remains necessary.

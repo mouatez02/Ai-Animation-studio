@@ -142,6 +142,6 @@ For each subsequent work unit, append:
 - **Finding:** The full-episode orchestrator aborts before final assembly when one or more shot renders fail, but clips from earlier successful shots can remain in the render directory.
 - **Changes:** On an incomplete shot-render result, the orchestrator now best-effort removes only returned files whose URLs use the owned `/media/renders/` route and whose resolved paths are direct MP4 children of the configured render directory.
 - **Safety:** Cleanup is limited to the rendered-shot results from the current attempt; unrelated paths and files are not touched. Cleanup errors do not mask the original render failure.
-- **Tests:** Added path-safety coverage for owned, unrelated, traversal-shaped and non-render URLs. CI validation is pending.
+- **Tests:** Added path-safety coverage for owned, unrelated, traversal-shaped and non-render URLs. A follow-up review also rejects symlink entries to prevent cleanup from following a link to an unrelated render file.
 - **Scope:** This does not implement general retention/garbage collection or clean up generated assets/audio on later-stage failures.
 - **Next step:** Review the exact patch and require all CI checks on the final PR head before merge.

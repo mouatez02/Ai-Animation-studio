@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -90,5 +91,44 @@ def test_persist_media_assets_does_not_overwrite_existing_destination(tmp_path):
         )
 
     assert existing.read_bytes() == b"previous-good-asset"
+    assert not (tmp_path / "second.png").exists()
+    assert {path.name for path in tmp_path.iterdir()} == {"first.png"}
+
+
+
+def test_persist_media_assets_rolls_back_only_its_own_links_when_later_link_fails(monkeypatch, tmp_path):
+    original_link = os.link
+    calls = 0
+
+    def fail_second_link(source, destination, *args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("simulated grouped publication failure")
+        return original_link(source, destination, *args, **kwargs)
+
+    monkeypatch.setattr(os, "link", fail_second_link)
+
+    with pytest.raises(OSError, match="grouped publication failure"):
+        persist_media_assets(tmp_path, {"first.png": b"first", "second.png": b"second"})
+
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_persist_media_assets_preserves_destination_created_after_preflight(monkeypatch, tmp_path):
+    original_link = os.link
+    raced_destination = tmp_path / "first.png"
+
+    def create_racing_destination(source, destination, *args, **kwargs):
+        if Path(destination) == raced_destination and not raced_destination.exists():
+            raced_destination.write_bytes(b"concurrent-writer-asset")
+        return original_link(source, destination, *args, **kwargs)
+
+    monkeypatch.setattr(os, "link", create_racing_destination)
+
+    with pytest.raises(FileExistsError):
+        persist_media_assets(tmp_path, {"first.png": b"our-first", "second.png": b"our-second"})
+
+    assert raced_destination.read_bytes() == b"concurrent-writer-asset"
     assert not (tmp_path / "second.png").exists()
     assert {path.name for path in tmp_path.iterdir()} == {"first.png"}

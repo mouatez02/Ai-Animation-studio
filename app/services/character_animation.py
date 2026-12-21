@@ -197,9 +197,6 @@ def _apply_eye_target_cues(transforms, request, time_value):
     for cue in request.eye_target_cues:
         if not cue.start_time <= time_value < cue.end_time:
             continue
-        progress = (time_value - cue.start_time) / (cue.end_time - cue.start_time)
-        if cue.easing == "ease_in_out":
-            progress = progress * progress * (3 - 2 * progress)
         eye_x, eye_y, rotation, scale = adjusted[cue.layer]
         target_x, target_y = adjusted[cue.target][:2]
         horizontal = max(-1.0, min(1.0, (target_x - eye_x) / cue.reference_distance))

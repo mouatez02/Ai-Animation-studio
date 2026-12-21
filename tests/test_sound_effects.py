@@ -116,3 +116,21 @@ def test_episode_sfx_scales_local_offsets_with_normalized_shot_duration(monkeypa
 
     # Each 10-second authored shot is normalized to 7.5 seconds.
     assert [item["start_seconds"] for item in result] == [3, 9]
+
+
+def test_episode_sfx_scales_duration_and_fades_with_normalized_shot_duration(monkeypatch):
+    plan = make_plan()
+    plan.shots[0].duration_hint_seconds = 10
+    plan.shots[1].duration_hint_seconds = 10
+
+    async def fake_generate(description, *, duration_seconds, prompt_influence):
+        return Path("sfx-effect.mp3")
+
+    monkeypatch.setattr(sound_effects, "generate_sound_effect", fake_generate)
+    result = asyncio.run(sound_effects.generate_episode_sound_effects(plan))
+
+    # Both shots normalize from 10s to 7.5s, so all local cue timing scales by 0.75.
+    assert result[0]["duration_seconds"] == 1.5
+    assert result[0]["fade_in_seconds"] == 0.15
+    assert result[0]["fade_out_seconds"] == 0.225
+    assert result[1]["duration_seconds"] == 2.25

@@ -1,7 +1,7 @@
 # Project Context & Handoff
 
 > Persistent source of truth for continuing development of **Ai-Animation-studio** across conversations.
-> Last verified/updated: 2026-12-20.
+> Last verified/updated: 2026-12-21.
 
 ## 1. Project identity and product vision
 
@@ -83,78 +83,36 @@ Use this as a direction, not as a claim that every stage is complete. Inspect th
 
 ## 6. Selected development history
 
-The following is a handoff summary of notable merged work. Confirm exact state on GitHub before relying on it:
 - PRs #1–#13: initial full-episode test fixes; eased keyframes; procedural running gait; role-aware pose presets; smooth timed pose transitions; coordinated two-character staging; explicit and target-aware facing; timed head orientation and eye gaze; facial overlay fades; procedural blinks and closed-eye holds.
-- PR #14: an earlier stacked eye-gaze attempt was closed without merging.
-- PR #15: clean recreated target-aware timed eye-gaze tracking, merged.
+- PR #14: earlier stacked eye-gaze attempt closed without merging.
+- PR #15: clean target-aware timed eye-gaze tracking, merged.
 - PR #16: timed virtual camera moves, merged.
 - PR #17: synchronized facial acting cues, merged.
 - PR #18: aligned viseme timing stabilization, merged.
 - PR #19: per-track audio fades and timeline bounds, merged.
-- PR #20: an earlier stacked shot-crossfade attempt was closed without merging.
+- PR #20: earlier stacked shot-crossfade attempt closed without merging.
 - PR #21: clean shot crossfade transitions, merged.
-- PR #22: generic speech-aware music ducking support, merged; do not use it to add music to final videos.
+- PR #22: generic speech-aware music ducking support, merged; never use it to add music to final videos.
 - PR #23: optional full-episode music bed, closed without merging by explicit user direction.
-- PR #24: per-effect gain and fade controls, merged. Merge commit: `0b778a00ce3941fb87338f65ab576968a59d022f`.
-- PR #25: align SFX cue offsets to normalized shot timing, merged after Python CI and tests passed.
-- PR #26: final render audio peak/mean analysis and silence detection, merged on 2026-12-20. Merge commit: `f92e24a2585c17067b2e3bd3b14330c6adb018ce`. Python CI and tests passed.
-- PR #28: trailing-silence intervals are closed at the FFprobe media duration, merged on 2026-12-20. Merge commit: `0c7f29d1ba7b0dffb004ab67457325e56e77f5ac`. Python CI and tests passed.
-- PR #29: audio/video stream duration mismatch detection, merged on 2026-12-20. Merge commit: `61b0635298a34e24729544d24b5a118e01837b4a`. Python tests passed.
-- PR #30: subtitle cue timing QC (valid, malformed and out-of-bounds SRT cues), merged on 2026-12-20. Merge commit: `47cb266` (short SHA).
+- PR #24: per-effect gain and fade controls, merged.
+- PR #25: align SFX cue offsets to normalized shot timing, merged.
+- PR #26: final render audio peak/mean analysis and silence detection, merged.
+- PR #28: trailing-silence intervals closed at FFprobe media duration, merged.
+- PR #29: audio/video stream duration mismatch detection, merged.
+- PR #30: subtitle cue timing and continuity QC, merged.
+- PR #35: episode plan integrity preflight utility, merged; initially standalone.
+- PR #37: integrated episode plan integrity preflight before asset generation, merged.
+- PR #38: integrated character/narrator voice configuration preflight before asset generation, merged. Merge commit: `f8df7247a1565485672d85c57481eea8ce0fb6da`. Python CI and Tests both passed.
 
-## 7. Latest completed work
+## 7. Current audio and QC boundaries
 
-- PR #28 — Report trailing silence duration in final audio QC: merged on 2026-12-20. PR: https://github.com/mouatez02/Ai-Animation-studio/pull/28. Head SHA: `159890a0980601f6cda47ad0d5e71c0426615c07`. Merge commit: `0c7f29d1ba7b0dffb004ab67457325e56e77f5ac`. Python CI and tests passed. A terminal `silence_start` is now closed at the FFprobe media duration and reported with its measured duration.
+- Full-episode audio is built from narration, character dialogue and story-specific SFX. Do not add music.
+- The generic mixer still has a `music` track type for legacy/general use; it is not used by the full-episode audio orchestration.
+- Audio preflight checks voice assignment presence and unknown character IDs before image/asset generation. It does not verify remote provider credentials or synthesize audio.
+- SFX local cue start, duration and fade timing must be scaled consistently when shot durations are normalized to the episode timeline.
+- Render QC validates audio presence, clipping/peak level, silence/trailing silence, stream duration alignment and subtitle timing when subtitle input is supplied.
+- Distinguish a static QC report from a check enforced in the full production pipeline; verify integration before claiming a check blocks delivery.
 
-## 8. Instructions for the next conversation / agent
+## 8. Next development focus
 
-1. Read this file first, then inspect the current repository state on GitHub.
-2. Fetch the current `main` head and list/fetch all open PRs; do not assume the status in this handoff is still current.
-3. PR #26, PR #28 and PR #29 are merged; continue with the next high-value QC and production improvements.
-4. Respect the no-music audio policy in all final episode paths.
-5. Once the active PR is safely merged, continue the roadmap with the next high-value production capability. Make multiple coherent improvements before asking the user to review.
-6. Keep this file updated whenever a significant milestone is merged, a policy changes, or active PR status changes. Include the date and exact verified PR/commit details.
-7. Report progress to the user in concise, technically accurate Arabic, with direct PR links and honest CI/merge status.
-
----
-This file is the persistent project handoff. Treat live repository state and CI results as authoritative whenever they differ from this document.
-
-
-## 9. Follow-up after PR #26
-
-- Follow-up improvement: close trailing silence intervals at the FFprobe media duration. FFmpeg emits a final `silence_start` without a matching `silence_end` when silence continues to EOF; the QC report should calculate the final interval duration.
-- Keep final soundtrack limited to narration, character dialogue and SFX.
-
-
-## 10. Follow-up audio/video synchronization QC
-
-- Current active work: compare FFprobe-reported audio and video stream durations when both are available.
-- Report stream durations and their absolute difference; fail the QC check when the difference exceeds the configured duration tolerance. Skip this stream-level check if FFprobe omits either duration.
-- Keep container duration validation separate and preserve the no-background-music policy.
-
-
-## 11. Subtitle timing QC
-
-- Current active work validates SRT timestamp lines, counts valid and malformed cues, and flags cues extending beyond media duration plus configured tolerance.
-- Subtitle validation remains opt-in when a subtitle URL is supplied; do not require subtitles for every render.
-
-
-## 12. Shot composition asset integrity
-
-- Active work: strengthen pre-render shot composition QC so every staged character must have a safe, readable, non-empty cutout. Missing mappings/files, unsafe paths, unreadable images and fully transparent images are reported as failures rather than silently skipped.
-- Severe frame clipping remains a failure. Moderate clipping and heavy overlap remain advisory because intentional interaction can overlap.
-
-
-## 13. Subtitle continuity QC
-
-- Adds reporting for overlapping subtitle cues and subtitle cues whose start timestamps move backwards relative to the preceding cue.
-- Overlaps are informational because simultaneous captions may be intentional. Out-of-order cues fail subtitle timing QC to catch timeline ordering mistakes.
-
-
-## 14. Episode plan integrity preflight
-
-- PR #35 merged: added `app/services/plan_integrity_qc.py` with a non-mutating structural report for episode plans.
-- Detects duplicate character and shot IDs, duplicate/unknown staged characters, acting cues without staged characters, dialogue speakers not staged, and dialogue/narration/caption timing beyond shot boundaries.
-- SFX cues extending past a shot are advisory warnings to preserve intentional sound bridges.
-- This service is a standalone preflight utility at this milestone; do not claim it is automatically enforced by the production pipeline until integration is implemented and tested.
-- PR: https://github.com/mouatez02/Ai-Animation-studio/pull/35. Merge commit: `6b43ffd81f6cc3f4303d986a6111212935414848`. Python CI and tests passed.
+Audit SFX cue timing against normalized shot durations. A local SFX cue's start, duration and fades are authored in shot-local time and should all scale by the same normalized-shot factor before the effect is generated and placed on the episode timeline. Preserve authored gain and permit intentional sound bridges across shot boundaries.

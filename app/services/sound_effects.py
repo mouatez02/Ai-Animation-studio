@@ -56,26 +56,23 @@ async def generate_episode_sound_effects(
     max_effects: int = 60,
     prompt_influence: float = 0.5,
 ) -> list[dict]:
-    """Generate each planned SFX cue and place it on the absolute episode timeline."""
+    """Generate SFX cues with local timing scaled onto the normalized shot timeline."""
     cues = []
     shot_offset = 0.0
     normalized_durations = normalized_shot_durations(plan)
     for shot_index, shot in enumerate(plan.shots):
+        scale = normalized_durations[shot_index] / shot.duration_hint_seconds
         for cue_index, cue in enumerate(shot.audio_cues):
             cues.append({
                 "shot_id": shot.id,
                 "shot_index": shot_index,
                 "cue_index": cue_index,
                 "description": cue.description,
-                "start_seconds": round(
-                    shot_offset
-                    + cue.start_hint_seconds * normalized_durations[shot_index] / shot.duration_hint_seconds,
-                    3,
-                ),
-                "duration_seconds": min(22.0, max(0.5, cue.duration_hint_seconds)),
+                "start_seconds": round(shot_offset + cue.start_hint_seconds * scale, 3),
+                "duration_seconds": min(22.0, max(0.5, cue.duration_hint_seconds * scale)),
                 "volume": cue.volume,
-                "fade_in_seconds": cue.fade_in_seconds,
-                "fade_out_seconds": cue.fade_out_seconds,
+                "fade_in_seconds": round(cue.fade_in_seconds * scale, 3),
+                "fade_out_seconds": round(cue.fade_out_seconds * scale, 3),
             })
         shot_offset += normalized_durations[shot_index]
 

@@ -30,11 +30,14 @@ def _probe_audio_duration(path: Path) -> float | None:
         )
         if result.returncode != 0:
             return None
-        duration = float(result.stdout.strip())
+        stdout = getattr(result, "stdout", "")
+        if not isinstance(stdout, str) or not stdout.strip():
+            return None
+        duration = float(stdout.strip())
         if duration <= 0 or not math.isfinite(duration):
             return None
         return round(duration, 3)
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, subprocess.SubprocessError, TypeError, ValueError):
         return None
 
 

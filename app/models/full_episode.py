@@ -54,4 +54,5 @@ class FullEpisodeProductionResponse(BaseModel):
     audio_preflight_check: dict[str, Any]
     speech_continuity_check: dict[str, Any]
     post_synthesis_speech_check: dict[str, Any]
+    post_mix_audio_check: dict[str, Any]
     notes: list[str] = Field(default_factory=list)

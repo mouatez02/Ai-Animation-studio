@@ -43,3 +43,40 @@ def test_post_synthesis_qc_separates_explicitly_intentional_same_speaker_overlap
     assert report["intentional_overlap_count"] == 1
     assert report["intentional_overlaps"][0]["overlap_seconds"] == 1.0
     assert not any(item["code"] == "same_speaker_overlap" for item in report["issues"])
+
+
+
+def test_post_synthesis_qc_detects_non_adjacent_overlaps_from_long_clip(monkeypatch):
+    durations = {
+        "/media/audio/long.mp3": 10.0,
+        "/media/audio/short-a.mp3": 2.0,
+        "/media/audio/short-b.mp3": 2.0,
+    }
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: durations[url])
+    report = qc.inspect_post_synthesis_speech([
+        {"audio_url": "/media/audio/long.mp3", "track_type": "dialogue",
+         "character_id": "lina", "start_seconds": 0.0, "shot_id": "s1",
+         "shot_end_seconds": 12.0},
+        {"audio_url": "/media/audio/short-a.mp3", "track_type": "dialogue",
+         "character_id": "lina", "start_seconds": 1.0, "shot_id": "s2",
+         "shot_end_seconds": 12.0},
+        {"audio_url": "/media/audio/short-b.mp3", "track_type": "dialogue",
+         "character_id": "lina", "start_seconds": 3.0, "shot_id": "s3",
+         "shot_end_seconds": 12.0},
+    ], episode_duration=12.0)
+    overlaps = [item for item in report["issues"] if item["code"] == "same_speaker_overlap"]
+    assert len(overlaps) == 2
+    assert [item["overlap_seconds"] for item in overlaps] == [2.0, 2.0]
+
+
+def test_post_synthesis_qc_reports_speech_outside_episode_boundaries(monkeypatch):
+    monkeypatch.setattr(qc.shutil, "which", lambda name: name)
+    monkeypatch.setattr(qc, "_probe_duration", lambda url, ffprobe: 2.0)
+    report = qc.inspect_post_synthesis_speech([
+        {"audio_url": "/media/audio/a.mp3", "track_type": "narration",
+         "start_seconds": -0.3, "shot_id": "s1", "shot_end_seconds": 2.0},
+    ], episode_duration=1.0)
+    codes = {item["code"] for item in report["issues"]}
+    assert "speech_starts_outside_episode" in codes
+    assert "speech_exceeds_episode_boundary" in codes

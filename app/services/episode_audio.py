@@ -21,6 +21,20 @@ async def produce_episode_audio(
         voice_assignments,
         narrator_voice_id=narrator_voice_id,
     )
+    speech_check_tracks = [{
+        "audio_url": item["audio_url"],
+        "track_type": "narration" if item["track_type"] == "narration" else "dialogue",
+        "character_id": item.get("character_id"),
+        "shot_id": item["shot_id"],
+        "start_seconds": item["start_hint_seconds"],
+        "shot_end_seconds": item["shot_end_seconds"],
+        "expected_text": item["text"],
+        "aligned_text": item.get("aligned_text"),
+        "allow_same_speaker_overlap": item.get("allow_same_speaker_overlap", False),
+    } for item in voice_tracks]
+    speech_continuity = inspect_post_synthesis_speech(
+        speech_check_tracks, episode_duration=float(plan.target_duration_seconds)
+    )
     sfx_tracks = await generate_episode_sound_effects(
         plan,
         max_effects=max_effects,
@@ -60,6 +74,7 @@ async def produce_episode_audio(
         "voice_track_count": len(voice_tracks),
         "sound_effect_count": len(sfx_tracks),
         "track_count": len(mix_tracks),
+        "post_synthesis_speech_check": speech_continuity,
     }
 
 
@@ -78,7 +93,7 @@ async def produce_episode_audio_with_lipsync(
     from app.models.lip_sync import AlignedSpeechLipSyncRequest
     from app.services.viseme_assets import generate_viseme_assets
     from app.services.lip_sync import synthesize_aligned_visemes
-    from app.services.speech import synthesize_with_elevenlabs
+    from app.services.speech import synthesize_with_elevenlabs_alignment
 
     character_ids = {character.id for character in plan.characters}
     unknown_ids = set(voice_assignments) - character_ids
@@ -100,9 +115,14 @@ async def produce_episode_audio_with_lipsync(
         if shot.narration.strip():
             if not narrator_voice_id:
                 raise ValueError("A narrator voice ID is required because the episode contains narration.")
-            path = await synthesize_with_elevenlabs(shot.narration, voice_id=narrator_voice_id)
+            generated = await synthesize_with_elevenlabs_alignment(
+                shot.narration, voice_id=narrator_voice_id
+            )
+            path = generated["path"]
             voice_tracks.append({
                 "audio_url": f"/media/audio/{path.name}",
+                "expected_text": shot.narration,
+                "aligned_text": generated["aligned_text"],
                 "start_seconds": round(offset + shot.narration_start_hint_seconds * scale, 3),
                 "track_type": "narration",
                 "shot_id": shot.id,

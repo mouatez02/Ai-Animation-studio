@@ -58,8 +58,8 @@ def test_face_overlay_appears_only_during_its_interval():
     during = _compose_character_frame([(request.layers[0], body)], request, 0.5, [(cue, mouth)])
     after = _compose_character_frame([(request.layers[0], body)], request, 1.5, [(cue, mouth)])
     assert before.getpixel((540, 960)) == (255, 0, 0)
-    assert during.getpixel((640, 360)) == (0, 255, 0)
-    assert after.getpixel((640, 360)) == (255, 0, 0)
+    assert during.getpixel((540, 960)) == (0, 255, 0)
+    assert after.getpixel((540, 960)) == (255, 0, 0)
 
 
 def test_frame_composition_returns_hd_rgb_frame():

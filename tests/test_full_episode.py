@@ -87,6 +87,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         "sound_effect_count": 3,
         "character_lip_sync_cues": {"robot": []},
         "post_synthesis_speech_check": {"passed": True, "speech_track_count": 2, "issues": []},
+        "post_mix_audio_check": {"passed": True, "warning_count": 0, "issues": []},
     }
     shot = SimpleNamespace(
         shot_id="shot-1",
@@ -172,6 +173,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
     assert result["audio_preflight_check"]["passed"] is True
     assert result["speech_continuity_check"]["passed"] is True
     assert result["post_synthesis_speech_check"]["passed"] is True
+    assert result["post_mix_audio_check"]["passed"] is True
 
 
 def test_full_episode_stops_before_render_when_visual_qc_fails(monkeypatch):

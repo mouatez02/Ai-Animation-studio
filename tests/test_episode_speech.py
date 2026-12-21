@@ -10,7 +10,7 @@ from app.services import speech
 def make_plan():
     return EpisodePlan(
         title="Voice Test",
-        target_duration_seconds=20,
+        target_duration_seconds=30,
         visual_style="2D cartoon",
         characters=[
             {"id": "a", "name": "A", "appearance_prompt": "A round blue character."},
@@ -20,6 +20,7 @@ def make_plan():
             {
                 "id": "shot-01",
                 "visual_prompt": "Both characters meet in a room.",
+                "duration_hint_seconds": 10,
                 "dialogue": [
                     {"character_id": "a", "text": "Hello!", "start_hint_seconds": 1.2},
                     {"character_id": "b", "text": "Hi there!", "start_hint_seconds": 2.5},
@@ -28,6 +29,7 @@ def make_plan():
             {
                 "id": "shot-02",
                 "visual_prompt": "They walk outside together.",
+                "duration_hint_seconds": 10,
                 "dialogue": [
                     {"character_id": "a", "text": "Let's go.", "start_hint_seconds": 8},
                 ],
@@ -36,7 +38,7 @@ def make_plan():
     )
 
 
-def test_episode_dialogue_synthesis_preserves_order_and_voice_mapping(monkeypatch):
+def test_episode_dialogue_synthesis_preserves_order_voice_mapping_and_normalized_offsets(monkeypatch):
     calls = []
 
     async def fake_synthesize(text, *, voice_id, model_id, output_format):
@@ -55,7 +57,8 @@ def test_episode_dialogue_synthesis_preserves_order_and_voice_mapping(monkeypatc
     assert [item["voice_id"] for item in result] == ["voice-a", "voice-b", "voice-a"]
     assert [item["order"] for item in result] == [0, 1, 2]
     assert result[0]["shot_id"] == "shot-01"
-    assert result[2]["start_hint_seconds"] == 18
+    # Both 10-second shots normalize to 15 seconds (1.5x local offsets).
+    assert [item["start_hint_seconds"] for item in result] == [1.8, 3.75, 27.0]
     assert len(calls) == 3
 
 
@@ -77,7 +80,6 @@ def test_episode_dialogue_rejects_unknown_character_voice_ids():
                 {"a": "voice-a", "b": "voice-b", "ghost": "voice-x"},
             )
         )
-
 
 
 def test_episode_speech_uses_one_narrator_voice_and_character_voice_ids(monkeypatch):
@@ -102,7 +104,7 @@ def test_episode_speech_uses_one_narrator_voice_and_character_voice_ids(monkeypa
 
     assert result[0]["track_type"] == "narration"
     assert result[0]["voice_id"] == "narrator-voice"
-    assert result[0]["start_hint_seconds"] == 0.25
+    assert result[0]["start_hint_seconds"] == 0.375
     assert result[1]["track_type"] == "character_dialogue"
     assert result[1]["voice_id"] == "voice-a"
     assert calls[0] == ("One quiet morning, two friends met.", "narrator-voice")

@@ -61,7 +61,7 @@ async def synthesize_episode_dialogue(
     model_id: str = "eleven_multilingual_v2",
     output_format: str = "mp3_44100_128",
 ) -> list[dict]:
-    """Synthesize all planned dialogue while preserving its original order."""
+    """Synthesize dialogue with stable speaker mapping and normalized timeline offsets."""
     character_ids = {character.id for character in plan.characters}
     unknown_ids = set(voice_assignments) - character_ids
     if unknown_ids:
@@ -71,6 +71,7 @@ async def synthesize_episode_dialogue(
     shot_offset = 0.0
     normalized_durations = normalized_shot_durations(plan)
     for shot_index, shot in enumerate(plan.shots):
+        scale = normalized_durations[shot_index] / shot.duration_hint_seconds
         if shot.narration.strip():
             if not narrator_voice_id:
                 raise ValueError("A narrator voice ID is required because the episode contains narration.")
@@ -84,7 +85,7 @@ async def synthesize_episode_dialogue(
                 "text": shot.narration,
                 "delivery": "storyteller",
                 "shot_start_seconds": round(shot_offset, 3),
-                "start_hint_seconds": round(shot_offset + shot.narration_start_hint_seconds, 3),
+                "start_hint_seconds": round(shot_offset + shot.narration_start_hint_seconds * scale, 3),
                 "voice_id": narrator_voice_id,
             })
         for line_index, line in enumerate(shot.dialogue):
@@ -101,7 +102,7 @@ async def synthesize_episode_dialogue(
                 "text": line.text,
                 "delivery": line.delivery,
                 "shot_start_seconds": round(shot_offset, 3),
-                "start_hint_seconds": round(shot_offset + line.start_hint_seconds, 3),
+                "start_hint_seconds": round(shot_offset + line.start_hint_seconds * scale, 3),
                 "voice_id": voice_id,
             })
         shot_offset += normalized_durations[shot_index]

@@ -169,3 +169,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - If a destination appears concurrently, publication fails with FileExistsError; rollback removes only destinations successfully linked by the current batch and preserves the concurrent writer's file.
 - Regression coverage simulates a concurrent destination creation and a later publication failure, including cleanup of this batch's already-published members.
 - This relies on staging and final destinations remaining in the same directory/filesystem, as implemented by the helper. Existing file formats, names, URLs and successful first-time publication behavior are unchanged.
+
+
+
+## Partial media-staging failure cleanup
+
+- The grouped-media persistence helper now registers each temporary destination for cleanup before opening or writing it. This ensures a write, flush or fsync failure during the current file's staging removes that partial temporary file as well as any earlier staged files.
+- Added a regression test that forces fsync to fail after bytes have been written and verifies the staging directory is left empty.
+- Successful publication, no-overwrite behavior, media bytes, filenames and response URLs remain unchanged.

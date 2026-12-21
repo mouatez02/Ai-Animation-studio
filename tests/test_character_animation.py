@@ -852,7 +852,7 @@ def test_rendered_character_composition_reports_root_rig_outside_safe_area():
 
     request = base_request(layers=[{
         "name": "hero", "image_name": "hero.png",
-        "keyframes": [{"time": 0, "y": -900}],
+        "keyframes": [{"time": 0, "y": -360}],
     }])
     artwork = Image.new("RGBA", (120, 240), (255, 0, 0, 255))
 

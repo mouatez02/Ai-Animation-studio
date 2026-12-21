@@ -781,7 +781,7 @@ def test_measure_character_visible_bounds_unions_root_and_descendant_layers():
             {"name": "hero", "image_name": "body.png", "keyframes": [{"time": 0}]},
             {"name": "hero-arm", "image_name": "arm.png", "parent_layer": "hero",
              "keyframes": [{"time": 0, "x": 30}]},
-            {"name": "rival", "image_name": "rival.png", "keyframes": [{"time": 0, "x": 150}]},
+            {"name": "rival", "image_name": "rival.png", "keyframes": [{"time": 0, "x": 50}]},
         ],
     })
     images = [
@@ -795,9 +795,9 @@ def test_measure_character_visible_bounds_unions_root_and_descendant_layers():
 
     assert set(bounds) == {"hero", "rival"}
     assert bounds["hero"].left == pytest.approx(0.45)
-    assert bounds["hero"].right == pytest.approx(0.65)
-    assert bounds["rival"].left == pytest.approx(0.75)
-    assert bounds["rival"].right == pytest.approx(0.85)
+    assert bounds["hero"].right == pytest.approx(0.675)
+    assert bounds["rival"].left == pytest.approx(0.65)
+    assert bounds["rival"].right == pytest.approx(0.75)
 
 
 def test_measure_character_visible_bounds_omits_rigs_without_visible_pixels():

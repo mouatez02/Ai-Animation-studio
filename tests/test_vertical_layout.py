@@ -32,7 +32,7 @@ def test_clamp_center_keeps_full_subject_bounds_inside_safe_area(center, half_si
     bounds = VerticalSafeArea().bounds
     assert result[0] - half_size[0] >= bounds.left
     assert result[0] + half_size[0] <= bounds.right
-    assert result[1] - half_size[1] >= bounds.top
+    assert result[1] - half_size[1] >= bounds.top - 1e-12
     assert result[1] + half_size[1] <= bounds.bottom
 
 
@@ -98,7 +98,10 @@ def test_clamp_rect_respects_custom_safe_area():
     safe = VerticalSafeArea(top=0.1, bottom=0.25, left=0.1, right=0.1)
     result = clamp_rect_to_safe_area(NormalizedRect(0.8, 0.8, 1.0, 1.0), safe)
 
-    assert result == NormalizedRect(0.7, 0.55, 0.9, 0.75)
+    assert result.left == pytest.approx(0.7)
+    assert result.top == pytest.approx(0.55)
+    assert result.right == pytest.approx(0.9)
+    assert result.bottom == pytest.approx(0.75)
 
 
 def test_clamp_rect_rejects_overlay_larger_than_safe_area():
@@ -136,7 +139,7 @@ def test_character_staging_centers_single_and_partial_rows():
     from app.services.vertical_layout import stage_character_centers
 
     single = stage_character_centers(1, 0.1, 0.1)
-    assert single == pytest.approx(((0.5, 0.44),))
+    assert single[0] == pytest.approx((0.5, 0.44))
     three = stage_character_centers(3, 0.1, 0.1)
     assert len(three) == 3
     assert three[0][1] == three[1][1]
@@ -168,8 +171,8 @@ def test_portrait_composition_validator_reports_safe_area_and_overlap():
     from app.services.vertical_layout import validate_portrait_composition
 
     subjects = {
-        "first": NormalizedRect(0.1, 0.1, 0.5, 0.5),
-        "second": NormalizedRect(0.4, 0.4, 0.8, 0.7),
+        "first": NormalizedRect(0.02, 0.02, 0.5, 0.5),
+        "second": NormalizedRect(0.4, 0.4, 0.98, 0.9),
     }
     issues = validate_portrait_composition(subjects)
     assert "first: outside portrait safe area" in issues

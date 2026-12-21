@@ -147,7 +147,7 @@ def test_episode_dialogue_can_request_provider_alignment_without_changing_voice_
 
     async def fake_aligned(text, *, voice_id, model_id, output_format):
         calls.append((text, voice_id, model_id, output_format))
-        return Path("aligned.mp3"), {"character_count": len(text), "duration_seconds": 1.25}
+        return Path("aligned.mp3"), {"character_count": len(text), "duration_seconds": 1.25, "aligned_text": text}
 
     monkeypatch.setattr(speech, "synthesize_with_elevenlabs_alignment", fake_aligned)
     result = asyncio.run(
@@ -160,6 +160,7 @@ def test_episode_dialogue_can_request_provider_alignment_without_changing_voice_
 
     assert [call[1] for call in calls] == ["voice-a", "voice-b", "voice-a"]
     assert [item["provider_alignment"]["character_count"] for item in result] == [6, 9, 9]
+    assert [item["provider_alignment"]["aligned_text"] for item in result] == ["Hello!", "Hi there!", "Let's go."]
     assert all(item["audio_url"] == "/media/audio/aligned.mp3" for item in result)
 
 
@@ -209,7 +210,7 @@ def test_elevenlabs_alignment_adapter_decodes_audio_and_preserves_request_option
     )
 
     assert path.read_bytes() == audio_bytes
-    assert alignment == {"character_count": 2, "duration_seconds": 0.32}
+    assert alignment == {"character_count": 2, "duration_seconds": 0.32, "aligned_text": "Hi"}
     assert captured["url"].endswith("/v1/text-to-speech/stable-voice/with-timestamps")
     assert captured["params"] == {"output_format": "mp3_44100_128"}
     assert captured["json"] == {"text": "Hi", "model_id": "eleven_multilingual_v2"}

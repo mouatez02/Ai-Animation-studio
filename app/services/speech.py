@@ -141,6 +141,7 @@ async def synthesize_with_elevenlabs_alignment(
     return output_path, {
         "character_count": len(characters),
         "duration_seconds": max(float(value) for value in ends),
+        "aligned_text": "".join(characters),
     }
 
 

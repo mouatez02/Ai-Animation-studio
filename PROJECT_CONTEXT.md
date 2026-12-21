@@ -325,3 +325,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - GitHub Actions run 1175 passed on commit 96658d1ed62c9434dbed3ac902ebd3dfce103c56: 385 tests passed, no failures or skips, and one warning.
 - Additional validator regressions confirm that edge-touching subjects are not classified as overlapping, a subject exactly on every safe-area boundary is accepted, empty input yields no diagnostics, and diagnostic ordering follows subject insertion order.
 - The CI result validates the current automated test suite; it does not replace visual review of rendered animation or establish a real-time rendering throughput guarantee.
+
+
+## Provider-alignment trailing-text advisory
+
+- Standard narration/dialogue and lip-sync synthesis now retain the provider-aligned character text alongside existing alignment metadata.
+- Post-synthesis speech QC compares normalized requested text with normalized provider-aligned text and reports a warning only when the aligned text is a materially shorter prefix of the requested text.
+- This check is advisory and detects a suspected missing trailing suffix only. It does not prove audible truncation and does not detect arbitrary internal substitutions, omissions or pronunciation errors.
+- Missing alignment metadata is treated as unavailable rather than as a failure. The audio bytes, voice assignments, timeline offsets, mixing behavior and dialogue/narration/SFX-only soundtrack policy remain unchanged.

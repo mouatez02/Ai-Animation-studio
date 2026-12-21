@@ -131,6 +131,8 @@ async def produce_episode_audio_with_lipsync(
                 "shot_id": shot.id,
                 "shot_end_seconds": round(offset + duration, 3),
                 "allow_same_speaker_overlap": line.allow_same_speaker_overlap,
+                "expected_text": line.text,
+                "aligned_text": aligned.get("aligned_text"),
             })
             cues_by_character.setdefault(line.character_id, []).extend(aligned["cues"])
         offset += duration

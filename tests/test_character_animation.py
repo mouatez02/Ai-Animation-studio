@@ -865,3 +865,61 @@ def test_rendered_character_composition_reports_root_rig_outside_safe_area():
         safe_area=VerticalSafeArea(top=0.45, bottom=0.45),
     )
     assert "hero: outside portrait safe area" in issues
+
+
+def _run_render_with_composition_flag(monkeypatch, tmp_path, enabled):
+    from io import BytesIO
+    from types import SimpleNamespace
+    import app.services.character_animation as service
+
+    asset_dir = tmp_path / "assets"
+    asset_dir.mkdir()
+    Image.new("RGBA", (8, 8), (255, 0, 0, 255)).save(asset_dir / "body.png")
+
+    class FakeProcess:
+        def __init__(self, *args, **kwargs):
+            self.stdin = BytesIO()
+            self.stdout = None
+            self.stderr = BytesIO()
+            self._returncode = 0
+
+        def wait(self):
+            return self._returncode
+
+        def poll(self):
+            return self._returncode
+
+    monkeypatch.setattr(service, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(service.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(service.subprocess, "Popen", FakeProcess)
+    calls = []
+    monkeypatch.setattr(
+        service,
+        "_validate_rendered_character_composition",
+        lambda layers, request, t: calls.append(t) or ("hero: diagnostic",),
+    )
+    monkeypatch.setattr(
+        service,
+        "_compose_character_frame",
+        lambda layers, request, t, face_images=(): Image.new("RGB", (request.width, request.height)),
+    )
+
+    request = base_request(duration_seconds=1, fps=1, validate_composition=enabled)
+    result = service.render_layered_character(request)
+    return result, calls
+
+
+def test_render_layered_character_skips_composition_validation_by_default(monkeypatch, tmp_path):
+    result, calls = _run_render_with_composition_flag(monkeypatch, tmp_path, False)
+
+    assert calls == []
+    assert result["composition_validation_enabled"] is False
+    assert result["composition_warnings"] == []
+
+
+def test_render_layered_character_collects_composition_warnings_when_enabled(monkeypatch, tmp_path):
+    result, calls = _run_render_with_composition_flag(monkeypatch, tmp_path, True)
+
+    assert calls == [0]
+    assert result["composition_validation_enabled"] is True
+    assert result["composition_warnings"] == ["hero: diagnostic"]

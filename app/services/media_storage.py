@@ -33,7 +33,7 @@ def persist_media_assets(directory: Path, assets: dict[str, bytes]) -> dict[str,
     if existing:
         raise FileExistsError(f"Media asset destination already exists: {existing[0]}")
     staged: dict[str, Path] = {}
-    published: list[Path] = []
+    published: list[tuple[Path, int, int]] = []
     token = uuid.uuid4().hex
     try:
         for name, content in assets.items():
@@ -51,14 +51,22 @@ def persist_media_assets(directory: Path, assets: dict[str, bytes]) -> dict[str,
             destination = directory / name
             # A hard link publishes atomically only if the destination is absent.
             # Unlike replace(), it cannot overwrite a file created after preflight.
+            staged_stat = temporary.stat(follow_symlinks=False)
             os.link(temporary, destination)
-            published.append(destination)
+            published.append((destination, staged_stat.st_dev, staged_stat.st_ino))
         for temporary in staged.values():
             temporary.unlink()
         return {name: directory / name for name in assets}
     except BaseException:
         for temporary in staged.values():
             temporary.unlink(missing_ok=True)
-        for destination in published:
-            destination.unlink(missing_ok=True)
+        for destination, device, inode in published:
+            try:
+                current = destination.stat(follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            # A concurrent writer may replace a published path before rollback.
+            # Remove it only while it still names the inode linked by this batch.
+            if current.st_dev == device and current.st_ino == inode:
+                destination.unlink(missing_ok=True)
         raise

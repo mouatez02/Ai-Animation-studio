@@ -56,7 +56,8 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
         }
 
     async def narrator(*args, **kwargs):
-        return type("PathResult", (), {"name": "narrator.mp3"})()
+        return {"path": type("PathResult", (), {"name": "narrator.mp3"})(),
+                "aligned_text": args[0]}
 
     async def sfx(*args, **kwargs):
         return []
@@ -68,7 +69,7 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
         return {"audio_url": "/media/audio/mixed.mp3", "duration_seconds": 30}
 
     monkeypatch.setattr(lip_sync, "synthesize_aligned_visemes", aligned)
-    monkeypatch.setattr(speech, "synthesize_with_elevenlabs", narrator)
+    monkeypatch.setattr(speech, "synthesize_with_elevenlabs_alignment", narrator)
     monkeypatch.setattr(sound_effects, "generate_episode_sound_effects", sfx)
     def inspect_speech(tracks, **kwargs):
         captured["speech_tracks"] = tracks
@@ -97,3 +98,5 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     assert captured["speech_tracks"][1]["allow_same_speaker_overlap"] is True
     assert captured["speech_tracks"][1]["expected_text"] == "Hello there!"
     assert captured["speech_tracks"][1]["aligned_text"] == "Hello there!"
+    assert captured["speech_tracks"][0]["expected_text"] == "This is the opening narration."
+    assert captured["speech_tracks"][0]["aligned_text"] == "This is the opening narration."

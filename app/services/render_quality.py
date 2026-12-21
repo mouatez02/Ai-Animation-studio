@@ -3,6 +3,7 @@ import json
 import re
 import shutil
 import subprocess
+from statistics import median
 
 from PIL import Image, ImageStat
 
@@ -393,7 +394,7 @@ def inspect_audio_track_balance(tracks: list[dict]) -> dict:
             "spread_db": round(max(voice_levels) - min(voice_levels), 2),
             "message": "Narration/dialogue source levels differ by more than 12 dB after configured gain; review track-by-track balance.",
         })
-    voice_reference = sorted(voice_levels)[len(voice_levels) // 2] if voice_levels else None
+    voice_reference = median(voice_levels) if voice_levels else None
     if voice_reference is not None:
         for item in measurements:
             if item["track_type"] in {"narration", "dialogue"} and item["mean_dbfs"] is not None:

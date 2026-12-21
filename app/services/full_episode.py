@@ -15,6 +15,7 @@ from app.services.visual_asset_qc import inspect_episode_visual_assets
 from app.services.shot_composition_qc import inspect_shot_composition
 from app.services.plan_integrity_qc import inspect_episode_plan_integrity
 from app.services.audio_preflight_qc import inspect_episode_audio_preflight
+from app.services.speech_continuity_qc import inspect_episode_speech_continuity
 
 
 async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
@@ -37,6 +38,17 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
             f"{item['code']}: {item['message']}" for item in audio_preflight["issues"]
         )
         raise RuntimeError("Episode audio preflight failed: " + failures)
+
+    speech_continuity = inspect_episode_speech_continuity(
+        plan, request.voice_assignments, request.narrator_voice_id
+    )
+    if not speech_continuity["passed"]:
+        failures = "; ".join(
+            f"{item['code']}: {item['message']}"
+            for item in speech_continuity["issues"]
+            if item["severity"] == "error"
+        )
+        raise RuntimeError("Episode speech continuity preflight failed: " + failures)
 
     assets = await generate_episode_asset_pack(EpisodeAssetGenerationRequest(
         plan=plan,
@@ -142,6 +154,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         "composition_check": composition_qc,
         "plan_integrity_check": plan_integrity,
         "audio_preflight_check": audio_preflight,
+        "speech_continuity_check": speech_continuity,
         "notes": [
             "This pipeline requires ComfyUI, ElevenLabs, FFmpeg and the optional rembg[cpu] package.",
             "Character cutouts are automatically extracted from generated character reference images; inspect cutout quality.",

@@ -83,6 +83,7 @@ def render_image_motion(
         if process.poll() is None:
             process.kill()
             process.wait()
+        output_path.unlink(missing_ok=True)
         raise
     return {
         "video_url": f"/media/renders/{output_name}",

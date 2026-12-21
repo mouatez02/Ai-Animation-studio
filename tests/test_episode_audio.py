@@ -96,6 +96,7 @@ def test_audio_pipeline_returns_aligned_cues_and_mixes_sfx(monkeypatch):
     assert tracks[1].track_type == "dialogue"
     assert tracks[1].start_seconds == 3.0
     assert result["post_synthesis_speech_check"]["passed"] is True
+    assert result["post_mix_audio_check"]["passed"] is True
     assert captured["speech_tracks"][1]["allow_same_speaker_overlap"] is True
     assert captured["speech_tracks"][1]["expected_text"] == "Hello there!"
     assert captured["speech_tracks"][1]["aligned_text"] == "Hello there!"
@@ -132,6 +133,7 @@ def test_standard_audio_pipeline_runs_alignment_qc_for_narration_and_dialogue(mo
         plan, {"lina": "voice-lina"}, narrator_voice_id="voice-narrator"
     ))
     assert result["post_synthesis_speech_check"]["alignment_check_count"] == 2
+    assert result["post_mix_audio_check"]["passed"] is True
     assert [item["track_type"] for item in captured["tracks"]] == ["narration", "dialogue"]
     assert captured["tracks"][0]["expected_text"] == "This is the opening narration."
     assert captured["tracks"][1]["aligned_text"] == "Hello there!"

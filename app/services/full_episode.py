@@ -31,7 +31,10 @@ def _cleanup_rendered_shots(rendered_shots, render_dir: Path) -> None:
         filename = url.removeprefix("/media/renders/")
         if not filename or "/" in filename or "\\" in filename:
             continue
-        path = (root / filename).resolve()
+        candidate = root / filename
+        if candidate.is_symlink():
+            continue
+        path = candidate.resolve()
         if path.parent != root or path.suffix.lower() != ".mp4":
             continue
         try:

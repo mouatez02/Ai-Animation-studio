@@ -7,6 +7,7 @@ import uuid
 from PIL import Image
 
 from app.core.config import get_settings
+from app.services.media_storage import persist_media_assets
 
 
 def remove_image_background(image_name: str) -> dict:
@@ -50,12 +51,14 @@ def remove_image_background(image_name: str) -> dict:
     stem = re.sub(r"[^A-Za-z0-9_-]+", "-", Path(image_name).stem)[:48] or "subject"
     filename = f"{stem}-cutout-{token}.png"
     preview_name = f"{stem}-cutout-{token}-preview.png"
-    output_path = asset_dir / filename
-    image.save(output_path, format="PNG", optimize=True)
-
     preview = image.copy()
     preview.thumbnail((512, 512), Image.Resampling.LANCZOS)
-    preview.save(asset_dir / preview_name, format="PNG", optimize=True)
+    payloads = {}
+    for name, prepared in ((filename, image), (preview_name, preview)):
+        buffer = BytesIO()
+        prepared.save(buffer, format="PNG", optimize=True)
+        payloads[name] = buffer.getvalue()
+    persist_media_assets(asset_dir, payloads)
 
     return {
         "source_image": image_name,

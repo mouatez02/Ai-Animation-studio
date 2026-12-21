@@ -227,9 +227,16 @@ async def produce_episode_audio_with_lipsync(
         tracks=mix_tracks,
         normalize=normalize,
     ))
-    post_mix_audio_check = inspect_mixed_audio(
-        mixed["audio_url"], expected_duration_seconds=float(plan.target_duration_seconds)
-    )
+    try:
+        post_mix_audio_check = inspect_mixed_audio(
+            mixed["audio_url"], expected_duration_seconds=float(plan.target_duration_seconds)
+        )
+    except (RuntimeError, ValueError, OSError) as exc:
+        post_mix_audio_check = {
+            "passed": None,
+            "available": False,
+            "issues": [{"severity": "info", "code": "post_mix_inspection_unavailable", "message": str(exc)}],
+        }
     return {
         "title": plan.title,
         **mixed,

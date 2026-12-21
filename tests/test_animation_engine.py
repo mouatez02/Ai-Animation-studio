@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from app.services.animation_engine import render_image_motion
@@ -54,8 +56,6 @@ def test_render_image_motion_removes_partial_output_after_ffmpeg_failure(tmp_pat
 
         def kill(self):
             self.returncode = -9
-
-    from pathlib import Path
 
     monkeypatch.setattr(animation_engine.subprocess, "Popen", FailedProcess)
 

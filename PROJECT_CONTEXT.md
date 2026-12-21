@@ -69,6 +69,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - PR #38: enforce character/narrator voice configuration preflight before asset generation; merged with Python CI and Tests passing.
 - PR #39: scale SFX duration and fades with normalized shot timing; merged with Python CI and Tests passing. Merge commit: `228ff3e2ed6e6dfa3c3dc482173a2eb2137cc6f7`.
 - PR #40: align dialogue, narration and generated lip-sync offsets with normalized shot timing; merged with Python CI and Tests passing.
+- PR #41: align batched dialogue and narration offsets with normalized shot timing; merged with Python CI and Tests passing. Merge commit: `3807c2338eb72574a36d796ec6ed6cc5a5b831d8`.
 - PR #41: align batched dialogue and narration offsets with normalized shot timing; merged with Python CI and Tests passing. Merge commit: `3807c2338eb72574a36d796ec6ed6cc5a5b831d`.
 
 ## Current audio/QC boundaries
@@ -84,4 +85,4 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Next development focus
 
-Next improve post-synthesis speech continuity analysis using actual audio durations to identify accidental overlaps, dead-air gaps and abrupt speaker handoffs across shot boundaries. Preserve intentional overlap and stable character voice identity; keep final audio limited to narration, dialogue and SFX with no music.
+After PR #42 passes CI, improve post-synthesis speech continuity analysis using actual audio durations to identify accidental overlaps, dead-air gaps and abrupt speaker handoffs across shot boundaries. Preserve intentional overlap and stable character voice identity; keep final audio limited to narration, dialogue and SFX with no music.

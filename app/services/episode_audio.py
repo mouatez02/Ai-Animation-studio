@@ -204,6 +204,7 @@ async def produce_episode_audio_with_lipsync(
         "title": plan.title,
         **mixed,
         "post_mix_audio_check": post_mix_audio_check,
+        "pre_mix_track_balance_check": pre_mix_track_balance_check,
         "voice_track_count": len(voice_tracks),
         "sound_effect_count": len(sfx_tracks),
         "track_count": len(mix_tracks),

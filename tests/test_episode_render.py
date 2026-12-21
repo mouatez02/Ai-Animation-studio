@@ -284,3 +284,60 @@ def test_burn_in_requires_at_least_one_caption_cue():
                 "duration_seconds": 2,
             }],
         )
+
+@pytest.mark.parametrize("transition", [False, True])
+def test_render_episode_applies_requested_60fps_portrait_profile(
+    tmp_path, monkeypatch, transition
+):
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    (render_dir / "a.mp4").write_bytes(b"a")
+    shots = [{
+        "shot_id": "one",
+        "video_url": "/media/renders/a.mp4",
+        "duration_seconds": 4,
+        **({"transition_after_seconds": 0.5} if transition else {}),
+    }]
+    if transition:
+        (render_dir / "b.mp4").write_bytes(b"b")
+        shots.append({
+            "shot_id": "two",
+            "video_url": "/media/renders/b.mp4",
+            "duration_seconds": 4,
+        })
+    monkeypatch.setattr(
+        episode_render, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return SimpleNamespace(returncode=0, stderr="")
+
+    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    request = EpisodeRenderRequest(
+        title="Portrait 60 FPS",
+        width=1080,
+        height=1920,
+        fps=60,
+        shots=shots,
+    )
+
+    result = episode_render.render_episode(request)
+    command = captured["command"]
+    if transition:
+        graph = command[command.index("-filter_complex") + 1]
+        assert graph.count("fps=60") == 2
+        assert graph.count("scale=1080:1920") == 2
+    else:
+        video_filter = command[command.index("-vf") + 1]
+        assert "fps=60" in video_filter
+        assert "scale=1080:1920" in video_filter
+    assert result["fps"] == 60
+    assert result["resolution"] == "1080x1920"
+

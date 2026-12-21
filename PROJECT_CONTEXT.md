@@ -381,3 +381,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The JSON report includes elapsed times, median rendered FPS, real-time factor, output sizes, frame count, requested render profile, Python/platform and FFmpeg version.
 - This measures the composed-shot stage only. It excludes planning, external asset generation, background removal, speech synthesis, audio mixing, multi-shot assembly and final QC.
 - No benchmark has yet been executed on representative deployment hardware; the harness is tooling, not evidence of sustained 60 FPS throughput. Production rendering behavior and encoding settings are unchanged.
+
+
+## Failed episode shot-render cleanup — 2026-12-21
+
+- The full-episode orchestrator now removes successfully rendered partial shot MP4s when the shot-render stage reports failures or an incomplete shot count.
+- Cleanup is restricted to the returned `/media/renders/` URLs, resolved direct-child MP4 paths under the configured render directory. It is best-effort and preserves the original failure.
+- Tests cover safe deletion and rejection of traversal-shaped, unrelated and non-render URLs.
+- This is not a general media-retention system and does not address assets/audio left by failures in other pipeline stages. CI is pending for the dedicated PR.

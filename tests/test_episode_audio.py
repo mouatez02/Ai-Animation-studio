@@ -212,7 +212,7 @@ def test_lipsync_pipeline_cleans_voice_assets_when_sfx_generation_fails(monkeypa
         lambda request: {
             "assets": [
                 {"viseme": name, "image_name": f"lina-mouth-{name}.png"}
-                for name in ['rest','open','wide','round','closed','teeth']
+                for name in ("rest", "open", "wide", "round", "closed", "teeth")
             ]
         },
     )

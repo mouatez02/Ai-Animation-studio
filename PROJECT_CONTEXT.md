@@ -413,3 +413,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Episode orchestration removes generated voice tracks if SFX generation fails, and removes voice/SFX tracks if subsequent track preparation, mixing or post-mix QC fails. The returned mixed output is included in cleanup when available.
 - Cleanup is restricted to direct-child MP3 files under the configured audio directory; unsafe URLs, nested paths, traversal and symlink targets are rejected. Existing user audio and unrelated assets are preserved.
 - Regression tests cover partial parallel speech/SFX failure and a downstream episode SFX failure. CI validation remains pending for the dedicated PR.
+
+
+## Lip-sync episode partial-audio cleanup — 2026-12-22
+
+- Lip-sync episode orchestration now cleans narration, dialogue, SFX and mixed MP3 outputs returned by the current attempt if a later stage raises.
+- Cleanup reuses the strict `/media/audio/` direct-child filename validation and symlink/traversal protections. Cleanup remains best-effort and does not replace the primary exception.
+- Regression coverage verifies cleanup after SFX-stage failure and preservation of unrelated user audio. This does not introduce general media garbage collection.

@@ -178,3 +178,6 @@ For each subsequent work unit, append:
 - **Finding:** The lip-sync episode orchestration generated narration/dialogue assets sequentially and then generated SFX and a mixed track without a failure cleanup boundary. A later synthesis, SFX, QC or mixing exception could leave audio files from the failed attempt.
 - **Changes:** Added best-effort cleanup around the lip-sync orchestration using the existing invocation-owned audio URL validation and direct-child MP3 cleanup helper. The original exception is preserved.
 - **Tests:** Added a regression test for narration/dialogue cleanup when the SFX stage fails, while preserving an unrelated user audio file. Exact-head CI is required before merge.
+
+
+- **CI follow-up:** The first exact-head run exposed a test-isolation issue: the lip-sync orchestration resolves the module-level imported SFX function, so the regression test now patches that lookup directly. This keeps the test focused on the intended SFX failure path rather than invoking the real mixer.

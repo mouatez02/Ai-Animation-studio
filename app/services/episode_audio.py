@@ -192,101 +192,112 @@ async def produce_episode_audio_with_lipsync(
         viseme_maps[character.id] = {item["viseme"]: item["image_name"] for item in generated["assets"]}
 
     voice_tracks = []
-    cues_by_character: dict[str, list] = {}
-    offset = 0.0
-    durations = normalized_shot_durations(plan)
-    for shot, duration in zip(plan.shots, durations):
-        scale = duration / shot.duration_hint_seconds
-        if shot.narration.strip():
-            if not narrator_voice_id:
-                raise ValueError("A narrator voice ID is required because the episode contains narration.")
-            path, alignment = await synthesize_with_elevenlabs_alignment(
-                shot.narration, voice_id=narrator_voice_id
-            )
-            voice_tracks.append({
-                "audio_url": f"/media/audio/{path.name}",
-                "expected_text": shot.narration,
-                "aligned_text": alignment.get("aligned_text"),
-                "start_seconds": round(offset + shot.narration_start_hint_seconds * scale, 3),
-                "track_type": "narration",
-                "shot_id": shot.id,
-                "shot_end_seconds": round(offset + duration, 3),
-            })
-        for line in shot.dialogue:
-            voice_id = voice_assignments.get(line.character_id)
-            if not voice_id:
-                raise ValueError(f"Missing voice assignment for character '{line.character_id}'.")
-            placement = positions.get(line.character_id, {})
-            line_start = round(offset + line.start_hint_seconds * scale, 3)
-            aligned = await synthesize_aligned_visemes(AlignedSpeechLipSyncRequest(
-                text=line.text,
-                voice_id=voice_id,
-                viseme_images=viseme_maps[line.character_id],
-                x=float(placement.get("x", 0)),
-                y=float(placement.get("y", -100)),
-                z_index=int(placement.get("z_index", 60)),
-                start_offset_seconds=line_start,
-            ))
-            voice_tracks.append({
-                "audio_url": aligned["audio_url"],
-                "start_seconds": line_start,
-                "track_type": "dialogue",
-                "character_id": line.character_id,
-                "shot_id": shot.id,
-                "shot_end_seconds": round(offset + duration, 3),
-                "allow_same_speaker_overlap": line.allow_same_speaker_overlap,
-                "expected_text": line.text,
-                "aligned_text": aligned.get("aligned_text"),
-            })
-            cues_by_character.setdefault(line.character_id, []).extend(aligned["cues"])
-        offset += duration
+    sfx_tracks = []
+    mixed = None
+    try:
+        cues_by_character: dict[str, list] = {}
+        offset = 0.0
+        durations = normalized_shot_durations(plan)
+        for shot, duration in zip(plan.shots, durations):
+            scale = duration / shot.duration_hint_seconds
+            if shot.narration.strip():
+                if not narrator_voice_id:
+                    raise ValueError("A narrator voice ID is required because the episode contains narration.")
+                path, alignment = await synthesize_with_elevenlabs_alignment(
+                    shot.narration, voice_id=narrator_voice_id
+                )
+                voice_tracks.append({
+                    "audio_url": f"/media/audio/{path.name}",
+                    "expected_text": shot.narration,
+                    "aligned_text": alignment.get("aligned_text"),
+                    "start_seconds": round(offset + shot.narration_start_hint_seconds * scale, 3),
+                    "track_type": "narration",
+                    "shot_id": shot.id,
+                    "shot_end_seconds": round(offset + duration, 3),
+                })
+            for line in shot.dialogue:
+                voice_id = voice_assignments.get(line.character_id)
+                if not voice_id:
+                    raise ValueError(f"Missing voice assignment for character '{line.character_id}'.")
+                placement = positions.get(line.character_id, {})
+                line_start = round(offset + line.start_hint_seconds * scale, 3)
+                aligned = await synthesize_aligned_visemes(AlignedSpeechLipSyncRequest(
+                    text=line.text,
+                    voice_id=voice_id,
+                    viseme_images=viseme_maps[line.character_id],
+                    x=float(placement.get("x", 0)),
+                    y=float(placement.get("y", -100)),
+                    z_index=int(placement.get("z_index", 60)),
+                    start_offset_seconds=line_start,
+                ))
+                voice_tracks.append({
+                    "audio_url": aligned["audio_url"],
+                    "start_seconds": line_start,
+                    "track_type": "dialogue",
+                    "character_id": line.character_id,
+                    "shot_id": shot.id,
+                    "shot_end_seconds": round(offset + duration, 3),
+                    "allow_same_speaker_overlap": line.allow_same_speaker_overlap,
+                    "expected_text": line.text,
+                    "aligned_text": aligned.get("aligned_text"),
+                })
+                cues_by_character.setdefault(line.character_id, []).extend(aligned["cues"])
+            offset += duration
 
-    speech_continuity = inspect_post_synthesis_speech(
-        voice_tracks, episode_duration=float(plan.target_duration_seconds)
-    )
-    sfx_tracks = await generate_episode_sound_effects(
-        plan, max_effects=max_effects, prompt_influence=prompt_influence
-    )
-    mix_tracks = [
-        {
+        speech_continuity = inspect_post_synthesis_speech(
+            voice_tracks, episode_duration=float(plan.target_duration_seconds)
+        )
+        sfx_tracks = await generate_episode_sound_effects(
+            plan, max_effects=max_effects, prompt_influence=prompt_influence
+        )
+        mix_tracks = [
+            {
+                "audio_url": item["audio_url"],
+                "start_seconds": item["start_seconds"],
+                "volume": 1.0,
+                "track_type": item["track_type"],
+            }
+            for item in voice_tracks
+        ]
+        mix_tracks.extend({
             "audio_url": item["audio_url"],
             "start_seconds": item["start_seconds"],
-            "volume": 1.0,
-            "track_type": item["track_type"],
-        }
-        for item in voice_tracks
-    ]
-    mix_tracks.extend({
-        "audio_url": item["audio_url"],
-        "start_seconds": item["start_seconds"],
-        "volume": item.get("volume", 0.8),
-        "fade_in_seconds": item.get("fade_in_seconds", 0),
-        "fade_out_seconds": item.get("fade_out_seconds", 0),
-        "track_type": "sfx",
-    } for item in sfx_tracks)
-    if not mix_tracks:
-        raise ValueError("The episode plan contains no voice or sound-effect tracks.")
+            "volume": item.get("volume", 0.8),
+            "fade_in_seconds": item.get("fade_in_seconds", 0),
+            "fade_out_seconds": item.get("fade_out_seconds", 0),
+            "track_type": "sfx",
+        } for item in sfx_tracks)
+        if not mix_tracks:
+            raise ValueError("The episode plan contains no voice or sound-effect tracks.")
 
-    pre_mix_track_balance_check = _advisory_audio_qc(inspect_audio_track_balance, mix_tracks)
-    mixed = mix_episode_audio(AudioMixRequest(
-        title=plan.title,
-        duration_seconds=float(plan.target_duration_seconds),
-        tracks=mix_tracks,
-        normalize=normalize,
-    ))
-    post_mix_audio_check = _advisory_audio_qc(
-        inspect_mixed_audio,
-        mixed["audio_url"],
-        expected_duration_seconds=float(plan.target_duration_seconds),
-    )
-    return {
-        "title": plan.title,
-        **mixed,
-        "pre_mix_track_balance_check": pre_mix_track_balance_check,
-        "post_mix_audio_check": post_mix_audio_check,
-        "voice_track_count": len(voice_tracks),
-        "sound_effect_count": len(sfx_tracks),
-        "track_count": len(mix_tracks),
-        "character_lip_sync_cues": cues_by_character,
-        "post_synthesis_speech_check": speech_continuity,
-    }
+        pre_mix_track_balance_check = _advisory_audio_qc(inspect_audio_track_balance, mix_tracks)
+        mixed = mix_episode_audio(AudioMixRequest(
+            title=plan.title,
+            duration_seconds=float(plan.target_duration_seconds),
+            tracks=mix_tracks,
+            normalize=normalize,
+        ))
+        post_mix_audio_check = _advisory_audio_qc(
+            inspect_mixed_audio,
+            mixed["audio_url"],
+            expected_duration_seconds=float(plan.target_duration_seconds),
+        )
+        return {
+            "title": plan.title,
+            **mixed,
+            "pre_mix_track_balance_check": pre_mix_track_balance_check,
+            "post_mix_audio_check": post_mix_audio_check,
+            "voice_track_count": len(voice_tracks),
+            "sound_effect_count": len(sfx_tracks),
+            "track_count": len(mix_tracks),
+            "character_lip_sync_cues": cues_by_character,
+            "post_synthesis_speech_check": speech_continuity,
+        }
+
+    except BaseException:
+        _cleanup_audio_results(
+            voice_tracks,
+            sfx_tracks,
+            [mixed] if isinstance(mixed, dict) else [],
+        )
+        raise

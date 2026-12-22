@@ -171,3 +171,13 @@ For each subsequent work unit, append:
 - **Changes:** Parallel synthesis now collects task outcomes, removes successful sibling outputs on failure, and re-raises the original provider exception. Episode orchestration also cleans returned voice/SFX assets if a later synthesis or mixing/QC stage fails.
 - **Safety:** Cleanup is limited to direct-child MP3 paths under the configured audio directory. URL-based cleanup accepts only `/media/audio/` filenames and rejects nested paths, traversal, wrong extensions and symlinks. Existing user tracks and unrelated media are not targeted; cleanup failures do not mask the primary exception.
 - **Tests:** Added regressions for partial parallel speech and SFX failures and for voice cleanup when episode SFX generation fails. Full CI and exact-head review are required before merge.
+
+
+### 2026-12-22 — Clean partial audio from failed lip-sync episode production
+
+- **Finding:** The lip-sync episode orchestration generated narration/dialogue assets sequentially and then generated SFX and a mixed track without a failure cleanup boundary. A later synthesis, SFX, QC or mixing exception could leave audio files from the failed attempt.
+- **Changes:** Added best-effort cleanup around the lip-sync orchestration using the existing invocation-owned audio URL validation and direct-child MP3 cleanup helper. The original exception is preserved.
+- **Tests:** Added a regression test for narration/dialogue cleanup when the SFX stage fails, while preserving an unrelated user audio file. Exact-head CI is required before merge.
+
+
+- **CI follow-up:** The first exact-head run exposed a test-isolation issue: the lip-sync orchestration resolves the module-level imported SFX function, so the regression test now patches that lookup directly. This keeps the test focused on the intended SFX failure path rather than invoking the real mixer.

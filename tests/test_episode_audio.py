@@ -195,3 +195,52 @@ def test_standard_audio_pipeline_cleans_voice_assets_when_sfx_generation_fails(m
 
     assert not generated.exists()
     assert preserved.read_bytes() == b"keep"
+
+
+def test_lipsync_pipeline_cleans_voice_assets_when_sfx_generation_fails(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import pytest
+
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    preserved = audio_dir / "user-track.mp3"
+    preserved.write_bytes(b"keep")
+
+    monkeypatch.setattr(
+        viseme_assets,
+        "generate_viseme_assets",
+        lambda request: {
+            "assets": [{"viseme": "open", "image_name": "lina-mouth-open.png"}]
+        },
+    )
+
+    async def narrator_aligned(*args, **kwargs):
+        path = audio_dir / "narrator.mp3"
+        path.write_bytes(b"narration")
+        return path, {"aligned_text": "This is the opening narration."}
+
+    async def aligned(request):
+        path = audio_dir / "dialogue.mp3"
+        path.write_bytes(b"dialogue")
+        return {
+            "audio_url": f"/media/audio/{path.name}",
+            "aligned_text": "Hello there!",
+            "cues": [],
+        }
+
+    async def fail_sfx(*args, **kwargs):
+        raise RuntimeError("lipsync sfx generation failed")
+
+    monkeypatch.setattr(episode_audio, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(speech, "synthesize_with_elevenlabs_alignment", narrator_aligned)
+    monkeypatch.setattr(lip_sync, "synthesize_aligned_visemes", aligned)
+    monkeypatch.setattr(sound_effects, "generate_episode_sound_effects", fail_sfx)
+
+    with pytest.raises(RuntimeError, match="lipsync sfx generation failed"):
+        asyncio.run(episode_audio.produce_episode_audio_with_lipsync(
+            _plan(), {"lina": "voice-lina"}, narrator_voice_id="voice-narrator"
+        ))
+
+    assert not (audio_dir / "narrator.mp3").exists()
+    assert not (audio_dir / "dialogue.mp3").exists()
+    assert preserved.read_bytes() == b"keep"

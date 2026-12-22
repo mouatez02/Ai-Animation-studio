@@ -181,3 +181,16 @@ For each subsequent work unit, append:
 
 
 - **CI follow-up:** The first exact-head run exposed a test-isolation issue: the lip-sync orchestration resolves the module-level imported SFX function, so the regression test now patches that lookup directly. This keeps the test focused on the intended SFX failure path rather than invoking the real mixer.
+
+
+### 2026-12-22 — Merge lip-sync partial-audio cleanup and audit architecture drift
+
+- **Goal:** Close PR #98 only after exact-head CI, then compare the architecture document and frontend with the current backend.
+- **Finding:** PR #98's exact head `5e3f9683b4358243b809c2aee570fdde74553502` passed Python CI run `51078827332` and tests run `51078827427`; both test jobs and their lint steps completed successfully. PR #98 was squash-merged and verified closed/merged as `9d2f7b15f047d1df6c9d708cfcc8b597247ff076`.
+- **Architecture audit:** `docs/ARCHITECTURE.md` materially understated the current implementation: it described Piper narration and basic 2D rendering as the current milestone and listed audio mixing, SFX, lip sync and the React workspace as future work. Current routes/services include ComfyUI asset generation, background removal, layered character animation, shot composition/rendering, ElevenLabs narration/dialogue/SFX, aligned lip-sync, episode assembly and QC.
+- **Frontend finding:** `frontend/src/App.tsx` is still a basic prompt/demo render screen. Project, asset and settings navigation are placeholders; it does not expose the full-episode workflow.
+- **Changes:** Prepared a documentation-only reconciliation of `docs/ARCHITECTURE.md`, with implementation status and remaining work separated. Updated this log and `PROJECT_CONTEXT.md` to record the verified merge and audit findings.
+- **Tests:** Documentation-only; no runtime behavior changed. CI for PR #98 validates its code/test changes, not this documentation branch.
+- **Decision:** Architecture reconciliation opened separately for review; not yet merged.
+- **Remaining risks:** The audit is based on the inspected routes, orchestration and README claims; provider availability, real end-to-end output quality, character identity consistency and full-pipeline throughput remain unproven.
+- **Next step:** Review the documentation diff and run exact-head CI, then use the reconciled capability map to prioritize API contract and persistent project/job lifecycle work.

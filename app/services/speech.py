@@ -8,7 +8,7 @@ import httpx
 
 from app.core.config import get_settings
 from app.models.production import EpisodePlan, normalized_shot_durations
-from app.services.media_storage import persist_audio_asset
+from app.services.media_storage import cleanup_generated_audio, persist_audio_asset
 
 
 async def synthesize_with_elevenlabs(
@@ -234,4 +234,17 @@ async def synthesize_episode_dialogue(
             result["provider_alignment"] = alignment
         return result
 
-    return await asyncio.gather(*(render_one(item) for item in dialogue_items))
+    results = await asyncio.gather(
+        *(render_one(item) for item in dialogue_items), return_exceptions=True
+    )
+    failures = [result for result in results if isinstance(result, BaseException)]
+    if failures:
+        generated_paths = [
+            Path(result["audio_url"].removeprefix("/media/audio/"))
+            for result in results
+            if isinstance(result, dict)
+            and result.get("audio_url", "").startswith("/media/audio/")
+        ]
+        cleanup_generated_audio(generated_paths, get_settings().media_dir / "audio")
+        raise failures[0]
+    return results

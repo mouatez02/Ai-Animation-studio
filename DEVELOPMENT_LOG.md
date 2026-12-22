@@ -163,3 +163,11 @@ For each subsequent work unit, append:
 - **Safety:** Cleanup rejects non-matching routes, nested/traversal paths, wrong extensions and symlink entries. It does not remove shot clips, audio, generated assets or unrelated episode outputs; cleanup errors do not replace the quality failure.
 - **Tests:** Added regression coverage for owned artifact deletion and rejection of traversal and symlink targets. CI validation is pending.
 - **Next step:** Review the exact patch and require all checks on the final PR head before merge.
+
+
+### 2026-12-21 — Clean partial audio generated during failed episode synthesis
+
+- **Finding:** Parallel narration/dialogue and SFX tasks used fail-fast gathering. A provider failure could leave successfully published MP3 files from sibling tasks, and later episode-audio failures could leave voice/SFX files generated earlier in the same attempt.
+- **Changes:** Parallel synthesis now collects task outcomes, removes successful sibling outputs on failure, and re-raises the original provider exception. Episode orchestration also cleans returned voice/SFX assets if a later synthesis or mixing/QC stage fails.
+- **Safety:** Cleanup is limited to direct-child MP3 paths under the configured audio directory. URL-based cleanup accepts only `/media/audio/` filenames and rejects nested paths, traversal, wrong extensions and symlinks. Existing user tracks and unrelated media are not targeted; cleanup failures do not mask the primary exception.
+- **Tests:** Added regressions for partial parallel speech and SFX failures and for voice cleanup when episode SFX generation fails. Full CI and exact-head review are required before merge.

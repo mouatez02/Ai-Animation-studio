@@ -99,3 +99,22 @@ def persist_media_assets(directory: Path, assets: dict[str, bytes]) -> dict[str,
             if current.st_dev == device and current.st_ino == inode:
                 destination.unlink(missing_ok=True)
         raise
+
+
+def cleanup_generated_audio(paths, directory: Path) -> None:
+    """Best-effort removal of only direct-child MP3 files under the audio directory."""
+    root = Path(directory).resolve()
+    for raw_path in paths:
+        try:
+            path = Path(raw_path)
+            if path.name != str(path) and not path.is_absolute():
+                continue
+            if path.name in {"", ".", ".."} or path.suffix.lower() != ".mp3":
+                continue
+            candidate = path if path.is_absolute() else root / path
+            if candidate.is_symlink() or candidate.resolve(strict=False).parent != root:
+                continue
+            candidate.unlink(missing_ok=True)
+        except (OSError, RuntimeError, ValueError, TypeError):
+            # Cleanup must never replace the generation/mixing exception.
+            continue

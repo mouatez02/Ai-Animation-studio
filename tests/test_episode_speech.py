@@ -306,3 +306,26 @@ def test_elevenlabs_alignment_adapter_rejects_non_object_response_shapes(
         asyncio.run(
             speech.synthesize_with_elevenlabs_alignment("Hi", voice_id="voice")
         )
+
+
+def test_episode_dialogue_cleans_successful_parallel_outputs_when_one_task_fails(monkeypatch, tmp_path):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    preserved = audio_dir / "existing.mp3"
+    preserved.write_bytes(b"keep")
+
+    async def fake_synthesize(text, *, voice_id, model_id, output_format):
+        if text == "Hi there!":
+            raise RuntimeError("provider failed")
+        path = audio_dir / f"{text.replace(' ', '_').replace('!', '')}.mp3"
+        path.write_bytes(b"generated")
+        return path
+
+    monkeypatch.setattr(speech, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(speech, "synthesize_with_elevenlabs", fake_synthesize)
+
+    with pytest.raises(RuntimeError, match="provider failed"):
+        asyncio.run(speech.synthesize_episode_dialogue(make_plan(), {"a": "voice-a", "b": "voice-b"}))
+
+    assert sorted(path.name for path in audio_dir.iterdir()) == ["existing.mp3"]
+    assert preserved.read_bytes() == b"keep"

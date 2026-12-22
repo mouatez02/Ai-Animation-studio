@@ -1,4 +1,7 @@
 import asyncio
+from types import SimpleNamespace
+
+import pytest
 from pathlib import Path
 
 from app.models.production import EpisodePlan
@@ -134,3 +137,26 @@ def test_episode_sfx_scales_duration_and_fades_with_normalized_shot_duration(mon
     assert result[0]["fade_in_seconds"] == 0.15
     assert result[0]["fade_out_seconds"] == 0.225
     assert result[1]["duration_seconds"] == 2.25
+
+
+def test_episode_sfx_cleans_successful_parallel_outputs_when_one_task_fails(monkeypatch, tmp_path):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    preserved = audio_dir / "user-music.mp3"
+    preserved.write_bytes(b"keep")
+
+    async def fake_generate(description, *, duration_seconds, prompt_influence):
+        if "door" in description:
+            raise RuntimeError("sfx provider failed")
+        path = audio_dir / "generated-sfx.mp3"
+        path.write_bytes(b"generated")
+        return path
+
+    monkeypatch.setattr(sound_effects, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(sound_effects, "generate_sound_effect", fake_generate)
+
+    with pytest.raises(RuntimeError, match="sfx provider failed"):
+        asyncio.run(sound_effects.generate_episode_sound_effects(make_plan()))
+
+    assert sorted(path.name for path in audio_dir.iterdir()) == ["user-music.mp3"]
+    assert preserved.read_bytes() == b"keep"

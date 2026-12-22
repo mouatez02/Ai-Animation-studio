@@ -405,3 +405,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Cleanup is restricted to the expected media render MP4 and captions SRT direct-child paths; traversal-shaped URLs and symlink entries are rejected.
 - Input shot clips, audio files, generated assets and unrelated final outputs are not targeted. Cleanup errors do not mask the original quality-inspection failure.
 - Regression tests cover owned artifact cleanup and traversal/symlink rejection. CI and exact-head review are required before merge.
+
+
+## Partial episode-audio generation cleanup — 2026-12-21
+
+- Parallel dialogue and sound-effect generation now wait for all task outcomes and remove only successful sibling MP3 outputs when any sibling fails, preserving the original exception.
+- Episode orchestration removes generated voice tracks if SFX generation fails, and removes voice/SFX tracks if subsequent track preparation, mixing or post-mix QC fails. The returned mixed output is included in cleanup when available.
+- Cleanup is restricted to direct-child MP3 files under the configured audio directory; unsafe URLs, nested paths, traversal and symlink targets are rejected. Existing user audio and unrelated assets are preserved.
+- Regression tests cover partial parallel speech/SFX failure and a downstream episode SFX failure. CI validation remains pending for the dedicated PR.

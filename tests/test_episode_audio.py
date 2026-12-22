@@ -155,3 +155,43 @@ def test_standard_audio_pipeline_includes_post_synthesis_speech_qc(monkeypatch):
         "duration_seconds": 1.4,
         "aligned_text": "Hello there!",
     }]
+
+
+def test_standard_audio_pipeline_cleans_voice_assets_when_sfx_generation_fails(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import pytest
+
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    generated = audio_dir / "voice.mp3"
+    generated.write_bytes(b"voice")
+    preserved = audio_dir / "user-track.mp3"
+    preserved.write_bytes(b"keep")
+
+    async def synthesize(plan, assignments, **kwargs):
+        return [{
+            "audio_url": "/media/audio/voice.mp3",
+            "track_type": "character_dialogue",
+            "character_id": "lina",
+            "shot_id": "shot-1",
+            "shot_index": 0,
+            "start_hint_seconds": 3.0,
+            "text": "Hello there!",
+            "provider_alignment": {"aligned_text": "Hello there!"},
+        }]
+
+    async def fail_sfx(*args, **kwargs):
+        raise RuntimeError("sfx generation failed")
+
+    monkeypatch.setattr(episode_audio, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(episode_audio, "synthesize_episode_dialogue", synthesize)
+    monkeypatch.setattr(episode_audio, "generate_episode_sound_effects", fail_sfx)
+    monkeypatch.setattr(episode_audio, "inspect_post_synthesis_speech", lambda *args, **kwargs: {"passed": True})
+
+    with pytest.raises(RuntimeError, match="sfx generation failed"):
+        asyncio.run(episode_audio.produce_episode_audio(
+            _plan(), {"lina": "voice-lina"}, narrator_voice_id="voice-narrator"
+        ))
+
+    assert not generated.exists()
+    assert preserved.read_bytes() == b"keep"

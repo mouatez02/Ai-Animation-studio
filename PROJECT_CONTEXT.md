@@ -420,3 +420,5 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Lip-sync episode orchestration now cleans narration, dialogue, SFX and mixed MP3 outputs returned by the current attempt if a later stage raises.
 - Cleanup reuses the strict `/media/audio/` direct-child filename validation and symlink/traversal protections. Cleanup remains best-effort and does not replace the primary exception.
 - Regression coverage verifies cleanup after SFX-stage failure and preservation of unrelated user audio. This does not introduce general media garbage collection.
+
+- **CI follow-up:** The lip-sync SFX-failure regression test patches `episode_audio.generate_episode_sound_effects`, the exact symbol resolved by orchestration, preventing accidental real SFX/mixer execution. Exact-head CI must pass before merge.

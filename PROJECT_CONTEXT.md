@@ -422,3 +422,13 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Regression coverage verifies cleanup after SFX-stage failure and preservation of unrelated user audio. This does not introduce general media garbage collection.
 
 - **CI follow-up:** The lip-sync SFX-failure regression test patches `episode_audio.generate_episode_sound_effects`, the exact symbol resolved by orchestration, preventing accidental real SFX/mixer execution. Exact-head CI must pass before merge.
+
+
+## Verified checkpoint — 2026-12-22
+
+- PR #98 (lip-sync episode partial-audio cleanup) passed exact-head Python CI run `51078827332` and tests run `51078827427`; all jobs/steps succeeded. It was squash-merged as `9d2f7b15f047d1df6c9d708cfcc8b597247ff076`.
+- The full-episode backend path includes planning, plan/audio preflight, ComfyUI asset-pack generation, background removal, visual-asset/composition checks, ElevenLabs narration/dialogue/SFX and aligned lip-sync, shot rendering, FFmpeg episode assembly, SRT output and final render QC.
+- The frontend remains an early prompt/demo rendering UI. Project, asset and settings navigation entries are placeholders; the full-episode production workflow is not exposed there.
+- The previous `docs/ARCHITECTURE.md` was stale and understated implemented capabilities. A separate documentation PR is reconciling it with the inspected API routes and services.
+- Not yet implemented as a complete product capability: persistent project/asset management, professional timeline editing, durable background job lifecycle, robust cross-shot character identity enforcement, and a dedicated model-customization engine.
+- Portrait 1080×1920/60 FPS is a supported output target and selected assembly paths have FFmpeg/FFprobe integration coverage. This is not evidence of sustained full-pipeline real-time 60 FPS throughput or publication-ready visual quality.

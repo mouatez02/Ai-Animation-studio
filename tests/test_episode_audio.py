@@ -240,6 +240,11 @@ def test_lipsync_pipeline_cleans_voice_assets_when_sfx_generation_fails(monkeypa
         "inspect_post_synthesis_speech",
         lambda *args, **kwargs: {"passed": True, "speech_track_count": 2, "issues": []},
     )
+    monkeypatch.setattr(
+        episode_audio,
+        "inspect_audio_track_balance",
+        lambda *args, **kwargs: {"passed": True, "available": True, "issues": []},
+    )
     monkeypatch.setattr(speech, "synthesize_with_elevenlabs_alignment", narrator_aligned)
     monkeypatch.setattr(lip_sync, "synthesize_aligned_visemes", aligned)
     monkeypatch.setattr(sound_effects, "generate_episode_sound_effects", fail_sfx)

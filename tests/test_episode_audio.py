@@ -247,7 +247,7 @@ def test_lipsync_pipeline_cleans_voice_assets_when_sfx_generation_fails(monkeypa
     )
     monkeypatch.setattr(speech, "synthesize_with_elevenlabs_alignment", narrator_aligned)
     monkeypatch.setattr(lip_sync, "synthesize_aligned_visemes", aligned)
-    monkeypatch.setattr(sound_effects, "generate_episode_sound_effects", fail_sfx)
+    monkeypatch.setattr(episode_audio, "generate_episode_sound_effects", fail_sfx)
 
     with pytest.raises(RuntimeError, match="lipsync sfx generation failed"):
         asyncio.run(episode_audio.produce_episode_audio_with_lipsync(

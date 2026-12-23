@@ -449,7 +449,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Aligned speech MP3 publication now uses the atomic audio persistence helper instead of a direct file write.
 - If viseme-run smoothing or cue construction fails after publication, only that invocation's generated MP3 is removed and the original exception is re-raised. Persistent character viseme artwork and unrelated user audio are preserved.
 - Regression coverage forces a cue-smoothing exception after publication and verifies generated-audio cleanup plus preservation of a user MP3.
-- Validation is pending exact-head CI and patch review.
+- Validation checkpoint: GitHub Actions tests run `51329622241` passed on commit `b388640bc1ed1df40470be5b9742fb483692b6da`, including `pytest -ra` and Python lint. Re-run checks after subsequent commits before merge.
 
 
 ## Dialogue synthesis cancellation cleanup — 2026-12-23

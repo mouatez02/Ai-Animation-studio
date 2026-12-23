@@ -79,6 +79,7 @@ async def generate_episode_sound_effects(
         cues = cues[:max_effects]
 
     semaphore = asyncio.Semaphore(3)
+    generated_paths: list[Path] = []
 
     async def render_one(item: dict) -> dict:
         async with semaphore:
@@ -87,19 +88,21 @@ async def generate_episode_sound_effects(
                 duration_seconds=item["duration_seconds"],
                 prompt_influence=prompt_influence,
             )
+            # Register ownership before this worker can reach another await.
+            generated_paths.append(path)
         return {**item, "audio_url": f"/media/audio/{path.name}", "provider": "ElevenLabs", "status": "generated"}
 
-    results = await asyncio.gather(
-        *(render_one(item) for item in cues), return_exceptions=True
-    )
+    try:
+        results = await asyncio.gather(
+            *(render_one(item) for item in cues), return_exceptions=True
+        )
+    except BaseException:
+        # Completed workers may have published files before gather was cancelled.
+        cleanup_generated_audio(generated_paths, get_settings().media_dir / "audio")
+        raise
+
     failures = [result for result in results if isinstance(result, BaseException)]
     if failures:
-        generated_paths = [
-            Path(result["audio_url"].removeprefix("/media/audio/"))
-            for result in results
-            if isinstance(result, dict)
-            and result.get("audio_url", "").startswith("/media/audio/")
-        ]
         cleanup_generated_audio(generated_paths, get_settings().media_dir / "audio")
         raise failures[0]
     return results

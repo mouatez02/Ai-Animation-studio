@@ -374,3 +374,28 @@ def test_render_episode_cleans_burn_in_srt_when_concat_write_fails(tmp_path, mon
     assert list(render_dir.glob(".burn-*.srt")) == []
     assert list(render_dir.glob(".concat-*.txt")) == []
     assert (render_dir / "a.mp4").read_bytes() == b"shot"
+
+
+def test_render_episode_cleans_partial_output_when_ffmpeg_cannot_launch(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    source = render_dir / "a.mp4"
+    source.write_bytes(b"source-shot")
+    monkeypatch.setattr(episode_render, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+
+    def fail_to_launch(command, **kwargs):
+        Path(command[-1]).write_bytes(b"partial-output")
+        raise OSError("FFmpeg executable could not be started")
+
+    monkeypatch.setattr(episode_render.subprocess, "run", fail_to_launch)
+
+    with pytest.raises(OSError, match="could not be started"):
+        episode_render.render_episode(_render_request_for_failure_test())
+
+    assert list(render_dir.glob("episode-*.mp4")) == []
+    assert list(render_dir.glob(".concat-*.txt")) == []
+    assert source.read_bytes() == b"source-shot"

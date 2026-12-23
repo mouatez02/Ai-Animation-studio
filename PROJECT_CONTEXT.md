@@ -436,7 +436,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Downstream episode failure cleanup — 2026-12-23
 
-- Successful lip-sync audio production now returns an internal list of generated voice, SFX and mixed MP3 URLs for rollback by its owning full-episode attempt.
-- If downstream shot rendering, final assembly or final QC fails, full-episode orchestration best-effort removes those generated audio files and any returned partial shot MP4s.
-- Cleanup reuses strict direct-child media path validation and preserves unrelated user files. The original downstream exception remains authoritative.
-- Regression coverage exercises failure after audio generation and verifies cleanup of owned files while preserving unrelated audio. This change is under PR review and is not considered merged or CI-verified until exact-head checks pass.
+- Successful lip-sync audio production returns an internal list of generated voice, SFX and mixed MP3 URLs for rollback by its owning full-episode attempt.
+- If downstream shot rendering, final assembly or final QC fails, full-episode orchestration best-effort removes those generated audio files and any returned partial shot MP4s. PR #100 is merged as `200abe3e3ccc12099992171148702a48947ca710` after exact-head Python CI and FFmpeg-backed test workflow success.
+- The follow-up visual-asset lifecycle audit found partial generated PNGs and background-removal cutouts could remain after asset-generation, cutout, QC, audio or downstream rendering failures.
+- A separate PR is adding invocation-owned PNG cleanup with direct-child path and symlink protections, while preserving successful outputs and unrelated user files. Validation is pending.

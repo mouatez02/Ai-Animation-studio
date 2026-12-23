@@ -392,3 +392,59 @@ def test_final_episode_cleanup_rejects_traversal_and_symlinks(tmp_path):
     assert outside_video.read_bytes() == b"keep"
     assert outside_subtitle.read_bytes() == b"keep"
     assert link.is_symlink()
+
+
+def test_full_episode_cleans_generated_audio_and_partial_shots_after_shot_failure(monkeypatch, tmp_path):
+    plan = _plan()
+    audio_dir = tmp_path / "audio"
+    render_dir = tmp_path / "renders"
+    audio_dir.mkdir()
+    render_dir.mkdir()
+    owned = [audio_dir / name for name in ("voice-owned.mp3", "sfx-owned.mp3", "mix-owned.mp3")]
+    unrelated = audio_dir / "user-track.mp3"
+    partial_shot = render_dir / "shot-partial.mp4"
+    for path in [*owned, unrelated, partial_shot]:
+        path.write_bytes(b"test")
+    monkeypatch.setattr(full_episode, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+
+    async def plan_episode(_self, _episode):
+        return plan
+
+    async def generate_assets(_request):
+        return _assets()
+
+    async def produce_audio(*_args, **_kwargs):
+        return {
+            "audio_url": "/media/audio/mix-owned.mp3",
+            "generated_audio_urls": [
+                "/media/audio/voice-owned.mp3",
+                "/media/audio/sfx-owned.mp3",
+                "/media/audio/mix-owned.mp3",
+            ],
+            "character_lip_sync_cues": {},
+        }
+
+    def render_shots(_request):
+        return SimpleNamespace(
+            rendered_count=0,
+            rendered_shots=[SimpleNamespace(video_url="/media/renders/shot-partial.mp4")],
+            failures=["shot-1 failed"],
+        )
+
+    monkeypatch.setattr(full_episode.EpisodeProductionAgent, "plan", plan_episode)
+    monkeypatch.setattr(full_episode, "inspect_episode_plan_integrity", lambda _plan: {"passed": True, "issues": []})
+    monkeypatch.setattr(full_episode, "inspect_episode_audio_preflight", lambda *_args: {"passed": True, "issues": []})
+    monkeypatch.setattr(full_episode, "inspect_episode_speech_continuity", lambda *_args: {"passed": True, "issues": []})
+    monkeypatch.setattr(full_episode, "generate_episode_asset_pack", generate_assets)
+    monkeypatch.setattr(full_episode, "remove_image_background", lambda _name: {"file_url": "/media/assets/cutout.png"})
+    monkeypatch.setattr(full_episode, "inspect_episode_visual_assets", lambda *_args: {"passed": True, "failures": []})
+    monkeypatch.setattr(full_episode, "inspect_shot_composition", lambda *_args: {"passed": True, "failures": []})
+    monkeypatch.setattr(full_episode, "produce_episode_audio_with_lipsync", produce_audio)
+    monkeypatch.setattr(full_episode, "render_episode_shots", render_shots)
+
+    with pytest.raises(RuntimeError, match="One or more shots could not be rendered"):
+        asyncio.run(full_episode.produce_episode(_request()))
+
+    assert all(not path.exists() for path in owned)
+    assert not partial_shot.exists()
+    assert unrelated.exists()

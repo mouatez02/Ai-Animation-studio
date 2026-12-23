@@ -468,3 +468,13 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Ordinary per-asset failures still produce partial results and do not trigger deletion of successful sibling assets.
 - Regression coverage cancels after one worker completes while another remains pending, verifying removal of the completed image/preview pair and preservation of unrelated user files.
 - Validation is pending exact-head CI and patch review.
+
+
+## ComfyUI cancellation boundary — 2026-12-23
+
+- The image-generation adapter now attempts a ComfyUI queue-delete request for the exact returned `prompt_id` when its local task is cancelled.
+- It never invokes global `/interrupt`, which could stop another task on a shared ComfyUI instance.
+- Queue deletion is best-effort and only removes work that remains pending; it does not promise to stop already-running generation.
+- Cancellation before the submit response returns a `prompt_id` cannot be mapped safely to a specific remote prompt by this adapter.
+- Mocked tests cover queue-delete success/failure, exact prompt targeting, and absence of global interrupt.
+- Exact-head CI remains required before merge.

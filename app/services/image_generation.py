@@ -34,6 +34,15 @@ def _patch_workflow(request: ImageGenerationRequest) -> dict:
     return workflow
 
 
+async def _delete_queued_prompt(client: httpx.AsyncClient, base_url: str, prompt_id: str) -> None:
+    """Remove only this prompt from ComfyUI's pending queue; never interrupt global execution."""
+    response = await client.post(
+        urljoin(base_url, "queue"),
+        json={"delete": [prompt_id]},
+    )
+    response.raise_for_status()
+
+
 async def generate_image(request: ImageGenerationRequest) -> dict:
     base_url = request.server_url.rstrip("/") + "/"
     workflow = _patch_workflow(request)
@@ -74,6 +83,16 @@ async def generate_image(request: ImageGenerationRequest) -> dict:
             view_response.raise_for_status()
             asset = prepare_image_asset(view_response.content, request.asset_id)
             return {"provider": "ComfyUI", "prompt_id": prompt_id, **asset}
+    except asyncio.CancelledError:
+        # ComfyUI's /interrupt endpoint is global and can stop another user's job.
+        # /queue delete targets only this prompt, and only while it is still queued.
+        if "prompt_id" in locals() and prompt_id:
+            try:
+                await asyncio.shield(_delete_queued_prompt(client, base_url, prompt_id))
+            except Exception:
+                # Preserve cancellation; remote execution may already have started.
+                pass
+        raise
     except httpx.ConnectError as exc:
         raise RuntimeError(
             "Cannot connect to ComfyUI. Start ComfyUI and check the configured server URL."

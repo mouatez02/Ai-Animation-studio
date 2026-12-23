@@ -255,3 +255,13 @@ For each subsequent work unit, append:
 - **Safety:** Ordinary per-asset failures continue to support partial-result reporting; successful sibling assets are not deleted for a normal partial generation response. Cleanup is limited to URLs returned by completed workers and the configured assets directory.
 - **Regression:** Cancel after one worker has published its image and preview while another worker remains pending; verify both generated files are removed and an unrelated pre-existing PNG is preserved.
 - **Validation:** Pending exact-head CI and final patch review; do not merge until all required checks pass.
+
+
+### 2026-12-23 — Scope ComfyUI cancellation to the submitted queued prompt
+
+- **Goal:** Avoid leaving a cancellable pending ComfyUI prompt in the server queue when its local generation coroutine is cancelled.
+- **Finding:** The adapter receives a ComfyUI `prompt_id` after submission but previously had no cancellation cleanup. The global `/interrupt` operation is unsafe for a shared server because it can interrupt work unrelated to this request.
+- **Changes:** On task cancellation after a prompt ID is known, issue ComfyUI's queue-delete request with only that ID (`POST /queue`, `{"delete": [prompt_id]}`). Do not call the global interrupt endpoint. Shield the best-effort delete attempt and re-raise the original cancellation even if queue deletion fails.
+- **Limitations:** Queue deletion only removes a prompt that remains pending; it cannot guarantee stopping a prompt already executing. If cancellation occurs while the submit request is in flight and before the response yields a prompt ID, this adapter cannot safely identify the submitted job for deletion. No remote cancellation guarantee is claimed.
+- **Tests:** Added mocked asynchronous cancellation coverage for successful and failed queue-delete requests, asserting that only the exact prompt ID is targeted and global interrupt is never called.
+- **CI:** Pending exact-head CI and review.

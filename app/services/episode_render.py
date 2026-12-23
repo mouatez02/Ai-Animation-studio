@@ -147,10 +147,18 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
         def concat_quote(path: Path) -> str:
             return str(path).replace("\\", "/").replace("'", "'\\''")
 
-        _write_text_file(
-            concat_path,
-            "".join(f"file '{concat_quote(path)}'\n" for path in shot_paths),
-        )
+        try:
+            _write_text_file(
+                concat_path,
+                "".join(f"file '{concat_quote(path)}'\n" for path in shot_paths),
+            )
+        except BaseException:
+            # A preceding burn-in subtitle belongs to this same invocation.
+            try:
+                burn_in_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
         command = [
             ffmpeg, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
             "-i", str(concat_path),

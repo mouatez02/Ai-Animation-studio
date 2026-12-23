@@ -212,3 +212,6 @@ For each subsequent work unit, append:
 - **Safety:** Cleanup accepts only direct-child PNG filenames under the configured assets directory, rejects traversal, foreign URL prefixes and symlink entries, and never replaces the original production exception. Successful episode outputs remain available.
 - **Tests:** Added regression coverage for partial asset-pack failure, visual QC failure after cutout creation, preservation of unrelated user images, traversal rejection and symlink preservation.
 - **Validation:** Pending exact-head CI and patch review; no merge until all required checks pass.
+
+- **Additional regression:** Extended the downstream shot-render failure test to assert cleanup of generated character/location references, previews and cutouts while preserving an unrelated user image.
+- **Validation update:** This test-only follow-up is committed as `26489d7328690f267b7b1c92fc4794f41ed992f1`; exact-head CI remains unavailable/not yet reported.

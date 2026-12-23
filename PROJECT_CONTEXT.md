@@ -436,9 +436,8 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 ## Downstream episode failure cleanup — 2026-12-23
 
-- Successful lip-sync audio production returns an internal list of generated voice, SFX and mixed MP3 URLs for rollback by its owning full-episode attempt.
-- If downstream shot rendering, final assembly or final QC fails, full-episode orchestration best-effort removes those generated audio files and any returned partial shot MP4s. PR #100 is merged as `200abe3e3ccc12099992171148702a48947ca710` after exact-head Python CI and FFmpeg-backed test workflow success.
-- The follow-up visual-asset lifecycle audit found partial generated PNGs and background-removal cutouts could remain after asset-generation, cutout, QC, audio or downstream rendering failures.
-- A separate PR is adding invocation-owned PNG cleanup with direct-child path and symlink protections, while preserving successful outputs and unrelated user files. Validation is pending.
-
-- **Additional regression coverage:** The downstream shot-render failure test now verifies removal of generated character/location reference PNGs, previews and cutouts, while preserving an unrelated user image. Test-only follow-up commit: `26489d7328690f267b7b1c92fc4794f41ed992f1`; exact-head CI is still pending.
+- Successful lip-sync audio production returns an internal list of generated voice, SFX and mixed MP3 URLs for rollback by its owning full-episode attempt. If downstream shot rendering, final assembly or final QC fails, full-episode orchestration best-effort removes those generated audio files and returned partial shot MP4s. PR #100 is merged as `200abe3e3ccc12099992171148702a48947ca710`.
+- PR #101 adds invocation-owned PNG cleanup across partial asset-pack generation, cutout creation, visual/composition QC, audio production and downstream rendering. Cleanup is restricted to direct-child PNG files under the configured assets directory, rejects traversal, foreign URL prefixes and symlink entries, and preserves unrelated user images and successful outputs.
+- PR #101 was squash-merged as `b028881a06942c3b714884e898e9ea69d1d7209e`. Exact-head tests run `51309232728` passed; post-merge tests run `51309460783` and Python CI run `51309461075` both completed successfully.
+- Regression coverage includes partial asset-pack failure, visual QC failure after cutout creation, downstream shot-render failure, traversal rejection and symlink preservation. The test-only follow-up commit `26489d7328690f267b7b1c92fc4794f41ed992f1` is included in the merged PR head.
+- This is failure-path cleanup, not a general media-retention or garbage-collection system.

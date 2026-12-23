@@ -205,6 +205,7 @@ async def synthesize_episode_dialogue(
         raise ValueError("The episode plan contains no narration or dialogue lines.")
 
     semaphore = asyncio.Semaphore(3)
+    generated_paths: list[Path] = []
 
     async def render_one(item: dict) -> dict:
         async with semaphore:
@@ -223,6 +224,9 @@ async def synthesize_episode_dialogue(
                     output_format=output_format,
                 )
                 alignment = None
+            # Register ownership immediately after synthesis returns, before
+            # another await can deliver cancellation to this task.
+            generated_paths.append(path)
         result = {
             **item,
             "audio_url": f"/media/audio/{path.name}",
@@ -234,17 +238,18 @@ async def synthesize_episode_dialogue(
             result["provider_alignment"] = alignment
         return result
 
-    results = await asyncio.gather(
-        *(render_one(item) for item in dialogue_items), return_exceptions=True
-    )
+    try:
+        results = await asyncio.gather(
+            *(render_one(item) for item in dialogue_items), return_exceptions=True
+        )
+    except BaseException:
+        # gather cancellation propagates to unfinished children, but completed
+        # children may already have published files whose results are discarded.
+        cleanup_generated_audio(generated_paths, get_settings().media_dir / "audio")
+        raise
+
     failures = [result for result in results if isinstance(result, BaseException)]
     if failures:
-        generated_paths = [
-            Path(result["audio_url"].removeprefix("/media/audio/"))
-            for result in results
-            if isinstance(result, dict)
-            and result.get("audio_url", "").startswith("/media/audio/")
-        ]
         cleanup_generated_audio(generated_paths, get_settings().media_dir / "audio")
         raise failures[0]
     return results

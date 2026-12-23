@@ -203,3 +203,12 @@ For each subsequent work unit, append:
 - **Safety:** Cleanup is best-effort, restricted to generated audio URLs under `/media/audio/` and invocation-returned shot URLs under `/media/renders/`; unrelated user audio and render outputs are preserved. The original downstream exception is re-raised.
 - **Tests:** Added regression coverage for a shot-render failure after successful audio generation, including voice/SFX/mix cleanup, partial-shot cleanup and preservation of an unrelated user track.
 - **Validation:** Pending exact-head CI and patch review; no merge until all required checks pass.
+
+
+### 2026-12-23 — Roll back visual assets after failed episode production
+
+- **Finding:** Full-episode orchestration retained successfully generated character/location PNGs when another asset failed, and retained generated references/cutouts when cutout creation, visual/composition QC, audio production or downstream rendering failed.
+- **Changes:** Added best-effort cleanup for invocation-returned /media/assets/ PNG URLs. The orchestrator tracks generated reference/preview URLs and each cutout/preview URL returned by background removal, then removes those owned files on failure across the remaining episode pipeline.
+- **Safety:** Cleanup accepts only direct-child PNG filenames under the configured assets directory, rejects traversal, foreign URL prefixes and symlink entries, and never replaces the original production exception. Successful episode outputs remain available.
+- **Tests:** Added regression coverage for partial asset-pack failure, visual QC failure after cutout creation, preservation of unrelated user images, traversal rejection and symlink preservation.
+- **Validation:** Pending exact-head CI and patch review; no merge until all required checks pass.

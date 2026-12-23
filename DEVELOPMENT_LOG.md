@@ -291,3 +291,11 @@ For each subsequent work unit, append:
 - **Changes:** Added an `OSError` cleanup branch that removes only this invocation's unique final output path, then re-raises the original launch error. Temporary concat/subtitle cleanup remains in the existing `finally`.
 - **Regression:** Simulate a failed FFmpeg launch after a partial output appears; assert the partial output and temporary concat manifest are removed while the source shot remains unchanged.
 - **Validation:** Pending exact-head CI and patch review.
+
+
+### 2026-12-23 — Clean completed SFX files when a batch is cancelled
+
+- **Finding:** SFX batch generation cleaned completed files when a worker failed, but parent-task cancellation could discard `gather` results after one or more workers had already published audio files.
+- **Changes:** Track each generated SFX path immediately after the worker returns from synthesis. On cancellation or another batch-level exception, clean only the paths registered by this invocation and re-raise the original exception.
+- **Regression:** Cancel a two-cue batch after the first cue has completed while the second remains pending; verify the completed generated file is removed and an unrelated user audio file remains.
+- **Validation:** Pending exact-head CI and patch review.

@@ -274,3 +274,12 @@ For each subsequent work unit, append:
 - Safety: The helper does not touch shot inputs, audio inputs, completed outputs, or unrelated files. Existing FFmpeg timeout/failure cleanup remains unchanged.
 - Regression: Simulate a partial write followed by an I/O error and verify the partial generated file is removed.
 - Validation: Pending exact-head CI and patch review.
+
+
+### 2026-12-23 — Clean prior temporary subtitle if concat-manifest write fails
+
+- **Finding:** PR #107 safely removed a partially written concat manifest, but a preceding burn-in SRT from the same render attempt could remain if concat-manifest creation then failed.
+- **Changes:** The concat-manifest write now removes the already-created invocation-owned burn-in SRT on any write failure, preserving the original exception.
+- **Safety:** Cleanup is limited to the unique burn-in path and does not touch shot inputs or unrelated captions.
+- **Regression:** Simulate a partial concat-manifest write after burn-in SRT creation; verify both temporary files are absent and the source shot remains intact.
+- **Validation:** Pending exact-head CI and final patch review.

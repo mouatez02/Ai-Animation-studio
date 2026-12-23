@@ -246,3 +246,12 @@ For each subsequent work unit, append:
 - **Safety:** Cleanup continues to use the restricted direct-child MP3 helper; unrelated user audio is not included in the registry.
 - **Regression:** A deterministic async test waits until one worker has published its MP3, cancels the parent while another worker is pending, and verifies the completed MP3 is removed while a pre-existing user MP3 remains.
 - **Validation:** Pending exact-head CI and final patch review; do not merge until all required checks pass.
+
+
+### 2026-12-23 — Clean completed episode image assets on cancellation
+
+- **Finding:** Parallel episode asset generation used `asyncio.gather` with partial-result handling. If the parent coroutine was cancelled, completed worker results were discarded before the orchestration could collect their image and preview URLs, leaving attempt-owned PNGs behind.
+- **Changes:** Each worker now registers its returned image and preview URLs immediately after generation. A propagated cancellation or other parent-level base exception cleans those registered URLs through the existing restricted direct-child PNG cleanup helper, then re-raises the original exception.
+- **Safety:** Ordinary per-asset failures continue to support partial-result reporting; successful sibling assets are not deleted for a normal partial generation response. Cleanup is limited to URLs returned by completed workers and the configured assets directory.
+- **Regression:** Cancel after one worker has published its image and preview while another worker remains pending; verify both generated files are removed and an unrelated pre-existing PNG is preserved.
+- **Validation:** Pending exact-head CI and final patch review; do not merge until all required checks pass.

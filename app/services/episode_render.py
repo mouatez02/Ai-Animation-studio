@@ -47,7 +47,7 @@ def _write_srt(request: EpisodeRenderRequest, path: Path) -> None:
             caption = " ".join(cue.text.replace("\r", " ").replace("\n", " ").split())
             blocks.append(f"{index}\n{_srt_time(start)} --> {_srt_time(end)}\n{caption}")
             index += 1
-    path.write_text("\n\n".join(blocks) + ("\n" if blocks else ""), encoding="utf-8")
+    _write_text_file(path, "\n\n".join(blocks) + ("\n" if blocks else ""))
 
 
 def _caption_filter(width: int, height: int, subtitle_filename: str) -> str:
@@ -147,9 +147,9 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
         def concat_quote(path: Path) -> str:
             return str(path).replace("\\", "/").replace("'", "'\\''")
 
-        concat_path.write_text(
+        _write_text_file(
+            concat_path,
             "".join(f"file '{concat_quote(path)}'\n" for path in shot_paths),
-            encoding="utf-8",
         )
         command = [
             ffmpeg, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",

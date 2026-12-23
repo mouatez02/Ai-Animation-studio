@@ -440,3 +440,5 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - If downstream shot rendering, final assembly or final QC fails, full-episode orchestration best-effort removes those generated audio files and any returned partial shot MP4s. PR #100 is merged as `200abe3e3ccc12099992171148702a48947ca710` after exact-head Python CI and FFmpeg-backed test workflow success.
 - The follow-up visual-asset lifecycle audit found partial generated PNGs and background-removal cutouts could remain after asset-generation, cutout, QC, audio or downstream rendering failures.
 - A separate PR is adding invocation-owned PNG cleanup with direct-child path and symlink protections, while preserving successful outputs and unrelated user files. Validation is pending.
+
+- **Additional regression coverage:** The downstream shot-render failure test now verifies removal of generated character/location reference PNGs, previews and cutouts, while preserving an unrelated user image. Test-only follow-up commit: `26489d7328690f267b7b1c92fc4794f41ed992f1`; exact-head CI is still pending.

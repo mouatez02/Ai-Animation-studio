@@ -19,7 +19,7 @@ from app.services.shot_composition_qc import inspect_shot_composition
 from app.services.plan_integrity_qc import inspect_episode_plan_integrity
 from app.services.audio_preflight_qc import inspect_episode_audio_preflight
 from app.services.speech_continuity_qc import inspect_episode_speech_continuity
-from app.services.media_storage import cleanup_generated_audio
+from app.services.media_storage import cleanup_generated_audio, cleanup_generated_images
 
 
 def _cleanup_rendered_shots(rendered_shots, render_dir: Path) -> None:
@@ -116,33 +116,47 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         include_locations=True,
     ))
 
-    if assets.failures:
-        raise RuntimeError("Visual asset generation was incomplete: " + "; ".join(assets.failures[:8]))
+    visual_urls = [
+        url
+        for asset in assets.generated_assets
+        for url in (asset.file_url, asset.preview_url)
+    ]
+    cutout_urls = []
+    try:
+        if assets.failures:
+            raise RuntimeError("Visual asset generation was incomplete: " + "; ".join(assets.failures[:8]))
 
-    cutouts = {}
-    for asset in assets.generated_assets:
-        if asset.kind != "character":
-            continue
-        source_name = asset.file_url.rsplit("/", 1)[-1]
-        cutout = remove_image_background(source_name)
-        cutouts[asset.asset_id] = cutout["file_url"].rsplit("/", 1)[-1]
+        cutouts = {}
+        for asset in assets.generated_assets:
+            if asset.kind != "character":
+                continue
+            source_name = asset.file_url.rsplit("/", 1)[-1]
+            cutout = remove_image_background(source_name)
+            cutout_urls.extend(
+                url for url in (cutout.get("file_url"), cutout.get("preview_url"))
+                if isinstance(url, str)
+            )
+            cutouts[asset.asset_id] = cutout["file_url"].rsplit("/", 1)[-1]
 
-    visual_qc = inspect_episode_visual_assets(plan, assets, cutouts)
-    if not visual_qc["passed"]:
-        raise RuntimeError("Pre-render visual asset QC failed: " + "; ".join(visual_qc["failures"][:8]))
-    composition_qc = inspect_shot_composition(plan, cutouts, request.width, request.height)
-    if not composition_qc["passed"]:
-        raise RuntimeError("Pre-render composition QC failed: " + "; ".join(composition_qc["failures"][:8]))
+        visual_qc = inspect_episode_visual_assets(plan, assets, cutouts)
+        if not visual_qc["passed"]:
+            raise RuntimeError("Pre-render visual asset QC failed: " + "; ".join(visual_qc["failures"][:8]))
+        composition_qc = inspect_shot_composition(plan, cutouts, request.width, request.height)
+        if not composition_qc["passed"]:
+            raise RuntimeError("Pre-render composition QC failed: " + "; ".join(composition_qc["failures"][:8]))
 
-    audio = await produce_episode_audio_with_lipsync(
-        plan,
-        request.voice_assignments,
-        narrator_voice_id=request.narrator_voice_id,
-        mouth_positions=request.mouth_positions,
-        max_effects=request.max_effects,
-        prompt_influence=request.prompt_influence,
-        normalize=True,
-    )
+        audio = await produce_episode_audio_with_lipsync(
+            plan,
+            request.voice_assignments,
+            narrator_voice_id=request.narrator_voice_id,
+            mouth_positions=request.mouth_positions,
+            max_effects=request.max_effects,
+            prompt_influence=request.prompt_influence,
+            normalize=True,
+        )
+    except BaseException:
+        cleanup_generated_images(visual_urls + cutout_urls, get_settings().media_dir / "assets")
+        raise
 
     shot_result = None
     try:
@@ -204,6 +218,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
                 shot_result.rendered_shots,
                 get_settings().media_dir / "renders",
             )
+        cleanup_generated_images(visual_urls + cutout_urls, get_settings().media_dir / "assets")
         cleanup_generated_audio(
             [
                 url.removeprefix("/media/audio/")

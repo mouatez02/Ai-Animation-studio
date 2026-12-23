@@ -118,3 +118,28 @@ def cleanup_generated_audio(paths, directory: Path) -> None:
         except (OSError, RuntimeError, ValueError, TypeError):
             # Cleanup must never replace the generation/mixing exception.
             continue
+
+
+def cleanup_generated_images(urls, directory: Path) -> None:
+    """Best-effort removal of invocation-owned direct-child PNG assets."""
+    root = Path(directory).resolve()
+    for url in urls:
+        try:
+            if not isinstance(url, str) or not url.startswith("/media/assets/"):
+                continue
+            filename = url.removeprefix("/media/assets/")
+            if (
+                not filename
+                or filename in {".", ".."}
+                or "/" in filename
+                or "\\" in filename
+                or Path(filename).name != filename
+                or Path(filename).suffix.lower() != ".png"
+            ):
+                continue
+            candidate = root / filename
+            if candidate.is_symlink() or candidate.resolve(strict=False).parent != root:
+                continue
+            candidate.unlink(missing_ok=True)
+        except (OSError, RuntimeError, ValueError, TypeError):
+            continue

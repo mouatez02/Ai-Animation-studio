@@ -6,6 +6,7 @@ import subprocess
 
 from app.core.config import get_settings
 from app.models.lip_sync import LipSyncRequest
+from app.services.media_storage import cleanup_generated_audio, persist_audio_asset
 
 
 def analyze_lip_sync(request: LipSyncRequest) -> dict:
@@ -182,8 +183,6 @@ def _viseme_for_character(character: str) -> str:
 async def synthesize_aligned_visemes(request):
     """Use ElevenLabs character alignment to time approximate viseme artwork."""
     import base64
-    import uuid
-
     import httpx
 
     cfg = get_settings()
@@ -233,44 +232,45 @@ async def synthesize_aligned_visemes(request):
         raise RuntimeError(f"ElevenLabs returned invalid character alignment: {exc}") from exc
 
     audio_dir = cfg.media_dir / "audio"
-    audio_dir.mkdir(parents=True, exist_ok=True)
-    audio_name = f"aligned-{uuid.uuid4().hex[:12]}.mp3"
-    (audio_dir / audio_name).write_bytes(audio_bytes)
+    audio_path = persist_audio_asset(audio_dir, "aligned", audio_bytes)
+    try:
+        # Collapse character-level alignment into contiguous viseme runs.
+        runs = []
+        current_viseme = None
+        current_start = None
+        current_end = None
+        for char, start, end in aligned_characters:
+            viseme = _viseme_for_character(char)
+            if current_viseme is None:
+                current_viseme, current_start, current_end = viseme, start, end
+            elif viseme == current_viseme and start <= current_end + 0.08:
+                current_end = max(current_end, end)
+            else:
+                if current_end > current_start:
+                    runs.append((current_viseme, current_start, current_end))
+                current_viseme, current_start, current_end = viseme, start, end
+        if current_viseme is not None and current_end > current_start:
+            runs.append((current_viseme, current_start, current_end))
 
-    # Collapse character-level alignment into contiguous viseme runs.
-    runs = []
-    current_viseme = None
-    current_start = None
-    current_end = None
-    for char, start, end in aligned_characters:
-        viseme = _viseme_for_character(char)
-        if current_viseme is None:
-            current_viseme, current_start, current_end = viseme, start, end
-        elif viseme == current_viseme and start <= current_end + 0.08:
-            current_end = max(current_end, end)
-        else:
-            if current_end > current_start:
-                runs.append((current_viseme, current_start, current_end))
-            current_viseme, current_start, current_end = viseme, start, end
-    if current_viseme is not None and current_end > current_start:
-        runs.append((current_viseme, current_start, current_end))
-
-    runs = _merge_short_viseme_runs(runs, request.min_viseme_duration_ms / 1000)
-    cues = [{
-        "kind": "mouth",
-        "image_name": request.viseme_images[viseme],
-        "start_time": round(request.start_offset_seconds + start, 3),
-        "end_time": round(request.start_offset_seconds + end, 3),
-        "x": request.x, "y": request.y, "z_index": request.z_index,
-    } for viseme, start, end in runs]
-    return {
-        "audio_url": f"/media/audio/{audio_name}",
-        "duration_seconds": round(duration, 3),
-        "cue_count": len(cues),
-        "alignment_character_count": len(aligned_characters),
-        "alignment_duration_seconds": round(duration, 3),
-        "aligned_text": "".join(character for character, _, _ in aligned_characters),
-        "cues": cues,
-        "method": "ElevenLabs character timestamps mapped to six approximate viseme groups",
-        "note": "Character timing comes from the speech provider; viseme shape is approximated from written letters, not phonetic transcription. For best results, provide carefully aligned transparent artwork for each viseme.",
-    }
+        runs = _merge_short_viseme_runs(runs, request.min_viseme_duration_ms / 1000)
+        cues = [{
+            "kind": "mouth",
+            "image_name": request.viseme_images[viseme],
+            "start_time": round(request.start_offset_seconds + start, 3),
+            "end_time": round(request.start_offset_seconds + end, 3),
+            "x": request.x, "y": request.y, "z_index": request.z_index,
+        } for viseme, start, end in runs]
+        return {
+            "audio_url": f"/media/audio/{audio_path.name}",
+            "duration_seconds": round(duration, 3),
+            "cue_count": len(cues),
+            "alignment_character_count": len(aligned_characters),
+            "alignment_duration_seconds": round(duration, 3),
+            "aligned_text": "".join(character for character, _, _ in aligned_characters),
+            "cues": cues,
+            "method": "ElevenLabs character timestamps mapped to six approximate viseme groups",
+            "note": "Character timing comes from the speech provider; viseme shape is approximated from written letters, not phonetic transcription. For best results, provide carefully aligned transparent artwork for each viseme.",
+        }
+    except BaseException:
+        cleanup_generated_audio([audio_path.name], audio_dir)
+        raise

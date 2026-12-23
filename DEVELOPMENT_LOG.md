@@ -227,3 +227,13 @@ For each subsequent work unit, append:
 - **Regression coverage:** Partial asset-pack failure, visual QC failure after cutout creation, downstream shot-render failure, traversal-shaped URLs and symlink preservation.
 - **Decision:** Verified merged; stale pending-validation statements in `PROJECT_CONTEXT.md` are superseded by this checkpoint.
 - **Remaining boundary:** This does not implement general media retention/garbage collection or prove full end-to-end production quality/performance.
+
+
+
+### 2026-12-23 — Roll back aligned-viseme audio when cue construction fails
+
+- **Finding:** Aligned speech audio was written directly to a final MP3 path before viseme-run smoothing and cue construction. An exception after the write but before return left an invocation-owned file whose URL had never reached the caller.
+- **Changes:** Publish aligned speech through the existing atomic audio persistence helper, then guard all post-publication cue construction. If cue construction raises or the task is cancelled, remove only the exact generated MP3 filename through the existing restricted audio cleanup helper and re-raise the original exception.
+- **Safety:** The generated filename is unique and the cleanup helper rejects paths outside the audio directory and symlink targets. Persistent viseme artwork is not touched.
+- **Regression:** Simulate a failure during cue smoothing after the MP3 has been published; assert that the generated file is removed and an unrelated user MP3 remains unchanged.
+- **Validation:** Pending exact-head CI and final patch review; do not merge until all required checks pass.

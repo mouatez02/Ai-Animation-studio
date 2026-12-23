@@ -441,3 +441,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - PR #101 was squash-merged as `b028881a06942c3b714884e898e9ea69d1d7209e`. Exact-head tests run `51309232728` passed; post-merge tests run `51309460783` and Python CI run `51309461075` both completed successfully.
 - Regression coverage includes partial asset-pack failure, visual QC failure after cutout creation, downstream shot-render failure, traversal rejection and symlink preservation. The test-only follow-up commit `26489d7328690f267b7b1c92fc4794f41ed992f1` is included in the merged PR head.
 - This is failure-path cleanup, not a general media-retention or garbage-collection system.
+
+
+
+## Aligned-viseme audio rollback — 2026-12-23
+
+- Aligned speech MP3 publication now uses the atomic audio persistence helper instead of a direct file write.
+- If viseme-run smoothing or cue construction fails after publication, only that invocation's generated MP3 is removed and the original exception is re-raised. Persistent character viseme artwork and unrelated user audio are preserved.
+- Regression coverage forces a cue-smoothing exception after publication and verifies generated-audio cleanup plus preservation of a user MP3.
+- Validation is pending exact-head CI and patch review.

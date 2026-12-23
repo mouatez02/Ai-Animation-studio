@@ -332,3 +332,45 @@ def test_generated_text_write_removes_partial_file_when_write_fails(tmp_path, mo
         episode_render._write_text_file(target, "complete content")
 
     assert not target.exists()
+
+
+def test_render_episode_cleans_burn_in_srt_when_concat_write_fails(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    (render_dir / "a.mp4").write_bytes(b"shot")
+    monkeypatch.setattr(episode_render, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+
+    original_write_text = Path.write_text
+
+    def partial_concat_then_fail(path, content, *args, **kwargs):
+        if path.name.startswith(".concat-"):
+            original_write_text(path, "partial manifest", *args, **kwargs)
+            raise OSError("concat manifest storage failed")
+        return original_write_text(path, content, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", partial_concat_then_fail)
+    request = EpisodeRenderRequest(
+        title="Captioned",
+        burn_captions=True,
+        shots=[{
+            "shot_id": "one",
+            "video_url": "/media/renders/a.mp4",
+            "duration_seconds": 2,
+            "captions": [{
+                "text": "Hello",
+                "start_hint_seconds": 0,
+                "end_hint_seconds": 1,
+            }],
+        }],
+    )
+
+    with pytest.raises(OSError, match="concat manifest storage failed"):
+        episode_render.render_episode(request)
+
+    assert list(render_dir.glob(".burn-*.srt")) == []
+    assert list(render_dir.glob(".concat-*.txt")) == []
+    assert (render_dir / "a.mp4").read_bytes() == b"shot"

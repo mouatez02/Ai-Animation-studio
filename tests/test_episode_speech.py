@@ -329,3 +329,44 @@ def test_episode_dialogue_cleans_successful_parallel_outputs_when_one_task_fails
 
     assert sorted(path.name for path in audio_dir.iterdir()) == ["existing.mp3"]
     assert preserved.read_bytes() == b"keep"
+
+
+
+def test_episode_dialogue_cancellation_cleans_completed_outputs_and_preserves_user_audio(
+    monkeypatch, tmp_path
+):
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    preserved = audio_dir / "existing.mp3"
+    preserved.write_bytes(b"keep")
+    generated = audio_dir / "completed-line.mp3"
+    completed = asyncio.Event()
+    never_finish = asyncio.Event()
+
+    async def fake_synthesize(text, *, voice_id, model_id, output_format):
+        if text == "Hello!":
+            generated.write_bytes(b"generated")
+            completed.set()
+            return generated
+        await never_finish.wait()
+        raise AssertionError("cancelled synthesis must not complete")
+
+    monkeypatch.setattr(speech, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(speech, "synthesize_with_elevenlabs", fake_synthesize)
+
+    async def run_and_cancel():
+        task = asyncio.create_task(
+            speech.synthesize_episode_dialogue(
+                make_plan(), {"a": "voice-a", "b": "voice-b"}
+            )
+        )
+        await asyncio.wait_for(completed.wait(), timeout=1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run_and_cancel())
+
+    assert not generated.exists()
+    assert preserved.read_bytes() == b"keep"
+    assert sorted(path.name for path in audio_dir.iterdir()) == ["existing.mp3"]

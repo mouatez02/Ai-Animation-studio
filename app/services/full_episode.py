@@ -19,6 +19,7 @@ from app.services.shot_composition_qc import inspect_shot_composition
 from app.services.plan_integrity_qc import inspect_episode_plan_integrity
 from app.services.audio_preflight_qc import inspect_episode_audio_preflight
 from app.services.speech_continuity_qc import inspect_episode_speech_continuity
+from app.services.media_storage import cleanup_generated_audio
 
 
 def _cleanup_rendered_shots(rendered_shots, render_dir: Path) -> None:
@@ -143,59 +144,74 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
         normalize=True,
     )
 
-    shot_result = render_episode_shots(EpisodeShotRenderRequest(
-        plan=plan,
-        assets=assets,
-        character_cutouts=cutouts,
-        character_lip_sync_cues=audio["character_lip_sync_cues"],
-        character_face_positions=request.mouth_positions,
-        fps=request.fps,
-        width=request.width,
-        height=request.height,
-    ))
-    if shot_result.failures or shot_result.rendered_count != len(plan.shots):
-        _cleanup_rendered_shots(
-            shot_result.rendered_shots,
-            get_settings().media_dir / "renders",
-        )
-        if shot_result.failures:
-            raise RuntimeError("One or more shots could not be rendered: " + "; ".join(shot_result.failures[:8]))
-        raise RuntimeError(
-            f"Only {shot_result.rendered_count} of {len(plan.shots)} shots were rendered; final assembly stopped."
-        )
-
-    shot_inputs = []
-    rendered_by_id = {item.shot_id: item for item in shot_result.rendered_shots}
-    for shot in plan.shots:
-        rendered = rendered_by_id[shot.id]
-        shot_inputs.append(ShotRenderInput(
-            shot_id=shot.id,
-            video_url=rendered.video_url,
-            duration_seconds=rendered.duration_seconds,
-            captions=shot.captions,
-        ))
-    final = render_episode(EpisodeRenderRequest(
-        title=plan.title,
-        shots=shot_inputs,
-        fps=request.fps,
-        width=request.width,
-        height=request.height,
-        audio_url=audio["audio_url"],
-    ))
+    shot_result = None
     try:
-        quality = inspect_render(RenderQualityRequest(
-            video_url=final["video_url"],
-            subtitle_url=final["subtitle_url"],
-            expected_duration_seconds=final["duration_seconds"],
-            expected_width=request.width,
-            expected_height=request.height,
-            expected_fps=request.fps,
+        shot_result = render_episode_shots(EpisodeShotRenderRequest(
+            plan=plan,
+            assets=assets,
+            character_cutouts=cutouts,
+            character_lip_sync_cues=audio["character_lip_sync_cues"],
+            character_face_positions=request.mouth_positions,
+            fps=request.fps,
+            width=request.width,
+            height=request.height,
         ))
-        if not quality["passed"]:
-            failed = "; ".join(f"{item['name']}: {item['details']}" for item in quality["checks"] if not item["passed"])
-            raise RuntimeError("Final episode quality check failed: " + failed)
-    except Exception:
-        _cleanup_final_episode_outputs(final, get_settings().media_dir)
+        if shot_result.failures or shot_result.rendered_count != len(plan.shots):
+            if shot_result.failures:
+                raise RuntimeError("One or more shots could not be rendered: " + "; ".join(shot_result.failures[:8]))
+            raise RuntimeError(
+                f"Only {shot_result.rendered_count} of {len(plan.shots)} shots were rendered; final assembly stopped."
+            )
+    
+        shot_inputs = []
+        rendered_by_id = {item.shot_id: item for item in shot_result.rendered_shots}
+        for shot in plan.shots:
+            rendered = rendered_by_id[shot.id]
+            shot_inputs.append(ShotRenderInput(
+                shot_id=shot.id,
+                video_url=rendered.video_url,
+                duration_seconds=rendered.duration_seconds,
+                captions=shot.captions,
+            ))
+        final = render_episode(EpisodeRenderRequest(
+            title=plan.title,
+            shots=shot_inputs,
+            fps=request.fps,
+            width=request.width,
+            height=request.height,
+            audio_url=audio["audio_url"],
+        ))
+        try:
+            quality = inspect_render(RenderQualityRequest(
+                video_url=final["video_url"],
+                subtitle_url=final["subtitle_url"],
+                expected_duration_seconds=final["duration_seconds"],
+                expected_width=request.width,
+                expected_height=request.height,
+                expected_fps=request.fps,
+            ))
+            if not quality["passed"]:
+                failed = "; ".join(f"{item['name']}: {item['details']}" for item in quality["checks"] if not item["passed"])
+                raise RuntimeError("Final episode quality check failed: " + failed)
+        except Exception:
+            _cleanup_final_episode_outputs(final, get_settings().media_dir)
+            raise
+    
+    
+    except BaseException:
+        if shot_result is not None:
+            _cleanup_rendered_shots(
+                shot_result.rendered_shots,
+                get_settings().media_dir / "renders",
+            )
+        cleanup_generated_audio(
+            [
+                url.removeprefix("/media/audio/")
+                for url in audio.get("generated_audio_urls", [])
+                if isinstance(url, str) and url.startswith("/media/audio/")
+            ],
+            get_settings().media_dir / "audio",
+        )
         raise
 
     return {

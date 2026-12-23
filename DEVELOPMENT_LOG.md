@@ -237,3 +237,12 @@ For each subsequent work unit, append:
 - **Safety:** The generated filename is unique and the cleanup helper rejects paths outside the audio directory and symlink targets. Persistent viseme artwork is not touched.
 - **Regression:** Simulate a failure during cue smoothing after the MP3 has been published; assert that the generated file is removed and an unrelated user MP3 remains unchanged.
 - **Validation:** Pending exact-head CI and final patch review; do not merge until all required checks pass.
+
+
+### 2026-12-23 — Clean completed dialogue outputs on cancellation
+
+- **Finding:** Parallel dialogue synthesis recovered generated paths from completed task results only. If the parent coroutine was cancelled, gather raised CancelledError and discarded those results, leaving MP3 files from tasks that had already completed.
+- **Changes:** Each worker now registers its generated Path immediately after synthesis returns. The gather operation is guarded so cancellation and other propagated base exceptions clean invocation-owned paths before re-raising. Ordinary child failures use the same ownership registry.
+- **Safety:** Cleanup continues to use the restricted direct-child MP3 helper; unrelated user audio is not included in the registry.
+- **Regression:** A deterministic async test waits until one worker has published its MP3, cancels the parent while another worker is pending, and verifies the completed MP3 is removed while a pre-existing user MP3 remains.
+- **Validation:** Pending exact-head CI and final patch review; do not merge until all required checks pass.

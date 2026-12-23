@@ -292,6 +292,10 @@ async def produce_episode_audio_with_lipsync(
             "track_count": len(mix_tracks),
             "character_lip_sync_cues": cues_by_character,
             "post_synthesis_speech_check": speech_continuity,
+            # Internal ownership manifest for downstream full-episode rollback.
+            "generated_audio_urls": [
+                item["audio_url"] for item in [*voice_tracks, *sfx_tracks]
+            ] + ([mixed["audio_url"]] if isinstance(mixed, dict) and mixed.get("audio_url") else []),
         }
 
     except BaseException:

@@ -187,6 +187,10 @@ def test_aligned_viseme_audio_is_removed_when_cue_generation_fails(monkeypatch, 
 
     audio_dir = tmp_path / "audio"
     audio_dir.mkdir()
+    asset_dir = tmp_path / "assets"
+    asset_dir.mkdir()
+    for name in ("rest", "open", "wide", "round", "closed", "teeth"):
+        (asset_dir / f"{name}.png").write_bytes(b"viseme")
     unrelated = audio_dir / "user-track.mp3"
     unrelated.write_bytes(b"user-audio")
 

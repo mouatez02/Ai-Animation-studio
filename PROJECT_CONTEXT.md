@@ -487,3 +487,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Regression coverage simulates a partial file write followed by an I/O error and verifies removal.
 - Existing FFmpeg output and timeout cleanup behavior is unchanged.
 - Exact-head CI and final patch review are required before merge.
+
+
+## Episode render cross-temp cleanup — 2026-12-23
+
+- If concat-manifest creation fails after this invocation has already written a burn-in subtitle, the renderer removes both invocation-owned temporary files.
+- The original concat write exception is preserved; source shot media and unrelated files remain untouched.
+- Regression coverage simulates a partial concat write and verifies cleanup of both temporary artifacts.
+- Exact-head CI and patch review are required before merge.

@@ -1,6 +1,7 @@
 """Generate reusable character/location art for a complete episode asset pack."""
 import asyncio
 
+from app.core.config import get_settings
 from app.models.assets import EpisodeAssetPack
 from app.models.image_generation import ImageGenerationRequest
 from app.models.episode_assets import (
@@ -11,6 +12,7 @@ from app.models.episode_assets import (
 )
 from app.services.asset_planner import build_asset_pack
 from app.services.image_generation import generate_image
+from app.services.media_storage import cleanup_generated_images
 
 
 async def generate_episode_asset_pack(
@@ -22,6 +24,7 @@ async def generate_episode_asset_pack(
         assets.extend(pack.locations)
 
     semaphore = asyncio.Semaphore(2)
+    generated_urls: list[str] = []
 
     async def generate_one(asset):
         image_request = ImageGenerationRequest(
@@ -38,9 +41,20 @@ async def generate_episode_asset_pack(
         )
         async with semaphore:
             result = await generate_image(image_request)
+            # Register attempt-owned outputs before another await can cancel this worker.
+            generated_urls.extend(
+                url for url in (result.get("file_url"), result.get("preview_url"))
+                if isinstance(url, str)
+            )
         return asset, result
 
-    results = await asyncio.gather(*(generate_one(asset) for asset in assets), return_exceptions=True)
+    try:
+        results = await asyncio.gather(
+            *(generate_one(asset) for asset in assets), return_exceptions=True
+        )
+    except BaseException:
+        cleanup_generated_images(generated_urls, get_settings().media_dir / "assets")
+        raise
     generated: dict[str, GeneratedEpisodeAsset] = {}
     failures: list[str] = []
     for asset, result in zip(assets, results):

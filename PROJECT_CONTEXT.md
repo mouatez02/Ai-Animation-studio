@@ -449,7 +449,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Aligned speech MP3 publication now uses the atomic audio persistence helper instead of a direct file write.
 - If viseme-run smoothing or cue construction fails after publication, only that invocation's generated MP3 is removed and the original exception is re-raised. Persistent character viseme artwork and unrelated user audio are preserved.
 - Regression coverage forces a cue-smoothing exception after publication and verifies generated-audio cleanup plus preservation of a user MP3.
-- Validation is pending exact-head CI and patch review.
+- Validation checkpoint: GitHub Actions tests run `51329622241` passed on commit `b388640bc1ed1df40470be5b9742fb483692b6da`, including `pytest -ra` and Python lint. Re-run checks after subsequent commits before merge.
 
 
 ## Dialogue synthesis cancellation cleanup — 2026-12-23
@@ -458,4 +458,13 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - If the parent dialogue synthesis is cancelled, completed invocation-owned MP3s are cleaned even though asyncio.gather does not return its result list. The original cancellation is re-raised.
 - Ordinary synthesis failures use the same ownership registry. Cleanup remains restricted to generated direct-child MP3 paths and preserves unrelated user audio.
 - Regression coverage cancels after one worker completes while another is pending, verifying cleanup and preservation behavior.
+- Validation is pending exact-head CI and patch review.
+
+
+## Episode asset generation cancellation cleanup — 2026-12-23
+
+- Completed parallel asset workers register their generated image and preview URLs immediately after `generate_image` returns.
+- If the parent asset-pack coroutine is cancelled, only registered attempt-owned PNG outputs are removed through the existing safe cleanup helper; the original cancellation is re-raised.
+- Ordinary per-asset failures still produce partial results and do not trigger deletion of successful sibling assets.
+- Regression coverage cancels after one worker completes while another remains pending, verifying removal of the completed image/preview pair and preservation of unrelated user files.
 - Validation is pending exact-head CI and patch review.

@@ -312,3 +312,23 @@ def test_render_episode_cleans_video_and_partial_subtitle_when_srt_write_fails(t
 
     assert list(render_dir.glob("episode-*.mp4")) == []
     assert list((tmp_path / "captions").glob("episode-*.srt")) == []
+
+
+def test_generated_text_write_removes_partial_file_when_write_fails(tmp_path, monkeypatch):
+    from app.services import episode_render
+
+    target = tmp_path / ".concat-owned.txt"
+    original_write_text = Path.write_text
+
+    def partial_then_fail(path, content, *args, **kwargs):
+        if path == target:
+            original_write_text(path, "partial", *args, **kwargs)
+            raise OSError("disk full during write")
+        return original_write_text(path, content, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", partial_then_fail)
+
+    with pytest.raises(OSError, match="disk full during write"):
+        episode_render._write_text_file(target, "complete content")
+
+    assert not target.exists()

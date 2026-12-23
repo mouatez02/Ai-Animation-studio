@@ -448,3 +448,52 @@ def test_full_episode_cleans_generated_audio_and_partial_shots_after_shot_failur
     assert all(not path.exists() for path in owned)
     assert not partial_shot.exists()
     assert unrelated.exists()
+
+
+def test_full_episode_cleans_generated_visual_assets_when_visual_qc_fails(monkeypatch, tmp_path):
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    generated_paths = [assets_dir / name for name in
+        ("robot.png", "robot-preview.png", "robot-cutout.png", "robot-cutout-preview.png")]
+    unrelated = assets_dir / "user-image.png"
+    for path in [*generated_paths, unrelated]:
+        path.write_bytes(b"image")
+    async def plan_episode(_self, _episode):
+        return _plan()
+    async def generate_assets(_request):
+        return _assets()
+    monkeypatch.setattr(full_episode, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(full_episode.EpisodeProductionAgent, "plan", plan_episode)
+    monkeypatch.setattr(full_episode, "generate_episode_asset_pack", generate_assets)
+    monkeypatch.setattr(full_episode, "remove_image_background", lambda _name: {
+        "file_url": "/media/assets/robot-cutout.png",
+        "preview_url": "/media/assets/robot-cutout-preview.png",
+    })
+    monkeypatch.setattr(full_episode, "inspect_episode_visual_assets",
+        lambda *_args: {"passed": False, "failures": ["invalid cutout"]})
+    with pytest.raises(RuntimeError, match="Pre-render visual asset QC failed"):
+        asyncio.run(full_episode.produce_episode(_request()))
+    assert all(not path.exists() for path in generated_paths)
+    assert unrelated.exists()
+
+
+def test_full_episode_cleans_partial_generated_assets_when_generation_reports_failure(monkeypatch, tmp_path):
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    owned, preview, unrelated = (assets_dir / name for name in ("robot.png", "robot-preview.png", "keep.png"))
+    for path in (owned, preview, unrelated):
+        path.write_bytes(b"image")
+    async def plan_episode(_self, _episode):
+        return _plan()
+    async def generate_assets(_request):
+        result = _assets()
+        result.failures = ["location-street: generation failed"]
+        return result
+    monkeypatch.setattr(full_episode, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(full_episode.EpisodeProductionAgent, "plan", plan_episode)
+    monkeypatch.setattr(full_episode, "generate_episode_asset_pack", generate_assets)
+    with pytest.raises(RuntimeError, match="Visual asset generation was incomplete"):
+        asyncio.run(full_episode.produce_episode(_request()))
+    assert not owned.exists()
+    assert not preview.exists()
+    assert unrelated.exists()

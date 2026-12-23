@@ -503,3 +503,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Existing temporary concat and burn-in subtitle cleanup remains in the `finally` block.
 - Regression coverage verifies partial output removal and source-shot preservation.
 - Exact-head CI and final patch review are required before merge.
+
+
+## Sound-effect batch cancellation cleanup — 2026-12-23
+
+- SFX generation now maintains an invocation-owned list of completed generated paths.
+- If the batch is cancelled after one cue has published audio while another cue is pending, completed owned files are cleaned and cancellation is re-raised.
+- Ordinary worker-failure cleanup uses the same ownership list.
+- Regression coverage verifies cleanup of a completed cue and preservation of unrelated user audio.
+- Exact-head CI and final patch review are required before merge.

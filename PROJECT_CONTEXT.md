@@ -432,3 +432,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The previous `docs/ARCHITECTURE.md` was stale and understated implemented capabilities. A separate documentation PR is reconciling it with the inspected API routes and services.
 - Not yet implemented as a complete product capability: persistent project/asset management, professional timeline editing, durable background job lifecycle, robust cross-shot character identity enforcement, and a dedicated model-customization engine.
 - Portrait 1080×1920/60 FPS is a supported output target and selected assembly paths have FFmpeg/FFprobe integration coverage. This is not evidence of sustained full-pipeline real-time 60 FPS throughput or publication-ready visual quality.
+
+
+## Downstream episode failure cleanup — 2026-12-23
+
+- Successful lip-sync audio production now returns an internal list of generated voice, SFX and mixed MP3 URLs for rollback by its owning full-episode attempt.
+- If downstream shot rendering, final assembly or final QC fails, full-episode orchestration best-effort removes those generated audio files and any returned partial shot MP4s.
+- Cleanup reuses strict direct-child media path validation and preserves unrelated user files. The original downstream exception remains authoritative.
+- Regression coverage exercises failure after audio generation and verifies cleanup of owned files while preserving unrelated audio. This change is under PR review and is not considered merged or CI-verified until exact-head checks pass.

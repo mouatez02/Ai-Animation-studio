@@ -25,6 +25,18 @@ def _shot_offsets(request: EpisodeRenderRequest) -> list[float]:
     return offsets
 
 
+def _write_text_file(path: Path, content: str) -> None:
+    """Write a generated text artifact and remove it if the write fails partway through."""
+    try:
+        path.write_text(content, encoding="utf-8")
+    except BaseException:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 def _write_srt(request: EpisodeRenderRequest, path: Path) -> None:
     blocks: list[str] = []
     index = 1

@@ -194,3 +194,12 @@ For each subsequent work unit, append:
 - **Decision:** Architecture reconciliation opened separately for review; not yet merged.
 - **Remaining risks:** The audit is based on the inspected routes, orchestration and README claims; provider availability, real end-to-end output quality, character identity consistency and full-pipeline throughput remain unproven.
 - **Next step:** Review the documentation diff and run exact-head CI, then use the reconciled capability map to prioritize API contract and persistent project/job lifecycle work.
+
+
+### 2026-12-23 — Roll back generated audio when downstream episode rendering fails
+
+- **Finding:** Lip-sync audio orchestration cleaned generated voice, SFX and mixed MP3 files when audio synthesis/mixing itself failed, but returned only the mixed URL to the full-episode orchestrator. If shot rendering or final assembly failed after successful audio production, generated audio from that failed episode attempt remained on disk.
+- **Changes:** The lip-sync audio result now carries an internal ownership manifest of generated voice, SFX and mixed audio URLs. The full-episode orchestrator uses the existing strict direct-child MP3 cleanup helper when a downstream shot-render, assembly or final-QC stage raises, and also removes partial shot MP4s returned by the failed render attempt.
+- **Safety:** Cleanup is best-effort, restricted to generated audio URLs under `/media/audio/` and invocation-returned shot URLs under `/media/renders/`; unrelated user audio and render outputs are preserved. The original downstream exception is re-raised.
+- **Tests:** Added regression coverage for a shot-render failure after successful audio generation, including voice/SFX/mix cleanup, partial-shot cleanup and preservation of an unrelated user track.
+- **Validation:** Pending exact-head CI and patch review; no merge until all required checks pass.

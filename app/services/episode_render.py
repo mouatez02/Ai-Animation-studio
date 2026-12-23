@@ -190,6 +190,13 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
     except subprocess.TimeoutExpired as exc:
         output_path.unlink(missing_ok=True)
         raise RuntimeError("FFmpeg episode assembly timed out after 1200 seconds.") from exc
+    except OSError:
+        # The process may fail to launch after creating a partial output file.
+        try:
+            output_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
     finally:
         concat_path.unlink(missing_ok=True)
         burn_in_path.unlink(missing_ok=True)

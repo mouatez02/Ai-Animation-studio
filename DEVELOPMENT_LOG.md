@@ -265,3 +265,12 @@ For each subsequent work unit, append:
 - **Limitations:** Queue deletion only removes a prompt that remains pending; it cannot guarantee stopping a prompt already executing. If cancellation occurs while the submit request is in flight and before the response yields a prompt ID, this adapter cannot safely identify the submitted job for deletion. No remote cancellation guarantee is claimed.
 - **Tests:** Added mocked asynchronous cancellation coverage for successful and failed queue-delete requests, asserting that only the exact prompt ID is targeted and global interrupt is never called.
 - **CI:** Pending exact-head CI and review.
+
+
+### 2026-12-23 — Remove partial episode text artifacts on write failure
+
+- Finding: The episode renderer writes its temporary concat manifest and optional burn-in SRT before the FFmpeg cleanup block. A storage error during either write could leave a partially written, invocation-owned text file.
+- Changes: Added a shared generated-text write helper that removes only its target path if writing raises, preserves the original exception, and is used for both SRT and concat-manifest creation.
+- Safety: The helper does not touch shot inputs, audio inputs, completed outputs, or unrelated files. Existing FFmpeg timeout/failure cleanup remains unchanged.
+- Regression: Simulate a partial write followed by an I/O error and verify the partial generated file is removed.
+- Validation: Pending exact-head CI and patch review.

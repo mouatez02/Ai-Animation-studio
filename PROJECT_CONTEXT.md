@@ -478,3 +478,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Cancellation before the submit response returns a `prompt_id` cannot be mapped safely to a specific remote prompt by this adapter.
 - Mocked tests cover queue-delete success/failure, exact prompt targeting, and absence of global interrupt.
 - Exact-head CI remains required before merge.
+
+
+## Episode render temporary text write cleanup — 2026-12-23
+
+- Temporary SRT and FFmpeg concat-manifest files are written through a helper that removes the exact generated path if a write fails partway through.
+- The original write exception is re-raised; unrelated files and input media are not touched.
+- Regression coverage simulates a partial file write followed by an I/O error and verifies removal.
+- Existing FFmpeg output and timeout cleanup behavior is unchanged.
+- Exact-head CI and final patch review are required before merge.

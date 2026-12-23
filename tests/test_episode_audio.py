@@ -260,7 +260,6 @@ def test_lipsync_pipeline_cleans_voice_assets_when_sfx_generation_fails(monkeypa
 
 
 def test_sound_effect_batch_cleans_completed_assets_when_cancelled(monkeypatch, tmp_path):
-    from pathlib import Path
     from types import SimpleNamespace
     import pytest
 

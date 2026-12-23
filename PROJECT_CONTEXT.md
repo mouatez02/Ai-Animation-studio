@@ -459,3 +459,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Ordinary synthesis failures use the same ownership registry. Cleanup remains restricted to generated direct-child MP3 paths and preserves unrelated user audio.
 - Regression coverage cancels after one worker completes while another is pending, verifying cleanup and preservation behavior.
 - Validation is pending exact-head CI and patch review.
+
+
+## Episode asset generation cancellation cleanup — 2026-12-23
+
+- Completed parallel asset workers register their generated image and preview URLs immediately after `generate_image` returns.
+- If the parent asset-pack coroutine is cancelled, only registered attempt-owned PNG outputs are removed through the existing safe cleanup helper; the original cancellation is re-raised.
+- Ordinary per-asset failures still produce partial results and do not trigger deletion of successful sibling assets.
+- Regression coverage cancels after one worker completes while another remains pending, verifying removal of the completed image/preview pair and preservation of unrelated user files.
+- Validation is pending exact-head CI and patch review.

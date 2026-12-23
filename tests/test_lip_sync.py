@@ -174,3 +174,69 @@ def test_provider_character_alignment_normalizes_valid_monotonic_timestamps():
     )
     assert normalized == [("H", 0.0, 0.12), ("i", 0.12, 0.2), (" ", 0.2, 0.24)]
     assert duration == 0.24
+
+
+
+def test_aligned_viseme_audio_is_removed_when_cue_generation_fails(monkeypatch, tmp_path):
+    import asyncio
+    import base64
+    from types import SimpleNamespace
+
+    from app.models.lip_sync import AlignedSpeechLipSyncRequest
+    from app.services import lip_sync
+
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    unrelated = audio_dir / "user-track.mp3"
+    unrelated.write_bytes(b"user-audio")
+
+    class FakeResponse:
+        status_code = 200
+        content = b"response"
+
+        def json(self):
+            return {
+                "audio_base64": base64.b64encode(b"generated-audio").decode("ascii"),
+                "normalized_alignment": {
+                    "characters": ["H", "i"],
+                    "character_start_times_seconds": [0.0, 0.1],
+                    "character_end_times_seconds": [0.1, 0.2],
+                },
+            }
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, *args, **kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr(
+        lip_sync,
+        "get_settings",
+        lambda: SimpleNamespace(elevenlabs_api_key="test-key", media_dir=tmp_path),
+    )
+    import httpx
+    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+
+    def fail_cue_smoothing(*args, **kwargs):
+        raise RuntimeError("cue smoothing failed")
+
+    monkeypatch.setattr(lip_sync, "_merge_short_viseme_runs", fail_cue_smoothing)
+    request = AlignedSpeechLipSyncRequest(
+        text="Hi",
+        voice_id="voice-1",
+        viseme_images={name: f"{name}.png" for name in ("rest", "open", "wide", "round", "closed", "teeth")},
+    )
+
+    with pytest.raises(RuntimeError, match="cue smoothing failed"):
+        asyncio.run(lip_sync.synthesize_aligned_visemes(request))
+
+    assert sorted(path.name for path in audio_dir.glob("*.mp3")) == ["user-track.mp3"]
+    assert unrelated.read_bytes() == b"user-audio"

@@ -43,3 +43,91 @@ def test_patch_workflow_rejects_missing_text_input():
 
     with pytest.raises(ValueError, match="Input 'text'"):
         _patch_workflow(request)
+
+
+class _FakeResponse:
+    def __init__(self, payload=None):
+        self._payload = payload or {}
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return self._payload
+
+
+class _BlockingComfyClient:
+    def __init__(self, *, delete_fails=False):
+        import asyncio
+
+        self.wait_forever = asyncio.Event()
+        self.calls = []
+        self.delete_fails = delete_fails
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+    async def post(self, url, json):
+        self.calls.append(("POST", url, json))
+        if url.endswith("/prompt"):
+            return _FakeResponse({"prompt_id": "owned-prompt-123"})
+        if url.endswith("/queue"):
+            if self.delete_fails:
+                raise RuntimeError("queue deletion unavailable")
+            return _FakeResponse()
+        raise AssertionError(f"unexpected POST URL: {url}")
+
+    async def get(self, url, **kwargs):
+        self.calls.append(("GET", url, kwargs))
+        await self.wait_forever.wait()
+        raise AssertionError("cancelled polling must not resume")
+
+
+@pytest.mark.parametrize("delete_fails", [False, True])
+def test_generate_image_cancellation_deletes_only_its_queued_prompt(
+    monkeypatch, delete_fails
+):
+    import asyncio
+    import app.services.image_generation as image_generation
+
+    client = _BlockingComfyClient(delete_fails=delete_fails)
+    monkeypatch.setattr(
+        image_generation.httpx,
+        "AsyncClient",
+        lambda **kwargs: client,
+    )
+    request = ImageGenerationRequest(
+        prompt="A cartoon fox",
+        workflow={"10": {"inputs": {"text": "old"}}},
+        positive_node_id="10",
+        server_url="http://comfy.test:8188",
+    )
+
+    async def run_and_cancel():
+        task = asyncio.create_task(image_generation.generate_image(request))
+        for _ in range(20):
+            if any(call[1].endswith("/history/owned-prompt-123") for call in client.calls):
+                break
+            await asyncio.sleep(0)
+        else:
+            raise AssertionError("generation did not reach history polling")
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run_and_cancel())
+
+    queue_deletes = [
+        call for call in client.calls
+        if call[0] == "POST" and call[1].endswith("/queue")
+    ]
+    assert queue_deletes == [
+        ("POST", "http://comfy.test:8188/queue", {"delete": ["owned-prompt-123"]})
+    ]
+    assert not any(
+        call[0] == "POST" and call[1].endswith("/interrupt")
+        for call in client.calls
+    )

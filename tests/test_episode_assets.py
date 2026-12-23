@@ -2,7 +2,7 @@ import asyncio
 
 from app.models.episode_assets import EpisodeAssetGenerationRequest
 from app.models.production import EpisodePlan
-from app.services import episode_assets
+from app.services import episode_assets, media_storage
 
 
 def test_generate_episode_asset_pack_links_assets_to_shots(monkeypatch):
@@ -104,3 +104,77 @@ def test_generate_episode_asset_pack_keeps_partial_success(monkeypatch):
     assert result.generated_count == 1
     assert len(result.failures) == 1
     assert result.shot_assets[0].asset_ids == ["character-fox"]
+
+
+
+def test_generate_episode_asset_pack_cancellation_cleans_completed_outputs_and_preserves_user_files(
+    monkeypatch, tmp_path
+):
+    asset_dir = tmp_path / "assets"
+    asset_dir.mkdir()
+    preserved = asset_dir / "unrelated.png"
+    preserved.write_bytes(b"keep")
+    generated_file = asset_dir / "character.png"
+    generated_preview = asset_dir / "character-preview.png"
+    completed = asyncio.Event()
+    never_finish = asyncio.Event()
+
+    plan = EpisodePlan(
+        title="Cancellation cleanup",
+        target_duration_seconds=20,
+        visual_style="stylized 2D cartoon",
+        characters=[{
+            "id": "fox",
+            "name": "Fox",
+            "appearance_prompt": "An orange fox.",
+        }],
+        shots=[{
+            "id": "shot-1",
+            "location": "Forest clearing",
+            "visual_prompt": "The fox waits in a forest.",
+            "character_ids": ["fox"],
+        }],
+    )
+
+    async def fake_generate(request):
+        if request.asset_id.startswith("character-"):
+            generated_file.write_bytes(b"generated")
+            generated_preview.write_bytes(b"preview")
+            completed.set()
+            return {
+                "prompt_id": "prompt-character",
+                "file_url": "/media/assets/character.png",
+                "preview_url": "/media/assets/character-preview.png",
+                "width": 1024,
+                "height": 1024,
+            }
+        await never_finish.wait()
+        raise AssertionError("cancelled asset generation must not complete")
+
+    monkeypatch.setattr(episode_assets, "generate_image", fake_generate)
+    monkeypatch.setattr(
+        episode_assets,
+        "cleanup_generated_images",
+        lambda urls, directory: media_storage.cleanup_generated_images(urls, asset_dir),
+    )
+    request = EpisodeAssetGenerationRequest(
+        plan=plan,
+        workflow={"1": {"inputs": {"text": "placeholder"}}},
+        positive_node_id="1",
+    )
+
+    async def run_and_cancel():
+        task = asyncio.create_task(episode_assets.generate_episode_asset_pack(request))
+        await asyncio.wait_for(completed.wait(), timeout=1)
+        # Let the completed worker register its returned file URLs.
+        await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run_and_cancel())
+
+    assert not generated_file.exists()
+    assert not generated_preview.exists()
+    assert preserved.read_bytes() == b"keep"
+    assert sorted(path.name for path in asset_dir.iterdir()) == ["unrelated.png"]

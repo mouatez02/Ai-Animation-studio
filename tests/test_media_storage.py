@@ -212,3 +212,34 @@ def test_persist_media_assets_rejects_dot_and_null_byte_filenames(tmp_path, file
         persist_media_assets(tmp_path, {filename: b"payload"})
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_cleanup_generated_images_removes_only_owned_direct_child_pngs(tmp_path):
+    from app.services.media_storage import cleanup_generated_images
+    owned = tmp_path / "owned.png"
+    unrelated = tmp_path / "unrelated.png"
+    outside = tmp_path.parent / "outside.png"
+    for path in (owned, unrelated, outside):
+        path.write_bytes(b"image")
+    cleanup_generated_images(
+        ["/media/assets/owned.png", "/media/assets/../outside.png",
+         "/media/audio/unrelated.png", "https://example.invalid/unrelated.png"],
+        tmp_path,
+    )
+    assert not owned.exists()
+    assert unrelated.exists()
+    assert outside.exists()
+
+
+def test_cleanup_generated_images_does_not_follow_symlinks(tmp_path):
+    from app.services.media_storage import cleanup_generated_images
+    target = tmp_path / "target.png"
+    target.write_bytes(b"keep")
+    link = tmp_path / "link.png"
+    try:
+        link.symlink_to(target)
+    except (NotImplementedError, OSError):
+        pytest.skip("Symlinks are not available on this platform.")
+    cleanup_generated_images(["/media/assets/link.png"], tmp_path)
+    assert target.read_bytes() == b"keep"
+    assert link.is_symlink()

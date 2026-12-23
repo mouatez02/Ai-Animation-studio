@@ -215,3 +215,15 @@ For each subsequent work unit, append:
 
 - **Additional regression:** Extended the downstream shot-render failure test to assert cleanup of generated character/location references, previews and cutouts while preserving an unrelated user image.
 - **Validation update:** This test-only follow-up is committed as `26489d7328690f267b7b1c92fc4794f41ed992f1`; exact-head CI remains unavailable/not yet reported.
+
+
+
+### 2026-12-23 — Verify and document generated visual-asset cleanup
+
+- **Merge:** PR #101 (`fix: clean visual assets after failed episode production`) was squash-merged as `b028881a06942c3b714884e898e9ea69d1d7209e`.
+- **Exact-head validation:** Tests workflow run `51309232728` completed successfully on the final PR head.
+- **Post-merge validation:** Tests run `51309460783` and Python CI run `51309461075` both completed with conclusion `success` on the merge commit.
+- **Scope:** Invocation-owned generated PNG references, previews and background-removal cutouts are cleaned after relevant full-episode failures. Cleanup is best-effort, path-restricted and symlink-safe; unrelated user images and successful outputs are preserved.
+- **Regression coverage:** Partial asset-pack failure, visual QC failure after cutout creation, downstream shot-render failure, traversal-shaped URLs and symlink preservation.
+- **Decision:** Verified merged; stale pending-validation statements in `PROJECT_CONTEXT.md` are superseded by this checkpoint.
+- **Remaining boundary:** This does not implement general media retention/garbage collection or prove full end-to-end production quality/performance.

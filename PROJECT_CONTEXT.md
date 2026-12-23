@@ -450,3 +450,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - If viseme-run smoothing or cue construction fails after publication, only that invocation's generated MP3 is removed and the original exception is re-raised. Persistent character viseme artwork and unrelated user audio are preserved.
 - Regression coverage forces a cue-smoothing exception after publication and verifies generated-audio cleanup plus preservation of a user MP3.
 - Validation is pending exact-head CI and patch review.
+
+
+## Dialogue synthesis cancellation cleanup — 2026-12-23
+
+- Parallel dialogue workers register each generated MP3 path immediately after synthesis returns.
+- If the parent dialogue synthesis is cancelled, completed invocation-owned MP3s are cleaned even though asyncio.gather does not return its result list. The original cancellation is re-raised.
+- Ordinary synthesis failures use the same ownership registry. Cleanup remains restricted to generated direct-child MP3 paths and preserves unrelated user audio.
+- Regression coverage cancels after one worker completes while another is pending, verifying cleanup and preservation behavior.
+- Validation is pending exact-head CI and patch review.

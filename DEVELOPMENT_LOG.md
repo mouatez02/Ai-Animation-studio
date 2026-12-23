@@ -236,7 +236,7 @@ For each subsequent work unit, append:
 - **Changes:** Publish aligned speech through the existing atomic audio persistence helper, then guard all post-publication cue construction. If cue construction raises or the task is cancelled, remove only the exact generated MP3 filename through the existing restricted audio cleanup helper and re-raise the original exception.
 - **Safety:** The generated filename is unique and the cleanup helper rejects paths outside the audio directory and symlink targets. Persistent viseme artwork is not touched.
 - **Regression:** Simulate a failure during cue smoothing after the MP3 has been published; assert that the generated file is removed and an unrelated user MP3 remains unchanged.
-- **Validation:** Pending exact-head CI and final patch review; do not merge until all required checks pass.
+- **Validation:** GitHub Actions tests run `51329622241` passed on commit `b388640bc1ed1df40470be5b9742fb483692b6da`; its test job completed `pytest -ra` and Python lint successfully. Re-run checks after this documentation checkpoint before merge.
 
 
 ### 2026-12-23 — Clean completed dialogue outputs on cancellation

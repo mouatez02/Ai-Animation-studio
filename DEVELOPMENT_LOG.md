@@ -283,3 +283,11 @@ For each subsequent work unit, append:
 - **Safety:** Cleanup is limited to the unique burn-in path and does not touch shot inputs or unrelated captions.
 - **Regression:** Simulate a partial concat-manifest write after burn-in SRT creation; verify both temporary files are absent and the source shot remains intact.
 - **Validation:** Pending exact-head CI and final patch review.
+
+
+### 2026-12-23 — Clean partial final video when FFmpeg launch raises
+
+- **Finding:** The renderer already removed partial MP4 output for timeout and non-zero FFmpeg exits, but an `OSError` raised while launching the process could bypass output cleanup.
+- **Changes:** Added an `OSError` cleanup branch that removes only this invocation's unique final output path, then re-raises the original launch error. Temporary concat/subtitle cleanup remains in the existing `finally`.
+- **Regression:** Simulate a failed FFmpeg launch after a partial output appears; assert the partial output and temporary concat manifest are removed while the source shot remains unchanged.
+- **Validation:** Pending exact-head CI and patch review.

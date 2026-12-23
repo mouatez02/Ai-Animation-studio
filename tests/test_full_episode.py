@@ -398,12 +398,19 @@ def test_full_episode_cleans_generated_audio_and_partial_shots_after_shot_failur
     plan = _plan()
     audio_dir = tmp_path / "audio"
     render_dir = tmp_path / "renders"
+    assets_dir = tmp_path / "assets"
     audio_dir.mkdir()
     render_dir.mkdir()
+    assets_dir.mkdir()
     owned = [audio_dir / name for name in ("voice-owned.mp3", "sfx-owned.mp3", "mix-owned.mp3")]
     unrelated = audio_dir / "user-track.mp3"
     partial_shot = render_dir / "shot-partial.mp4"
-    for path in [*owned, unrelated, partial_shot]:
+    generated_visuals = [
+        assets_dir / name
+        for name in ("robot.png", "robot-preview.png", "street.png", "street-preview.png", "cutout.png")
+    ]
+    unrelated_visual = assets_dir / "user-image.png"
+    for path in [*owned, unrelated, partial_shot, *generated_visuals, unrelated_visual]:
         path.write_bytes(b"test")
     monkeypatch.setattr(full_episode, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
 
@@ -447,7 +454,9 @@ def test_full_episode_cleans_generated_audio_and_partial_shots_after_shot_failur
 
     assert all(not path.exists() for path in owned)
     assert not partial_shot.exists()
+    assert all(not path.exists() for path in generated_visuals)
     assert unrelated.exists()
+    assert unrelated_visual.exists()
 
 
 def test_full_episode_cleans_generated_visual_assets_when_visual_qc_fails(monkeypatch, tmp_path):

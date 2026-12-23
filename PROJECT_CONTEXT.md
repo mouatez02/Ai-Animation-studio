@@ -495,3 +495,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The original concat write exception is preserved; source shot media and unrelated files remain untouched.
 - Regression coverage simulates a partial concat write and verifies cleanup of both temporary artifacts.
 - Exact-head CI and patch review are required before merge.
+
+
+## Episode render FFmpeg launch failure cleanup — 2026-12-23
+
+- If starting FFmpeg raises an `OSError` after a partial final MP4 has appeared, the renderer removes only its unique output path and re-raises the original error.
+- Existing temporary concat and burn-in subtitle cleanup remains in the `finally` block.
+- Regression coverage verifies partial output removal and source-shot preservation.
+- Exact-head CI and final patch review are required before merge.

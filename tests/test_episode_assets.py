@@ -190,6 +190,7 @@ def test_cancellation_waits_for_workers_before_cleaning_late_outputs(monkeypatch
     character_file = asset_dir / "character.png"
     character_preview = asset_dir / "character-preview.png"
     character_done = asyncio.Event()
+    location_started = asyncio.Event()
     location_cancelled = asyncio.Event()
     finish_location_cleanup = asyncio.Event()
 
@@ -222,6 +223,7 @@ def test_cancellation_waits_for_workers_before_cleaning_late_outputs(monkeypatch
                 "width": 1024,
                 "height": 1024,
             }
+        location_started.set()
         try:
             await asyncio.Event().wait()
         except asyncio.CancelledError:
@@ -254,6 +256,7 @@ def test_cancellation_waits_for_workers_before_cleaning_late_outputs(monkeypatch
     async def run_and_cancel():
         task = asyncio.create_task(episode_assets.generate_episode_asset_pack(request))
         await asyncio.wait_for(character_done.wait(), timeout=1)
+        await asyncio.wait_for(location_started.wait(), timeout=1)
         task.cancel()
         await asyncio.wait_for(location_cancelled.wait(), timeout=1)
         assert not task.done()

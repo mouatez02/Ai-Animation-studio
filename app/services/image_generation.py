@@ -1,6 +1,7 @@
 """Local ComfyUI image-generation adapter using its HTTP API."""
 import asyncio
 from copy import deepcopy
+from uuid import uuid4
 from urllib.parse import urljoin
 
 import httpx
@@ -43,12 +44,45 @@ async def _delete_queued_prompt(client: httpx.AsyncClient, base_url: str, prompt
     response.raise_for_status()
 
 
+async def _delete_queued_client_prompts(
+    client: httpx.AsyncClient, base_url: str, client_id: str
+) -> None:
+    """Find and remove only pending prompts submitted by this client instance."""
+    response = await client.get(urljoin(base_url, "queue"))
+    response.raise_for_status()
+    pending = response.json().get("queue_pending", [])
+    prompt_ids = []
+    for entry in pending:
+        # ComfyUI queue entries are [number, prompt_id, prompt, extra_data, outputs].
+        if (
+            isinstance(entry, list)
+            and len(entry) > 3
+            and isinstance(entry[1], str)
+            and isinstance(entry[3], dict)
+            and entry[3].get("client_id") == client_id
+        ):
+            prompt_ids.append(entry[1])
+    if prompt_ids:
+        response = await client.post(
+            urljoin(base_url, "queue"),
+            json={"delete": prompt_ids},
+        )
+        response.raise_for_status()
+
+
 async def generate_image(request: ImageGenerationRequest) -> dict:
     base_url = request.server_url.rstrip("/") + "/"
     workflow = _patch_workflow(request)
+    client_id = str(uuid4())
+    prompt_id = None
+    submission_started = False
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, read=30.0)) as client:
-            submitted = await client.post(urljoin(base_url, "prompt"), json={"prompt": workflow})
+            submission_started = True
+            submitted = await client.post(
+                urljoin(base_url, "prompt"),
+                json={"prompt": workflow, "client_id": client_id},
+            )
             submitted.raise_for_status()
             prompt_id = submitted.json().get("prompt_id")
             if not prompt_id:
@@ -86,12 +120,27 @@ async def generate_image(request: ImageGenerationRequest) -> dict:
     except asyncio.CancelledError:
         # ComfyUI's /interrupt endpoint is global and can stop another user's job.
         # /queue delete targets only this prompt, and only while it is still queued.
-        if "prompt_id" in locals() and prompt_id:
-            try:
-                await asyncio.shield(_delete_queued_prompt(client, base_url, prompt_id))
-            except Exception:
-                # Preserve cancellation; remote execution may already have started.
-                pass
+        try:
+            if submission_started:
+                async def cleanup_remote_queue() -> None:
+                    # The request client has exited its context by this point.
+                    async with httpx.AsyncClient(
+                        timeout=httpx.Timeout(10.0, read=10.0)
+                    ) as cleanup_client:
+                        if prompt_id:
+                            await _delete_queued_prompt(
+                                cleanup_client, base_url, prompt_id
+                            )
+                        else:
+                            # Submission may have reached ComfyUI without returning its ID.
+                            await _delete_queued_client_prompts(
+                                cleanup_client, base_url, client_id
+                            )
+
+                await asyncio.shield(cleanup_remote_queue())
+        except Exception:
+            # Preserve cancellation; a prompt already running cannot be safely interrupted globally.
+            pass
         raise
     except httpx.ConnectError as exc:
         raise RuntimeError(

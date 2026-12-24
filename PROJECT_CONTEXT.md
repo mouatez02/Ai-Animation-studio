@@ -512,3 +512,14 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Ordinary worker-failure cleanup uses the same ownership list.
 - Regression coverage verifies cleanup of a completed cue and preservation of unrelated user audio.
 - Exact-head CI and final patch review are required before merge.
+
+
+## ComfyUI submission cancellation race — 2026-12-24
+
+- Each image-generation submission carries a unique ComfyUI `client_id`.
+- If cancellation occurs before the submission response yields a `prompt_id`, the adapter inspects the pending queue and deletes only entries whose `extra_data.client_id` matches the current invocation.
+- When `prompt_id` is already known, direct prompt-ID deletion remains in use.
+- Cancellation cleanup uses a fresh HTTP client after the generation request context exits.
+- The adapter never uses global `/interrupt`; a job already running may continue on a shared ComfyUI server.
+- Regression coverage verifies that cancellation during submission deletes the matching pending job and preserves another client's queued job.
+- Exact-head CI and final patch review are required before merge.

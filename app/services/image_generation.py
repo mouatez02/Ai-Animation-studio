@@ -1,7 +1,7 @@
 """Local ComfyUI image-generation adapter using its HTTP API."""
 import asyncio
-from uuid import uuid4
 from copy import deepcopy
+from uuid import uuid4
 from urllib.parse import urljoin
 
 import httpx
@@ -75,9 +75,10 @@ async def generate_image(request: ImageGenerationRequest) -> dict:
     workflow = _patch_workflow(request)
     client_id = str(uuid4())
     prompt_id = None
-    client = None
+    submission_started = False
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, read=30.0)) as client:
+            submission_started = True
             submitted = await client.post(
                 urljoin(base_url, "prompt"),
                 json={"prompt": workflow, "client_id": client_id},
@@ -120,13 +121,23 @@ async def generate_image(request: ImageGenerationRequest) -> dict:
         # ComfyUI's /interrupt endpoint is global and can stop another user's job.
         # /queue delete targets only this prompt, and only while it is still queued.
         try:
-            if client is not None and prompt_id:
-                await asyncio.shield(_delete_queued_prompt(client, base_url, prompt_id))
-            elif client is not None:
-                # Submission may have reached ComfyUI even if its HTTP response was cancelled.
-                await asyncio.shield(
-                    _delete_queued_client_prompts(client, base_url, client_id)
-                )
+            if submission_started:
+                async def cleanup_remote_queue() -> None:
+                    # The request client has exited its context by this point.
+                    async with httpx.AsyncClient(
+                        timeout=httpx.Timeout(10.0, read=10.0)
+                    ) as cleanup_client:
+                        if prompt_id:
+                            await _delete_queued_prompt(
+                                cleanup_client, base_url, prompt_id
+                            )
+                        else:
+                            # Submission may have reached ComfyUI without returning its ID.
+                            await _delete_queued_client_prompts(
+                                cleanup_client, base_url, client_id
+                            )
+
+                await asyncio.shield(cleanup_remote_queue())
         except Exception:
             # Preserve cancellation; a prompt already running cannot be safely interrupted globally.
             pass

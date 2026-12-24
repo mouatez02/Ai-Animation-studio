@@ -212,3 +212,67 @@ def test_generate_image_cancellation_during_submit_removes_only_matching_pending
             {"delete": ["owned-pending"]},
         )
     ]
+
+
+
+def test_generate_image_timeout_deletes_only_its_pending_prompt(monkeypatch):
+    import asyncio
+    import app.services.image_generation as image_generation
+
+    class _Clock:
+        def __init__(self):
+            self.values = iter([0.0, 20.0])
+
+        def time(self):
+            return next(self.values)
+
+    class _TimeoutClient:
+        def __init__(self):
+            self.calls = []
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def post(self, url, json):
+            self.calls.append(("POST", url, json))
+            if url.endswith("/prompt"):
+                return _FakeResponse({"prompt_id": "timed-out-owned-prompt"})
+            if url.endswith("/queue"):
+                return _FakeResponse()
+            raise AssertionError(f"unexpected POST URL: {url}")
+
+        async def get(self, url, **kwargs):
+            self.calls.append(("GET", url, kwargs))
+            if url.endswith("/history/timed-out-owned-prompt"):
+                return _FakeResponse({})
+            raise AssertionError(f"unexpected GET URL: {url}")
+
+    client = _TimeoutClient()
+    clock = _Clock()
+    monkeypatch.setattr(image_generation.httpx, "AsyncClient", lambda **kwargs: client)
+    monkeypatch.setattr(image_generation.asyncio, "get_running_loop", lambda: clock)
+    request = ImageGenerationRequest(
+        prompt="A cartoon fox",
+        workflow={"10": {"inputs": {"text": "old"}}},
+        positive_node_id="10",
+        server_url="http://comfy.test:8188",
+    )
+
+    with pytest.raises(RuntimeError, match="generation timed out"):
+        asyncio.run(image_generation.generate_image(request))
+
+    queue_deletes = [
+        call for call in client.calls
+        if call[0] == "POST" and call[1].endswith("/queue")
+    ]
+    assert queue_deletes == [
+        (
+            "POST",
+            "http://comfy.test:8188/queue",
+            {"delete": ["timed-out-owned-prompt"]},
+        )
+    ]
+    assert not any(call[1].endswith("/interrupt") for call in client.calls)

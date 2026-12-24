@@ -417,7 +417,7 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_cannot_launch(tmp_path
         Path(command[-1]).write_bytes(b"partial-output")
         raise OSError("FFmpeg executable could not be started")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fail_to_launch)
+    _mock_async_ffmpeg(monkeypatch, fail_to_launch)
 
     with pytest.raises(OSError, match="could not be started"):
         episode_render.render_episode(_render_request_for_failure_test())

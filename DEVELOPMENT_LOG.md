@@ -325,3 +325,12 @@ For each subsequent work unit, append:
 - **Compatibility:** Kept the synchronous `render_episode` entry point as a wrapper for existing synchronous callers and tests.
 - **Regression:** Verify the event loop remains responsive during final assembly, cancellation kills/reaps the child, partial output and concat manifest are removed, and the source shot remains intact. Existing timeout/failure/output tests now mock the async process interface.
 - **Validation:** Pending exact-head CI and patch review.
+
+
+### 2026-12-24 — Remove timed-out ComfyUI prompts from the pending queue
+
+- **Finding:** Explicit task cancellation attempted to delete this request's queued ComfyUI prompt, but the generation timeout path raised without attempting the same targeted cleanup. A prompt still pending after the local timeout could therefore continue consuming queue capacity.
+- **Changes:** On generation timeout, request deletion of only the known prompt ID from ComfyUI's pending queue. Queue-cleanup errors are best-effort and do not replace the original timeout error. The global `/interrupt` endpoint remains unused.
+- **Regression:** Add a deterministic timeout test verifying only the owned prompt ID is deleted and no global interrupt is sent.
+- **Scope:** This only removes a prompt if it is still pending. It does not claim to stop an already executing ComfyUI job.
+- **Validation:** Pending exact-head CI and patch review.

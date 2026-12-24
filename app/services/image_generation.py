@@ -98,6 +98,13 @@ async def generate_image(request: ImageGenerationRequest) -> dict:
                     break
                 await asyncio.sleep(1.0)
             else:
+                # A timed-out prompt may still be waiting in ComfyUI's queue.
+                # Delete only this prompt; never use the global /interrupt endpoint.
+                try:
+                    await _delete_queued_prompt(client, base_url, prompt_id)
+                except Exception:
+                    # Preserve the timeout as the primary failure if queue cleanup fails.
+                    pass
                 raise RuntimeError("ComfyUI image generation timed out.")
 
             images = []

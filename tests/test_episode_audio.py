@@ -1,6 +1,6 @@
 import asyncio
 
-from app.models.production import EpisodePlan
+from app.models.production import AudioCue, EpisodePlan
 from app.services import episode_audio, lip_sync, sound_effects, speech, viseme_assets
 
 
@@ -256,4 +256,52 @@ def test_lipsync_pipeline_cleans_voice_assets_when_sfx_generation_fails(monkeypa
 
     assert not (audio_dir / "narrator.mp3").exists()
     assert not (audio_dir / "dialogue.mp3").exists()
+    assert preserved.read_bytes() == b"keep"
+
+
+def test_sound_effect_batch_cleans_completed_assets_when_cancelled(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import pytest
+
+    audio_dir = tmp_path / "audio"
+    audio_dir.mkdir()
+    preserved = audio_dir / "user-track.mp3"
+    preserved.write_bytes(b"keep")
+    first_done = asyncio.Event()
+    second_started = asyncio.Event()
+
+    async def generate(description, **kwargs):
+        if description == "First effect":
+            path = audio_dir / "generated-sfx.mp3"
+            path.write_bytes(b"generated")
+            first_done.set()
+            return path
+        second_started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(sound_effects, "get_settings", lambda: SimpleNamespace(media_dir=tmp_path))
+    monkeypatch.setattr(sound_effects, "generate_sound_effect", generate)
+
+    plan = _plan()
+    shot = plan.shots[0].model_copy(update={
+        "audio_cues": [
+            AudioCue(kind="sfx", description="First effect"),
+            AudioCue(kind="sfx", description="Second effect"),
+        ]
+    })
+    plan = plan.model_copy(update={"shots": [shot]})
+
+    async def scenario():
+        task = asyncio.create_task(sound_effects.generate_episode_sound_effects(plan))
+        await asyncio.wait_for(first_done.wait(), timeout=1)
+        await asyncio.wait_for(second_started.wait(), timeout=1)
+        # Let the first worker return and register its owned path before cancellation.
+        await asyncio.sleep(0.01)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+
+    assert not (audio_dir / "generated-sfx.mp3").exists()
     assert preserved.read_bytes() == b"keep"

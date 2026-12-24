@@ -5,6 +5,32 @@ from app.models.episode_render import EpisodeRenderRequest
 from app.services.episode_render import _srt_time, _write_srt
 
 
+def _mock_async_ffmpeg(monkeypatch, handler):
+    from app.services import episode_render
+
+    class FakeProcess:
+        def __init__(self, command, kwargs):
+            self.command = command
+            self.kwargs = kwargs
+            self.returncode = None
+
+        async def communicate(self):
+            result = handler(self.command, **self.kwargs)
+            self.returncode = result.returncode
+            stderr = result.stderr
+            return b"", stderr.encode("utf-8") if isinstance(stderr, str) else stderr
+
+        def kill(self):
+            self.returncode = -9
+
+    async def create_process(*command, **kwargs):
+        return FakeProcess(command, kwargs)
+
+    monkeypatch.setattr(
+        episode_render.asyncio, "create_subprocess_exec", create_process
+    )
+
+
 def test_srt_time_formats_milliseconds():
     assert _srt_time(65.125) == "00:01:05,125"
 
@@ -99,7 +125,7 @@ def test_render_episode_builds_xfade_graph(tmp_path, monkeypatch):
         captured["command"] = command
         return SimpleNamespace(returncode=0, stderr="")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     request = EpisodeRenderRequest(title="Transition", shots=[
         {"shot_id": "one", "video_url": "/media/renders/a.mp4", "duration_seconds": 4,
          "transition_after_seconds": 0.75},
@@ -132,8 +158,7 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_times_out(tmp_path, mo
     def fake_run(command, **kwargs):
         output = Path(command[-1])
         output.write_bytes(b"partial")
-        assert kwargs["timeout"] == 1200
-        raise episode_render.subprocess.TimeoutExpired(command, kwargs["timeout"])
+        raise asyncio.TimeoutError()
 
     monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
     with pytest.raises(RuntimeError, match="timed out after 1200 seconds"):

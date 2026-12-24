@@ -128,7 +128,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
         calls.append("shots")
         return SimpleNamespace(rendered_count=1, rendered_shots=[shot], failures=[])
 
-    def assemble(_request):
+    async def assemble(_request):
         calls.append("assemble")
         return {
             "video_url": "/media/renders/final.mp4",
@@ -152,7 +152,7 @@ def test_full_episode_pipeline_runs_all_stages_and_returns_delivery(monkeypatch)
     monkeypatch.setattr(full_episode, "inspect_shot_composition", composition_qc)
     monkeypatch.setattr(full_episode, "produce_episode_audio_with_lipsync", produce_audio)
     monkeypatch.setattr(full_episode, "render_episode_shots", render_shots)
-    monkeypatch.setattr(full_episode, "render_episode", assemble)
+    monkeypatch.setattr(full_episode, "render_episode_async", assemble)
     monkeypatch.setattr(full_episode, "inspect_render", inspect)
 
     result = asyncio.run(full_episode.produce_episode(_request()))

@@ -531,3 +531,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The original exception is re-raised; watchdog timeout reporting remains unchanged.
 - Regression test injects `KeyboardInterrupt` during frame composition and checks process reaping and partial-output cleanup.
 - Exact-head CI and final patch review are required before merge.
+
+
+## Asynchronous final episode assembly — 2026-12-24
+
+- Added `render_episode_async` using asyncio subprocess APIs so final FFmpeg assembly no longer blocks the event loop in the full-episode production path.
+- On cancellation or timeout, the child process is killed and reaped; attempt-owned partial MP4 and temporary concat/burn-in files are cleaned.
+- The synchronous `render_episode` wrapper remains for compatibility; async orchestration uses the async entry point.
+- Regression coverage checks event-loop responsiveness, cancellation cleanup, preservation of source shots, and existing timeout/failure paths.
+- Exact-head CI and final patch review are required before merge.

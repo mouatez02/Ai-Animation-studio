@@ -316,3 +316,12 @@ For each subsequent work unit, append:
 - **Changes:** Broaden the process cleanup handler to `BaseException`, kill a still-running FFmpeg process, wait for it to be reaped, remove only the attempt's output file, and re-raise the original exception (while retaining timeout translation).
 - **Regression:** Inject `KeyboardInterrupt` during frame composition and assert FFmpeg is killed/reaped and the partial shot MP4 is removed.
 - **Validation:** Pending exact-head CI and patch review.
+
+
+### 2026-12-24 — Make final episode FFmpeg assembly asynchronous and cancellable
+
+- **Finding:** The async full-episode orchestrator called synchronous `render_episode`, which used blocking `subprocess.run` for up to 1200 seconds. This blocked the event loop and delayed cancellation.
+- **Changes:** Added `render_episode_async` using `asyncio.create_subprocess_exec` and bounded `communicate`; full-episode orchestration now awaits it. Cancellation and timeout kill and reap the child process, remove only the invocation's partial MP4, and retain cleanup of its concat/burn-in manifests.
+- **Compatibility:** Kept the synchronous `render_episode` entry point as a wrapper for existing synchronous callers and tests.
+- **Regression:** Verify the event loop remains responsive during final assembly, cancellation kills/reaps the child, partial output and concat manifest are removed, and the source shot remains intact. Existing timeout/failure/output tests now mock the async process interface.
+- **Validation:** Pending exact-head CI and patch review.

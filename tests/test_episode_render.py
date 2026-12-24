@@ -1,8 +1,37 @@
+import asyncio
 from pathlib import Path
 import pytest
 
 from app.models.episode_render import EpisodeRenderRequest
 from app.services.episode_render import _srt_time, _write_srt
+
+
+def _mock_async_ffmpeg(monkeypatch, handler):
+    from app.services import episode_render
+
+    class FakeProcess:
+        def __init__(self, command, kwargs):
+            self.command = command
+            self.kwargs = kwargs
+            self.returncode = None
+
+        async def communicate(self):
+            if self.returncode is not None:
+                return b"", b""
+            result = handler(self.command, **self.kwargs)
+            self.returncode = result.returncode
+            stderr = result.stderr
+            return b"", stderr.encode("utf-8") if isinstance(stderr, str) else stderr
+
+        def kill(self):
+            self.returncode = -9
+
+    async def create_process(*command, **kwargs):
+        return FakeProcess(command, kwargs)
+
+    monkeypatch.setattr(
+        episode_render.asyncio, "create_subprocess_exec", create_process
+    )
 
 
 def test_srt_time_formats_milliseconds():
@@ -99,7 +128,7 @@ def test_render_episode_builds_xfade_graph(tmp_path, monkeypatch):
         captured["command"] = command
         return SimpleNamespace(returncode=0, stderr="")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     request = EpisodeRenderRequest(title="Transition", shots=[
         {"shot_id": "one", "video_url": "/media/renders/a.mp4", "duration_seconds": 4,
          "transition_after_seconds": 0.75},
@@ -132,10 +161,9 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_times_out(tmp_path, mo
     def fake_run(command, **kwargs):
         output = Path(command[-1])
         output.write_bytes(b"partial")
-        assert kwargs["timeout"] == 1200
-        raise episode_render.subprocess.TimeoutExpired(command, kwargs["timeout"])
+        raise asyncio.TimeoutError()
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     with pytest.raises(RuntimeError, match="timed out after 1200 seconds"):
         episode_render.render_episode(_render_request_for_failure_test())
     assert list(render_dir.glob("episode-*.mp4")) == []
@@ -154,10 +182,9 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_fails(tmp_path, monkey
 
     def fake_run(command, **kwargs):
         Path(command[-1]).write_bytes(b"partial")
-        assert kwargs["timeout"] == 1200
         return SimpleNamespace(returncode=1, stderr="encoding failed")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     with pytest.raises(RuntimeError, match="encoding failed"):
         episode_render.render_episode(_render_request_for_failure_test())
     assert list(render_dir.glob("episode-*.mp4")) == []
@@ -214,7 +241,7 @@ def test_render_episode_burns_captions_in_non_transition_path(tmp_path, monkeypa
         captured["cwd"] = kwargs["cwd"]
         return SimpleNamespace(returncode=0, stderr="")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     request = EpisodeRenderRequest(title="Captioned", burn_captions=True, shots=[{
         "shot_id": "one",
         "video_url": "/media/renders/a.mp4",
@@ -249,7 +276,7 @@ def test_render_episode_burns_captions_after_crossfades(tmp_path, monkeypatch):
         captured["command"] = command
         return SimpleNamespace(returncode=0, stderr="")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     request = EpisodeRenderRequest(title="Transition caption", burn_captions=True, shots=[
         {
             "shot_id": "one",
@@ -304,7 +331,7 @@ def test_render_episode_cleans_video_and_partial_subtitle_when_srt_write_fails(t
         path.write_text("partial subtitle", encoding="utf-8")
         raise OSError("subtitle storage failed")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     monkeypatch.setattr(episode_render, "_write_srt", fail_srt_write)
 
     with pytest.raises(OSError, match="subtitle storage failed"):
@@ -391,7 +418,7 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_cannot_launch(tmp_path
         Path(command[-1]).write_bytes(b"partial-output")
         raise OSError("FFmpeg executable could not be started")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fail_to_launch)
+    _mock_async_ffmpeg(monkeypatch, fail_to_launch)
 
     with pytest.raises(OSError, match="could not be started"):
         episode_render.render_episode(_render_request_for_failure_test())
@@ -399,3 +426,80 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_cannot_launch(tmp_path
     assert list(render_dir.glob("episode-*.mp4")) == []
     assert list(render_dir.glob(".concat-*.txt")) == []
     assert source.read_bytes() == b"source-shot"
+
+
+def test_render_episode_async_keeps_event_loop_responsive_and_reaps_on_cancel(
+    tmp_path, monkeypatch
+):
+    import asyncio
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    source = render_dir / "a.mp4"
+    source.write_bytes(b"source-shot")
+    monkeypatch.setattr(
+        episode_render, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+
+    class FakeProcess:
+        def __init__(self, output_path):
+            self.returncode = None
+            self.killed = False
+            self.started = asyncio.Event()
+            self.finished = asyncio.Event()
+            self.output_path = Path(output_path)
+            self.output_path.write_bytes(b"partial-final-video")
+
+        async def communicate(self):
+            self.started.set()
+            await self.finished.wait()
+            return b"", b""
+
+        def kill(self):
+            self.killed = True
+            self.returncode = -9
+            self.finished.set()
+
+    processes = []
+
+    async def fake_create_subprocess_exec(*command, **kwargs):
+        process = FakeProcess(command[-1])
+        processes.append(process)
+        return process
+
+    monkeypatch.setattr(
+        episode_render.asyncio,
+        "create_subprocess_exec",
+        fake_create_subprocess_exec,
+    )
+
+    async def scenario():
+        task = asyncio.create_task(
+            episode_render.render_episode_async(_render_request_for_failure_test())
+        )
+        await asyncio.wait_for(processes_started(), timeout=1)
+        # A separate coroutine must run while FFmpeg is awaiting its output.
+        heartbeat = asyncio.Event()
+        asyncio.get_running_loop().call_soon(heartbeat.set)
+        await asyncio.wait_for(heartbeat.wait(), timeout=0.2)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    async def processes_started():
+        while not processes:
+            await asyncio.sleep(0)
+        await processes[0].started.wait()
+
+    asyncio.run(scenario())
+
+    assert len(processes) == 1
+    assert processes[0].killed is True
+    assert processes[0].returncode == -9
+    assert source.read_bytes() == b"source-shot"
+    assert list(render_dir.glob("episode-*.mp4")) == []
+    assert list(render_dir.glob(".concat-*.txt")) == []

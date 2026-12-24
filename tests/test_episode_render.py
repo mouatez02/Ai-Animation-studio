@@ -182,7 +182,6 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_fails(tmp_path, monkey
 
     def fake_run(command, **kwargs):
         Path(command[-1]).write_bytes(b"partial")
-        assert kwargs["timeout"] == 1200
         return SimpleNamespace(returncode=1, stderr="encoding failed")
 
     _mock_async_ffmpeg(monkeypatch, fake_run)

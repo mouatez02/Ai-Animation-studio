@@ -410,7 +410,6 @@ def test_render_composed_shot_reaps_ffmpeg_on_base_exception(tmp_path, monkeypat
             self.wait_calls.append(timeout)
             return -9
 
-    process = FakeProcess.__new__(FakeProcess)
     instances = []
 
     def create_process(command, **kwargs):

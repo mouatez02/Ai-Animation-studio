@@ -211,7 +211,7 @@ async def render_episode_async(request: EpisodeRenderRequest) -> dict:
     except BaseException:
         # Includes task cancellation: never leave this invocation's FFmpeg
         # process alive or its partial MP4 on disk.
-        if process is not None:
+        if process is not None and process.returncode is None:
             await _kill_and_reap_process(process)
         output_path.unlink(missing_ok=True)
         raise

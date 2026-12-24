@@ -161,7 +161,7 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_times_out(tmp_path, mo
         output.write_bytes(b"partial")
         raise asyncio.TimeoutError()
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     with pytest.raises(RuntimeError, match="timed out after 1200 seconds"):
         episode_render.render_episode(_render_request_for_failure_test())
     assert list(render_dir.glob("episode-*.mp4")) == []
@@ -183,7 +183,7 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_fails(tmp_path, monkey
         assert kwargs["timeout"] == 1200
         return SimpleNamespace(returncode=1, stderr="encoding failed")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     with pytest.raises(RuntimeError, match="encoding failed"):
         episode_render.render_episode(_render_request_for_failure_test())
     assert list(render_dir.glob("episode-*.mp4")) == []
@@ -240,7 +240,7 @@ def test_render_episode_burns_captions_in_non_transition_path(tmp_path, monkeypa
         captured["cwd"] = kwargs["cwd"]
         return SimpleNamespace(returncode=0, stderr="")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     request = EpisodeRenderRequest(title="Captioned", burn_captions=True, shots=[{
         "shot_id": "one",
         "video_url": "/media/renders/a.mp4",
@@ -275,7 +275,7 @@ def test_render_episode_burns_captions_after_crossfades(tmp_path, monkeypatch):
         captured["command"] = command
         return SimpleNamespace(returncode=0, stderr="")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     request = EpisodeRenderRequest(title="Transition caption", burn_captions=True, shots=[
         {
             "shot_id": "one",
@@ -330,7 +330,7 @@ def test_render_episode_cleans_video_and_partial_subtitle_when_srt_write_fails(t
         path.write_text("partial subtitle", encoding="utf-8")
         raise OSError("subtitle storage failed")
 
-    monkeypatch.setattr(episode_render.subprocess, "run", fake_run)
+    _mock_async_ffmpeg(monkeypatch, fake_run)
     monkeypatch.setattr(episode_render, "_write_srt", fail_srt_write)
 
     with pytest.raises(OSError, match="subtitle storage failed"):

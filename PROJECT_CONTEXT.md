@@ -540,3 +540,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The synchronous `render_episode` wrapper remains for compatibility; async orchestration uses the async entry point.
 - Regression coverage checks event-loop responsiveness, cancellation cleanup, preservation of source shots, and existing timeout/failure paths.
 - Exact-head CI and final patch review are required before merge.
+
+
+## ComfyUI timeout queue cleanup — 2026-12-24
+
+- The image-generation timeout path now best-effort deletes its own prompt from ComfyUI's pending queue, matching the targeted cleanup strategy used for cancellation.
+- Cleanup failure does not mask the timeout error; the global `/interrupt` endpoint is not used.
+- This cannot stop an already executing remote job; only queued prompt removal is claimed.
+- Added a regression test for exact prompt-ID deletion and absence of global interruption. Exact-head CI and final patch review remain required.

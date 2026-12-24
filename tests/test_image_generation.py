@@ -221,10 +221,11 @@ def test_generate_image_timeout_deletes_only_its_pending_prompt(monkeypatch):
 
     class _Clock:
         def __init__(self):
-            self.values = iter([0.0, 20.0])
+            self.calls = 0
 
         def time(self):
-            return next(self.values)
+            self.calls += 1
+            return 0.0 if self.calls == 1 else 20.0
 
     class _TimeoutClient:
         def __init__(self):

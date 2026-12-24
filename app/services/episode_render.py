@@ -1,4 +1,5 @@
 """Assemble pre-rendered shot clips and timed captions into an episode MP4."""
+import asyncio
 from pathlib import Path
 import shutil
 import subprocess
@@ -64,7 +65,7 @@ def _caption_filter(width: int, height: int, subtitle_filename: str) -> str:
     return f"subtitles=filename={subtitle_filename}:force_style='{style}'"
 
 
-def render_episode(request: EpisodeRenderRequest) -> dict:
+async def render_episode_async(request: EpisodeRenderRequest) -> dict:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise RuntimeError("FFmpeg was not found. Install FFmpeg and add it to PATH.")
@@ -185,24 +186,40 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
         command.append("-an")
     command.extend(["-movflags", "+faststart", str(output_path)])
 
+    process = None
     try:
-        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=1200, cwd=str(render_dir))
-    except subprocess.TimeoutExpired as exc:
-        output_path.unlink(missing_ok=True)
-        raise RuntimeError("FFmpeg episode assembly timed out after 1200 seconds.") from exc
-    except OSError:
-        # The process may fail to launch after creating a partial output file.
+        process = await asyncio.create_subprocess_exec(
+            *command,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            cwd=str(render_dir),
+        )
         try:
+            _, stderr = await asyncio.wait_for(process.communicate(), timeout=1200)
+        except asyncio.TimeoutError as exc:
+            process.kill()
+            await process.communicate()
             output_path.unlink(missing_ok=True)
-        except OSError:
-            pass
+            raise RuntimeError(
+                "FFmpeg episode assembly timed out after 1200 seconds."
+            ) from exc
+        if process.returncode != 0:
+            output_path.unlink(missing_ok=True)
+            error_text = stderr.decode("utf-8", errors="replace")
+            raise RuntimeError(
+                f"FFmpeg episode assembly failed: {error_text[-1800:]}"
+            )
+    except BaseException:
+        # Includes task cancellation: never leave this invocation's FFmpeg
+        # process alive or its partial MP4 on disk.
+        if process is not None and process.returncode is None:
+            process.kill()
+            await process.communicate()
+        output_path.unlink(missing_ok=True)
         raise
     finally:
         concat_path.unlink(missing_ok=True)
         burn_in_path.unlink(missing_ok=True)
-    if result.returncode != 0:
-        output_path.unlink(missing_ok=True)
-        raise RuntimeError(f"FFmpeg episode assembly failed: {result.stderr[-1800:]}")
 
     try:
         _write_srt(request, subtitle_path)
@@ -227,3 +244,9 @@ def render_episode(request: EpisodeRenderRequest) -> dict:
         "audio_included": audio_path is not None,
         "captions_burned_in": request.burn_captions,
     }
+
+
+
+def render_episode(request: EpisodeRenderRequest) -> dict:
+    """Synchronous compatibility wrapper; async callers should await render_episode_async."""
+    return asyncio.run(render_episode_async(request))

@@ -131,3 +131,85 @@ def test_generate_image_cancellation_deletes_only_its_queued_prompt(
         call[0] == "POST" and call[1].endswith("/interrupt")
         for call in client.calls
     )
+
+
+
+def test_generate_image_cancellation_during_submit_removes_only_matching_pending_prompt(
+    monkeypatch,
+):
+    import asyncio
+    import app.services.image_generation as image_generation
+
+    class _SubmitRaceClient:
+        def __init__(self):
+            self.calls = []
+            self.submit_started = asyncio.Event()
+            self.block_submit = asyncio.Event()
+            self.client_id = None
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def post(self, url, json):
+            self.calls.append(("POST", url, json))
+            if url.endswith("/prompt"):
+                self.client_id = json["client_id"]
+                self.submit_started.set()
+                await self.block_submit.wait()
+                return _FakeResponse({"prompt_id": "late-prompt"})
+            if url.endswith("/queue"):
+                return _FakeResponse()
+            raise AssertionError(f"unexpected POST URL: {url}")
+
+        async def get(self, url, **kwargs):
+            self.calls.append(("GET", url, kwargs))
+            if url.endswith("/queue"):
+                return _FakeResponse({
+                    "queue_pending": [
+                        [1, "owned-pending", {}, {"client_id": self.client_id}, []],
+                        [2, "other-pending", {}, {"client_id": "another-client"}, []],
+                    ]
+                })
+            raise AssertionError(f"unexpected GET URL: {url}")
+
+    client = _SubmitRaceClient()
+    monkeypatch.setattr(
+        image_generation.httpx,
+        "AsyncClient",
+        lambda **kwargs: client,
+    )
+    request = ImageGenerationRequest(
+        prompt="A cartoon fox",
+        workflow={"10": {"inputs": {"text": "old"}}},
+        positive_node_id="10",
+        server_url="http://comfy.test:8188",
+    )
+
+    async def run_and_cancel():
+        task = asyncio.create_task(image_generation.generate_image(request))
+        await asyncio.wait_for(client.submit_started.wait(), timeout=1)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run_and_cancel())
+
+    queue_reads = [
+        call for call in client.calls
+        if call[0] == "GET" and call[1].endswith("/queue")
+    ]
+    queue_deletes = [
+        call for call in client.calls
+        if call[0] == "POST" and call[1].endswith("/queue")
+    ]
+    assert len(queue_reads) == 1
+    assert queue_deletes == [
+        (
+            "POST",
+            "http://comfy.test:8188/queue",
+            {"delete": ["owned-pending"]},
+        )
+    ]

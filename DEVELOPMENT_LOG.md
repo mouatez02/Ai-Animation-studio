@@ -308,3 +308,11 @@ For each subsequent work unit, append:
 - **Safety:** Never call ComfyUI's global `/interrupt`; never delete queue entries belonging to another client. Cancellation cleanup uses a fresh HTTP client because the request client's async context has already exited. Running jobs may remain active because the global interrupt is unsafe for shared ComfyUI instances.
 - **Regression:** Simulate cancellation while the `/prompt` response is pending, with both a matching and unrelated queue entry; verify only the matching prompt is deleted.
 - **Validation:** Pending exact-head CI and patch review.
+
+
+### 2026-12-24 — Reap FFmpeg on BaseException during shot composition
+
+- **Finding:** The shot compositor cleaned up FFmpeg for ordinary exceptions and timeouts, but its process cleanup handler caught `Exception` only. `KeyboardInterrupt`, `SystemExit`, and cancellation-like `BaseException` paths could bypass process kill/reap and partial MP4 cleanup.
+- **Changes:** Broaden the process cleanup handler to `BaseException`, kill a still-running FFmpeg process, wait for it to be reaped, remove only the attempt's output file, and re-raise the original exception (while retaining timeout translation).
+- **Regression:** Inject `KeyboardInterrupt` during frame composition and assert FFmpeg is killed/reaped and the partial shot MP4 is removed.
+- **Validation:** Pending exact-head CI and patch review.

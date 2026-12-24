@@ -523,3 +523,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The adapter never uses global `/interrupt`; a job already running may continue on a shared ComfyUI server.
 - Regression coverage verifies that cancellation during submission deletes the matching pending job and preserves another client's queued job.
 - Exact-head CI and final patch review are required before merge.
+
+
+## Shot compositor BaseException cleanup — 2026-12-24
+
+- FFmpeg shot composition now kills and reaps its process and removes its attempt-owned partial MP4 for `BaseException` paths, not only ordinary `Exception` failures.
+- The original exception is re-raised; watchdog timeout reporting remains unchanged.
+- Regression test injects `KeyboardInterrupt` during frame composition and checks process reaping and partial-output cleanup.
+- Exact-head CI and final patch review are required before merge.

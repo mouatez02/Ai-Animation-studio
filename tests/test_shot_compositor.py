@@ -375,3 +375,67 @@ def test_render_composed_shot_watchdog_kills_process_during_blocked_stdin_write(
     assert timers[0].interval == shot_compositor.SHOT_RENDER_TIMEOUT_SECONDS
     assert timers[0].cancelled is True
     assert list(render_dir.glob("shot-*.mp4")) == []
+
+
+def test_render_composed_shot_reaps_ffmpeg_on_base_exception(tmp_path, monkeypatch):
+    render_dir = tmp_path / "renders"
+    asset_dir = tmp_path / "assets"
+    render_dir.mkdir()
+    asset_dir.mkdir()
+    Image.new("RGB", (64, 64), "blue").save(asset_dir / "background.png")
+    monkeypatch.setattr(shot_compositor, "get_settings", lambda: type(
+        "Settings", (), {"media_dir": tmp_path}
+    )())
+    monkeypatch.setattr(shot_compositor.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+
+    class FakeProcess:
+        def __init__(self, command, **kwargs):
+            from pathlib import Path
+            self.output_path = Path(command[-1])
+            self.output_path.write_bytes(b"partial mp4")
+            self.stdin = type("Input", (), {
+                "write": lambda self, data: len(data),
+                "close": lambda self: None,
+            })()
+            self.killed = False
+            self.wait_calls = []
+
+        def poll(self):
+            return -9 if self.killed else None
+
+        def kill(self):
+            self.killed = True
+
+        def wait(self, timeout=None):
+            self.wait_calls.append(timeout)
+            return -9
+
+    instances = []
+
+    def create_process(command, **kwargs):
+        instance = FakeProcess(command, **kwargs)
+        instances.append(instance)
+        return instance
+
+    monkeypatch.setattr(shot_compositor.subprocess, "Popen", create_process)
+    monkeypatch.setattr(
+        shot_compositor,
+        "_compose_frame",
+        lambda *args, **kwargs: (_ for _ in ()).throw(KeyboardInterrupt()),
+    )
+    request = ShotCompositionRequest(
+        title="Base exception cleanup",
+        background_image="background.png",
+        duration_seconds=1,
+        fps=12,
+        width=640,
+        height=360,
+    )
+
+    with pytest.raises(KeyboardInterrupt):
+        shot_compositor.render_composed_shot(request)
+
+    assert len(instances) == 1
+    assert instances[0].killed is True
+    assert instances[0].wait_calls == [None]
+    assert list(render_dir.glob("shot-*.mp4")) == []

@@ -246,7 +246,9 @@ def render_composed_shot(request: ShotCompositionRequest) -> dict:
             raise RuntimeError(
                 f"FFmpeg shot composition timed out after {SHOT_RENDER_TIMEOUT_SECONDS} seconds."
             ) from exc
-        except Exception as exc:
+        except BaseException as exc:
+            # Cancellation and other BaseException paths must not orphan FFmpeg
+            # or leave a partial output behind.
             if process.poll() is None:
                 process.kill()
             process.wait()

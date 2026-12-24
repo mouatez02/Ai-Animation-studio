@@ -305,6 +305,6 @@ For each subsequent work unit, append:
 
 - **Finding:** Cancellation after ComfyUI accepted `/prompt` but before the HTTP response exposed `prompt_id` left the caller unable to target the queued job for deletion.
 - **Changes:** Submit each generation with a unique `client_id`. If cancellation occurs before a `prompt_id` is received, inspect only ComfyUI's pending queue and delete entries whose `extra_data.client_id` matches this invocation. If the prompt ID is known, retain direct ID-based deletion.
-- **Safety:** Never call ComfyUI's global `/interrupt`; never delete queue entries belonging to another client. Running jobs may remain active because the global interrupt is unsafe for shared ComfyUI instances.
+- **Safety:** Never call ComfyUI's global `/interrupt`; never delete queue entries belonging to another client. Cancellation cleanup uses a fresh HTTP client because the request client's async context has already exited. Running jobs may remain active because the global interrupt is unsafe for shared ComfyUI instances.
 - **Regression:** Simulate cancellation while the `/prompt` response is pending, with both a matching and unrelated queue entry; verify only the matching prompt is deleted.
 - **Validation:** Pending exact-head CI and patch review.

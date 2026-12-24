@@ -197,8 +197,7 @@ async def render_episode_async(request: EpisodeRenderRequest) -> dict:
         try:
             _, stderr = await asyncio.wait_for(process.communicate(), timeout=1200)
         except asyncio.TimeoutError as exc:
-            process.kill()
-            await process.communicate()
+            await _kill_and_reap_process(process)
             output_path.unlink(missing_ok=True)
             raise RuntimeError(
                 "FFmpeg episode assembly timed out after 1200 seconds."
@@ -212,9 +211,8 @@ async def render_episode_async(request: EpisodeRenderRequest) -> dict:
     except BaseException:
         # Includes task cancellation: never leave this invocation's FFmpeg
         # process alive or its partial MP4 on disk.
-        if process is not None and process.returncode is None:
-            process.kill()
-            await process.communicate()
+        if process is not None:
+            await _kill_and_reap_process(process)
         output_path.unlink(missing_ok=True)
         raise
     finally:
@@ -245,6 +243,17 @@ async def render_episode_async(request: EpisodeRenderRequest) -> dict:
         "captions_burned_in": request.burn_captions,
     }
 
+
+
+async def _kill_and_reap_process(process) -> None:
+    """Best-effort kill and fully reap one FFmpeg child process."""
+    if process.returncode is None:
+        try:
+            process.kill()
+        except ProcessLookupError:
+            # It exited between the returncode check and kill().
+            pass
+    await asyncio.shield(process.communicate())
 
 
 def render_episode(request: EpisodeRenderRequest) -> dict:

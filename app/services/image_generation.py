@@ -75,6 +75,7 @@ async def generate_image(request: ImageGenerationRequest) -> dict:
     workflow = _patch_workflow(request)
     client_id = str(uuid4())
     prompt_id = None
+    client = None
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, read=30.0)) as client:
             submitted = await client.post(
@@ -119,9 +120,9 @@ async def generate_image(request: ImageGenerationRequest) -> dict:
         # ComfyUI's /interrupt endpoint is global and can stop another user's job.
         # /queue delete targets only this prompt, and only while it is still queued.
         try:
-            if prompt_id:
+            if client is not None and prompt_id:
                 await asyncio.shield(_delete_queued_prompt(client, base_url, prompt_id))
-            else:
+            elif client is not None:
                 # Submission may have reached ComfyUI even if its HTTP response was cancelled.
                 await asyncio.shield(
                     _delete_queued_client_prompts(client, base_url, client_id)

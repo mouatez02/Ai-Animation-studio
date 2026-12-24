@@ -334,3 +334,12 @@ For each subsequent work unit, append:
 - **Regression:** Add a deterministic race test where a worker finishes cancellation handling by returning/registering late outputs; assert parent cancellation waits and removes both earlier and late outputs.
 - **Ownership:** Cleanup continues to use the existing attempt-owned generated URL list and media-storage path validation; unrelated user files remain outside the list.
 - **Validation:** Pending exact-head CI and patch review.
+
+
+### 2026-12-24 — Remove timed-out ComfyUI prompts from the pending queue
+
+- **Finding:** Explicit task cancellation attempted to delete this request's queued ComfyUI prompt, but the generation timeout path raised without attempting the same targeted cleanup.
+- **Changes:** On generation timeout, best-effort delete only the known prompt ID from ComfyUI's pending queue. Cleanup errors do not replace the original timeout error; the global `/interrupt` endpoint is not used.
+- **Regression:** Verify exact prompt-ID deletion and absence of global interruption.
+- **Scope:** Removes a prompt only if it remains pending; does not claim to stop a job already executing remotely.
+- **Validation:** Pending exact-head CI and patch review.

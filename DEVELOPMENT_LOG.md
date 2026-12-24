@@ -299,3 +299,12 @@ For each subsequent work unit, append:
 - **Changes:** Track each generated SFX path immediately after the worker returns from synthesis. On cancellation or another batch-level exception, clean only the paths registered by this invocation and re-raise the original exception.
 - **Regression:** Cancel a two-cue batch after the first cue has completed while the second remains pending; verify the completed generated file is removed and an unrelated user audio file remains.
 - **Validation:** Pending exact-head CI and patch review.
+
+
+### 2026-12-24 — Close the ComfyUI prompt-submission cancellation race
+
+- **Finding:** Cancellation after ComfyUI accepted `/prompt` but before the HTTP response exposed `prompt_id` left the caller unable to target the queued job for deletion.
+- **Changes:** Submit each generation with a unique `client_id`. If cancellation occurs before a `prompt_id` is received, inspect only ComfyUI's pending queue and delete entries whose `extra_data.client_id` matches this invocation. If the prompt ID is known, retain direct ID-based deletion.
+- **Safety:** Never call ComfyUI's global `/interrupt`; never delete queue entries belonging to another client. Running jobs may remain active because the global interrupt is unsafe for shared ComfyUI instances.
+- **Regression:** Simulate cancellation while the `/prompt` response is pending, with both a matching and unrelated queue entry; verify only the matching prompt is deleted.
+- **Validation:** Pending exact-head CI and patch review.

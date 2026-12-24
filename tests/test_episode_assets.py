@@ -180,3 +180,90 @@ def test_generate_episode_asset_pack_cancellation_cleans_completed_outputs_and_p
     assert not generated_preview.exists()
     assert preserved.read_bytes() == b"keep"
     assert sorted(path.name for path in asset_dir.iterdir()) == ["unrelated.png"]
+
+
+def test_cancellation_waits_for_workers_before_cleaning_late_outputs(monkeypatch, tmp_path):
+    asset_dir = tmp_path / "assets"
+    asset_dir.mkdir()
+    late_file = asset_dir / "late-location.png"
+    late_preview = asset_dir / "late-location-preview.png"
+    character_file = asset_dir / "character.png"
+    character_preview = asset_dir / "character-preview.png"
+    character_done = asyncio.Event()
+    location_cancelled = asyncio.Event()
+    finish_location_cleanup = asyncio.Event()
+
+    plan = EpisodePlan(
+        title="Late cancellation output",
+        target_duration_seconds=20,
+        visual_style="stylized 2D cartoon",
+        characters=[{
+            "id": "fox",
+            "name": "Fox",
+            "appearance_prompt": "An orange fox.",
+        }],
+        shots=[{
+            "id": "shot-1",
+            "location": "Forest clearing",
+            "visual_prompt": "The fox waits in a forest.",
+            "character_ids": ["fox"],
+        }],
+    )
+
+    async def fake_generate(request):
+        if request.asset_id.startswith("character-"):
+            character_file.write_bytes(b"character")
+            character_preview.write_bytes(b"character preview")
+            character_done.set()
+            return {
+                "prompt_id": "character-prompt",
+                "file_url": "/media/assets/character.png",
+                "preview_url": "/media/assets/character-preview.png",
+                "width": 1024,
+                "height": 1024,
+            }
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            # Simulate a worker finishing cancellation cleanup and returning
+            # an output that must be registered before the parent cleans files.
+            location_cancelled.set()
+            await finish_location_cleanup.wait()
+            late_file.write_bytes(b"late output")
+            late_preview.write_bytes(b"late preview")
+            return {
+                "prompt_id": "location-prompt",
+                "file_url": "/media/assets/late-location.png",
+                "preview_url": "/media/assets/late-location-preview.png",
+                "width": 1024,
+                "height": 1024,
+            }
+
+    monkeypatch.setattr(episode_assets, "generate_image", fake_generate)
+    monkeypatch.setattr(
+        episode_assets,
+        "cleanup_generated_images",
+        lambda urls, directory: media_storage.cleanup_generated_images(urls, asset_dir),
+    )
+    request = EpisodeAssetGenerationRequest(
+        plan=plan,
+        workflow={"1": {"inputs": {"text": "placeholder"}}},
+        positive_node_id="1",
+    )
+
+    async def run_and_cancel():
+        task = asyncio.create_task(episode_assets.generate_episode_asset_pack(request))
+        await asyncio.wait_for(character_done.wait(), timeout=1)
+        task.cancel()
+        await asyncio.wait_for(location_cancelled.wait(), timeout=1)
+        assert not task.done()
+        finish_location_cleanup.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(run_and_cancel())
+
+    assert not character_file.exists()
+    assert not character_preview.exists()
+    assert not late_file.exists()
+    assert not late_preview.exists()

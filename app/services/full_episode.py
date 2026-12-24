@@ -11,7 +11,7 @@ from app.services.episode_assets import generate_episode_asset_pack
 from app.services.background_removal import remove_image_background
 from app.services.episode_shot_render import render_episode_shots
 from app.services.episode_audio import produce_episode_audio_with_lipsync
-from app.services.episode_render import render_episode
+from app.services.episode_render import render_episode_async
 from app.models.render_quality import RenderQualityRequest
 from app.services.render_quality import inspect_render
 from app.services.visual_asset_qc import inspect_episode_visual_assets
@@ -187,7 +187,7 @@ async def produce_episode(request: FullEpisodeProductionRequest) -> dict:
                 duration_seconds=rendered.duration_seconds,
                 captions=shot.captions,
             ))
-        final = render_episode(EpisodeRenderRequest(
+        final = await render_episode_async(EpisodeRenderRequest(
             title=plan.title,
             shots=shot_inputs,
             fps=request.fps,

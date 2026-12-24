@@ -16,6 +16,8 @@ def _mock_async_ffmpeg(monkeypatch, handler):
             self.returncode = None
 
         async def communicate(self):
+            if self.returncode is not None:
+                return b"", b""
             result = handler(self.command, **self.kwargs)
             self.returncode = result.returncode
             stderr = result.stderr

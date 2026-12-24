@@ -1,6 +1,6 @@
 import asyncio
 
-from app.models.production import EpisodePlan
+from app.models.production import AudioCue, EpisodePlan
 from app.services import episode_audio, lip_sync, sound_effects, speech, viseme_assets
 
 
@@ -285,8 +285,8 @@ def test_sound_effect_batch_cleans_completed_assets_when_cancelled(monkeypatch, 
     plan = _plan()
     shot = plan.shots[0].model_copy(update={
         "audio_cues": [
-            {"kind": "sfx", "description": "First effect"},
-            {"kind": "sfx", "description": "Second effect"},
+            AudioCue(kind="sfx", description="First effect"),
+            AudioCue(kind="sfx", description="Second effect"),
         ]
     })
     plan = plan.model_copy(update={"shots": [shot]})
@@ -296,7 +296,7 @@ def test_sound_effect_batch_cleans_completed_assets_when_cancelled(monkeypatch, 
         await asyncio.wait_for(first_done.wait(), timeout=1)
         await asyncio.wait_for(second_started.wait(), timeout=1)
         # Let the first worker return and register its owned path before cancellation.
-        await asyncio.sleep(0)
+        await asyncio.sleep(0.01)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task

@@ -325,3 +325,12 @@ For each subsequent work unit, append:
 - **Compatibility:** Kept the synchronous `render_episode` entry point as a wrapper for existing synchronous callers and tests.
 - **Regression:** Verify the event loop remains responsive during final assembly, cancellation kills/reaps the child, partial output and concat manifest are removed, and the source shot remains intact. Existing timeout/failure/output tests now mock the async process interface.
 - **Validation:** Pending exact-head CI and patch review.
+
+
+### 2026-12-24 — Await episode asset workers before cancellation cleanup
+
+- **Finding:** Episode asset generation used `asyncio.gather(..., return_exceptions=True)`. When the parent task is cancelled, gather propagates cancellation to children but the orchestration must not assume every child's cancellation handler and output registration has completed before local file cleanup begins.
+- **Changes:** Create explicit worker tasks; on parent cancellation/failure, cancel unfinished workers, await all workers with `return_exceptions=True`, then clean the complete list of attempt-owned output URLs.
+- **Regression:** Add a deterministic race test where a worker finishes cancellation handling by returning/registering late outputs; assert parent cancellation waits and removes both earlier and late outputs.
+- **Ownership:** Cleanup continues to use the existing attempt-owned generated URL list and media-storage path validation; unrelated user files remain outside the list.
+- **Validation:** Pending exact-head CI and patch review.

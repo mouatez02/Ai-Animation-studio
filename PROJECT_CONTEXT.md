@@ -540,3 +540,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The synchronous `render_episode` wrapper remains for compatibility; async orchestration uses the async entry point.
 - Regression coverage checks event-loop responsiveness, cancellation cleanup, preservation of source shots, and existing timeout/failure paths.
 - Exact-head CI and final patch review are required before merge.
+
+
+## Episode asset worker cancellation ordering — 2026-12-24
+
+- Episode asset generation now retains explicit worker tasks.
+- On cancellation or orchestration failure, unfinished workers are cancelled and all workers are awaited before local output cleanup. This ensures outputs registered during worker cancellation are included in cleanup.
+- A regression test exercises a late-output registration race and verifies completed and late attempt-owned files are removed.
+- Unrelated files remain protected by the existing URL ownership and media-storage cleanup validation.
+- Exact-head CI and patch review are required before merge.

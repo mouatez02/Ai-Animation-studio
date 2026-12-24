@@ -399,3 +399,80 @@ def test_render_episode_cleans_partial_output_when_ffmpeg_cannot_launch(tmp_path
     assert list(render_dir.glob("episode-*.mp4")) == []
     assert list(render_dir.glob(".concat-*.txt")) == []
     assert source.read_bytes() == b"source-shot"
+
+
+def test_render_episode_async_keeps_event_loop_responsive_and_reaps_on_cancel(
+    tmp_path, monkeypatch
+):
+    import asyncio
+    from types import SimpleNamespace
+    from app.services import episode_render
+
+    render_dir = tmp_path / "renders"
+    render_dir.mkdir()
+    source = render_dir / "a.mp4"
+    source.write_bytes(b"source-shot")
+    monkeypatch.setattr(
+        episode_render, "get_settings",
+        lambda: SimpleNamespace(media_dir=tmp_path),
+    )
+    monkeypatch.setattr(episode_render.shutil, "which", lambda _: "/usr/bin/ffmpeg")
+
+    class FakeProcess:
+        def __init__(self, output_path):
+            self.returncode = None
+            self.killed = False
+            self.started = asyncio.Event()
+            self.finished = asyncio.Event()
+            self.output_path = Path(output_path)
+            self.output_path.write_bytes(b"partial-final-video")
+
+        async def communicate(self):
+            self.started.set()
+            await self.finished.wait()
+            return b"", b""
+
+        def kill(self):
+            self.killed = True
+            self.returncode = -9
+            self.finished.set()
+
+    processes = []
+
+    async def fake_create_subprocess_exec(*command, **kwargs):
+        process = FakeProcess(command[-1])
+        processes.append(process)
+        return process
+
+    monkeypatch.setattr(
+        episode_render.asyncio,
+        "create_subprocess_exec",
+        fake_create_subprocess_exec,
+    )
+
+    async def scenario():
+        task = asyncio.create_task(
+            episode_render.render_episode_async(_render_request_for_failure_test())
+        )
+        await asyncio.wait_for(processes_started(), timeout=1)
+        # A separate coroutine must run while FFmpeg is awaiting its output.
+        heartbeat = asyncio.Event()
+        asyncio.get_running_loop().call_soon(heartbeat.set)
+        await asyncio.wait_for(heartbeat.wait(), timeout=0.2)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    async def processes_started():
+        while not processes:
+            await asyncio.sleep(0)
+        await processes[0].started.wait()
+
+    asyncio.run(scenario())
+
+    assert len(processes) == 1
+    assert processes[0].killed is True
+    assert processes[0].returncode == -9
+    assert source.read_bytes() == b"source-shot"
+    assert list(render_dir.glob("episode-*.mp4")) == []
+    assert list(render_dir.glob(".concat-*.txt")) == []

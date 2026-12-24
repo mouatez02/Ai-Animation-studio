@@ -133,7 +133,6 @@ def test_generate_image_cancellation_deletes_only_its_queued_prompt(
     )
 
 
-
 def test_generate_image_cancellation_during_submit_removes_only_matching_pending_prompt(
     monkeypatch,
 ):

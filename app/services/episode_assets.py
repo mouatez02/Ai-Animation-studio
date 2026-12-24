@@ -48,11 +48,20 @@ async def generate_episode_asset_pack(
             )
         return asset, result
 
+    tasks = [
+        asyncio.create_task(generate_one(asset), name=f"episode-asset:{asset.id}")
+        for asset in assets
+    ]
     try:
-        results = await asyncio.gather(
-            *(generate_one(asset) for asset in assets), return_exceptions=True
-        )
+        results = await asyncio.gather(*tasks, return_exceptions=True)
     except BaseException:
+        # gather propagates cancellation to children but does not guarantee their
+        # cancellation handlers have finished before it raises. Wait for every
+        # worker so late completed outputs are registered before local cleanup.
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         cleanup_generated_images(generated_urls, get_settings().media_dir / "assets")
         raise
     generated: dict[str, GeneratedEpisodeAsset] = {}

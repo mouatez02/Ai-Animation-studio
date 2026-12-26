@@ -159,7 +159,7 @@ def build_episode_stage_handlers(
         ))
         if result.failures or result.rendered_count != len(plan.shots):
             details = "; ".join(result.failures[:8]) if result.failures else (
-                f"Only {result.rendered_count} of {len(plan['shots'])} shots were rendered"
+                f"Only {result.rendered_count} of {len(plan.shots)} shots were rendered"
             )
             raise RuntimeError("Shot rendering incomplete: " + details)
         return result

@@ -435,3 +435,15 @@ For each subsequent work unit, append:
 - **Result:** Main now includes a dedicated-thread lease heartbeat. It renews a lease independently of the asyncio event loop, reports renewal rejection through `assert_alive()`, and stops the thread on context exit.
 - **Limitation:** The helper is not yet integrated into `produce_episode` or the API. It is a prerequisite, not a claim that production can already resume.
 - **Next:** Add a durable execution runtime that owns the production ID, exclusive claim, heartbeat, per-stage attempt transitions, checkpoint validation, and final completion/failure. Integrate it behind a separate opt-in endpoint first; retain the legacy endpoint until restart tests prove compatibility.
+
+
+### 2026-12-26 — Define versioned episode stage checkpoint contracts
+
+- **Verified baseline:** PR #121 merged as `3319437215f17e5a383c4954e41ba7b007b7abd3`; final PR-head Python CI and Tests passed.
+- **Change:** Added `production_stage_contracts.py` with a stable ordered stage registry matching the current `produce_episode` flow: planning, plan preflight, visual asset generation, visual asset preflight, audio generation, shot rendering, final assembly, and final quality control.
+- **Checkpoint format:** Versioned JSON payload plus a media artifact manifest. Local `/media/...` URLs are converted to safe media-root-relative paths and recorded with exact byte size and SHA-256. Pydantic models are serialized using JSON mode.
+- **Reuse validation:** Checkpoint reads verify schema version, stage identity, payload shape, and all artifact hashes through the existing recovery validator. Unsafe paths, query/fragment URLs, symlinks, missing files, and tampered artifacts are rejected.
+- **Tests:** Added coverage for registry uniqueness/order, Pydantic serialization, JSON-only stages, path safety, symlinks/missing files, schema/stage mismatch, tampering and unsupported payload values.
+- **Integration boundary:** These contracts are not yet wired into `produce_episode`. The registry and output shape are the prerequisite for a later stage-by-stage durable executor; legacy production remains unchanged.
+- **Validation:** Exact-head Python CI and Tests pending. Do not merge until both pass.
+- **Next:** Build the opt-in durable executor using this registry, SQLite store, heartbeat and recovery planner; only then connect it to a separate API route and add end-to-end interruption/restart tests.

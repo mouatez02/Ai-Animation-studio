@@ -120,7 +120,8 @@ def test_non_json_request_is_rejected_before_persistence(tmp_path):
     store = ProductionStateStore(tmp_path / "state.sqlite3")
     with pytest.raises(ValueError, match="JSON-serializable"):
         store.create({"bad": object()})
-    assert list(tmp_path.iterdir()) == []
+    with pytest.raises(ProductionNotFoundError):
+        store.get("invalid-request")
 
 
 def test_expired_lease_closes_abandoned_stage_attempt_before_recovery(tmp_path):

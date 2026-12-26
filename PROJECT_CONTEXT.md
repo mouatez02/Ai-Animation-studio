@@ -659,5 +659,5 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Branch `feat/episode-stage-adapters` maps actual episode services into the eight registered durable handlers: planning/preflight, ComfyUI assets, cutouts/QC, audio, shot rendering, final assembly and QC.
 - The existing legacy `produce_episode` and `/episodes/produce` are unchanged.
 - Local media URLs (including generated cutouts) are retained in stage outputs for SHA-256 checkpoint validation.
-- This adapter layer is not yet exposed by an API and has not yet passed end-to-end provider/restart tests. Failed provider calls may leave orphaned partial files.
+- This adapter layer is not yet exposed by an API and has not yet passed end-to-end provider/restart tests. Initial exact-head Python CI and Tests passed; a subsequent diagnostic-path type correction was made and needs fresh CI before merge. Failed provider calls may leave orphaned partial files.
 - Next: exact-head CI, then a separate opt-in durable create/status API and endpoint/restart tests. Keep the legacy route untouched.

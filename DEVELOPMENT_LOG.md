@@ -369,3 +369,6 @@ For each subsequent work unit, append:
 - **Validation:** GitHub Actions exact-PR-head CI is pending. Do not merge until Python CI and Tests both pass on the final head.
 - **Remaining risks:** SQLite is appropriate for a single-host deployment and local durable state; multi-host workers sharing a network filesystem are not supported by this design. A production deployment must choose a persistent local volume and configure the database path. Stage outputs currently store JSON metadata only; they are not proof that referenced media files still exist or are intact.
 - **Next step:** Validate exact-head CI, review transaction/lease edge cases, then add a pure recovery planner that reuses only completed checkpoints whose required artifacts pass path-safe existence/integrity validation.
+
+
+- **CI correction:** The first exact-head test run exposed two test/repository-shape issues (nullable `error_json` was left in the returned stage-attempt dictionary; the invalid-input test incorrectly expected SQLite initialization files not to exist). Fixed the decoder to consume nullable fields consistently and changed the test to assert that no production record was persisted. The initial run had 420 passed and 2 failed; the corrected head requires a fresh full CI run. No merge until the corrected exact head passes.

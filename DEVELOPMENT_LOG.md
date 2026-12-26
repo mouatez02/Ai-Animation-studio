@@ -447,3 +447,13 @@ For each subsequent work unit, append:
 - **Integration boundary:** These contracts are not yet wired into `produce_episode`. The registry and output shape are the prerequisite for a later stage-by-stage durable executor; legacy production remains unchanged.
 - **Validation:** Exact-head Python CI and Tests pending. Do not merge until both pass.
 - **Next:** Build the opt-in durable executor using this registry, SQLite store, heartbeat and recovery planner; only then connect it to a separate API route and add end-to-end interruption/restart tests.
+
+
+### 2026-12-26 — Merge versioned episode stage checkpoint contracts
+
+- **Merge:** PR #122 squash-merged as `30b929b17a1561d477f2a1e71ff1168e7dad8838`.
+- **Exact-head validation:** Python CI run `51957875865` and Tests run `51957875886` passed on final PR head `dd6128817e94f5e19c38ea481d86714dd2b9e83d`.
+- **Change:** Added an ordered eight-stage registry matching the current production pipeline and versioned checkpoint creation/read helpers.
+- **Integrity:** Checkpoints serialize Pydantic outputs to JSON and hash all embedded local media outputs (relative path, exact size, SHA-256). Reads reject unsafe paths, symlinks, missing/tampered artifacts, wrong stage IDs and unsupported schema versions.
+- **Scope:** The contracts remain isolated and are not yet called from `produce_episode`. The SQLite state store, recovery planner, heartbeat and stage contracts now exist as separate tested building blocks; end-to-end durable execution is still pending.
+- **Next:** Implement the durable execution coordinator that claims a production, owns its heartbeat, executes/records each stage, restores validated checkpoint payloads, and persists final state. Then expose it through a separate opt-in API route and test worker interruption/restart before considering replacement of the legacy endpoint.

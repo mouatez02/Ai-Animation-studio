@@ -162,7 +162,7 @@ def build_episode_stage_handlers(
                 f"Only {result.rendered_count} of {len(plan.shots)} shots were rendered"
             )
             raise RuntimeError("Shot rendering incomplete: " + details)
-        return result
+        return result.model_dump(mode="json")
 
     async def final_assembly(previous):
         plan = _model(EpisodePlan, previous["episode_planning"])

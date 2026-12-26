@@ -397,3 +397,6 @@ For each subsequent work unit, append:
 - **Regression:** Added a test that captures a repository connection and confirms it is closed after a read operation.
 - **Validation:** Exact-head CI pending. No merge until Python CI and Tests both pass.
 - **Next step:** Pass exact-head CI, then continue with explicit production stage contracts and checkpoint integration design.
+
+
+- **CI correction:** The first exact-head run exposed that the initial replacement had changed only schema initialization while ten repository methods still used the raw connection context. The connection-closure regression correctly caught this. Replaced all remaining ten call sites with `_connection()`; the corrected exact-head CI must pass before merge.

@@ -151,7 +151,7 @@ def build_episode_stage_handlers(
             width=request.width,
             height=request.height,
         ))
-        if result.failures or result.rendered_count != len(plan["shots"]):
+        if result.failures or result.rendered_count != len(plan.shots):
             details = "; ".join(result.failures[:8]) if result.failures else (
                 f"Only {result.rendered_count} of {len(plan['shots'])} shots were rendered"
             )
@@ -173,7 +173,7 @@ def build_episode_stage_handlers(
             for shot in plan.shots
         ]
         return await render_episode_async(EpisodeRenderRequest(
-            title=plan["title"],
+            title=plan.title,
             shots=shot_inputs,
             fps=request.fps,
             width=request.width,

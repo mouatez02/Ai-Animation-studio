@@ -531,3 +531,15 @@ For each subsequent work unit, append:
 - **Operational limitation:** FastAPI BackgroundTasks are process-local, not a dedicated durable queue. If the server process exits mid-job, SQLite checkpoints remain and the explicit resume endpoint can restart after lease expiry, but automatic startup scanning/requeue and multi-process scheduling are not implemented. Do not claim automatic crash recovery.
 - **Validation:** Exact-head Python CI and Tests pending. Do not merge until both pass.
 - **Next:** Validate CI, then implement startup recovery/scheduling only after defining deployment worker ownership and single-host/multi-process constraints.
+
+
+### 2026-12-26 — Merge opt-in durable episode job API
+
+- **Merge:** PR #125 squash-merged as `89b60c4fec9a582351ff33268c1a83dacc735afc`.
+- **Exact-head validation:** Python CI run `51960825999` and Tests run `51960825986` both passed on PR head `6d8d8b542eee174205f0aad0b39450c24d671fa9`.
+- **API:** Added durable job create/status/resume endpoints and configurable SQLite state database.
+- **Execution:** Persisted request is reconstructed into the real eight-stage adapter registry and executed through the durable executor. Stage output payloads are normalized to JSON-safe dictionaries so live and resumed execution share the same shapes.
+- **Compatibility:** Legacy `/episodes/produce` remains unchanged; durable jobs are opt-in.
+- **Operational boundary:** FastAPI BackgroundTasks are process-local. SQLite checkpoints survive process exit, but automatic startup requeue and a dedicated multi-process worker are not implemented. Explicit resume is required after lease expiry. Do not claim automatic crash recovery or production-grade distributed queue semantics.
+- **Post-merge CI:** Python CI run `51960992685` on merge commit `89b60c4fec9a582351ff33268c1a83dacc735afc` is queued; awaiting result.
+- **Next:** Implement single-owner worker lifecycle and startup recovery for the deployment model, plus integration tests that terminate/restart the worker between real stage boundaries. Add bounded concurrency and idempotent job dispatch before production rollout.

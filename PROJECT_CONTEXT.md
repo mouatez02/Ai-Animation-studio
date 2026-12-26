@@ -595,3 +595,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - PR #119 merged as `c6ff923492134bce0ff54c49ec1ef76986233f6c`; exact-head Python CI and Tests passed. The artifact-validated recovery planner is now on `main`, but is still isolated from `produce_episode`.
 - Follow-up review found that SQLite's connection context manager does not close connections. A focused fix branch now routes all repository connection scopes through a context manager that commits/rolls back and always closes handles. The first CI run caught ten remaining raw call sites; all were corrected, and fresh exact-head CI is pending.
 - Do not integrate restart recovery until the connection-lifecycle fix passes and stable per-stage input/output contracts are defined.
+
+
+## Verified status after PR #120 — 2026-12-26
+
+- Main commit `4b37a2568849b42c4d48c16324a647c9ae75de56` has successful post-merge Python CI and Tests.
+- The durable SQLite store and artifact-validated recovery planner are present on main, but `produce_episode` and `/episodes/produce` still use the original linear path; actual restartable production is not implemented yet.
+- Pipeline inspection identified a lease-duration hazard: synchronous shot rendering can block the asyncio event loop, so a coroutine-only heartbeat would not renew the lease during rendering.
+- Branch `feat/production-worker-lease-heartbeat` adds a dedicated-thread lease heartbeat with fail-closed checks and focused tests. It is not integrated yet. Exact-head CI is pending.
+- Before production integration: use a durable production ID, claim exclusive worker ownership, run the heartbeat, validate checkpoints at each stable stage boundary, and fence all writes after lease loss. Preserve legacy API behavior until end-to-end interruption/restart tests pass.

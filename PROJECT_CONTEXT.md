@@ -686,3 +686,14 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Legacy `/episodes/produce` remains unchanged.
 - **Operational limitation:** execution currently uses FastAPI BackgroundTasks (process-local). After a process crash, checkpoints remain but the user must explicitly resume after lease expiry; no automatic startup requeue or dedicated multi-process worker exists.
 - Exact-head CI is pending. Do not merge until Python CI and Tests pass.
+
+
+## Latest verified milestone — PR #125 merged
+
+- PR #125 merged as `89b60c4fec9a582351ff33268c1a83dacc735afc`.
+- Its exact PR head `6d8d8b542eee174205f0aad0b39450c24d671fa9` passed Python CI and Tests.
+- Main now exposes opt-in durable episode job create/status/resume endpoints backed by SQLite and the eight real stage adapters.
+- The legacy `/episodes/produce` endpoint remains unchanged.
+- **Operational boundary:** execution uses process-local FastAPI BackgroundTasks. Persisted checkpoints can be resumed explicitly after lease expiry, but automatic startup recovery and dedicated multi-process worker scheduling are not implemented. Do not claim automatic crash recovery.
+- Post-merge Python CI on merge commit `89b60c4fec9a582351ff33268c1a83dacc735afc` is queued.
+- Next: single-owner worker lifecycle, startup recovery, bounded concurrency, idempotent dispatch, and process-restart integration tests before production rollout.

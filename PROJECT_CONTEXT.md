@@ -670,3 +670,5 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Generated asset, cutout, audio, shot and final media URLs are retained for checkpoint artifact hashing.
 - **Not yet complete:** no API route or background worker invokes these adapters. End-to-end provider restart and real media recovery remain unproven. The legacy `/episodes/produce` route remains unchanged.
 - Next: opt-in durable job API, process-lifecycle-safe worker with startup recovery, status polling, concurrency controls, and simulated process restart tests before production enablement.
+
+- Post-merge validation for PR #124 passed: Python CI run `51960360963` and Tests run `51960360909` on main commit `19155240f1f15ab422ad2aea5239701435990d7a`.

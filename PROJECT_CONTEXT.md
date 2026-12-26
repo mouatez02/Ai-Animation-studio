@@ -635,6 +635,6 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 - Main includes the SQLite state store, recovery planner, threaded lease heartbeat and versioned eight-stage checkpoint contracts.
 - Branch `feat/durable-production-executor` adds a generic coordinator that claims work, starts heartbeat renewal, reuses only verified earlier checkpoints, records each attempt, supports sync/async stage handlers, and persists completion/failure.
-- Tests cover successful execution, failure at a stage followed by resume without repeating earlier completed stages, async handlers and registry validation.
+- Tests cover successful execution, failure at a stage followed by resume without repeating earlier completed stages, async handlers and registry validation. First full CI reported one incorrect resume-test assertion (462 passed); the assertion range was corrected and fresh exact-head CI is pending.
 - Important boundary: the coordinator is not yet wired to concrete episode-generation stage adapters or a public API route. Actual full-episode crash/restart is not yet proven.
 - Next: exact-head CI, then opt-in durable API/status routes and adapters. Keep legacy `/episodes/produce` unchanged until real provider interruption and media artifact recovery tests pass.

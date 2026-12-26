@@ -661,3 +661,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Local media URLs (including generated cutouts) are retained in stage outputs for SHA-256 checkpoint validation.
 - This adapter layer is not yet exposed by an API and has not yet passed end-to-end provider/restart tests. Initial exact-head Python CI and Tests passed; a subsequent diagnostic-path type correction was made and needs fresh CI before merge. Failed provider calls may leave orphaned partial files.
 - Next: exact-head CI, then a separate opt-in durable create/status API and endpoint/restart tests. Keep the legacy route untouched.
+
+
+## Latest verified milestone — PR #124 merged
+
+- PR #124 merged as `049f503f33c38838a555de4c81a2f626e2e2db49`; final PR head `8663d3c86a0c5f6442d76778173d94e8c06f668c` passed Python CI and Tests.
+- Main now includes concrete handler adapters mapping real episode services to all eight durable stage contracts: planning/preflight, ComfyUI assets, cutouts/visual QC, audio, shot rendering, final assembly and final QC.
+- Generated asset, cutout, audio, shot and final media URLs are retained for checkpoint artifact hashing.
+- **Not yet complete:** no API route or background worker invokes these adapters. End-to-end provider restart and real media recovery remain unproven. The legacy `/episodes/produce` route remains unchanged.
+- Next: opt-in durable job API, process-lifecycle-safe worker with startup recovery, status polling, concurrency controls, and simulated process restart tests before production enablement.

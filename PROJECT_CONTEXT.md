@@ -638,3 +638,13 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Tests cover successful execution, failure at a stage followed by resume without repeating earlier completed stages, async handlers and registry validation. First full CI reported one incorrect resume-test assertion (462 passed); the assertion range was corrected and fresh exact-head CI is pending.
 - Important boundary: the coordinator is not yet wired to concrete episode-generation stage adapters or a public API route. Actual full-episode crash/restart is not yet proven.
 - Next: exact-head CI, then opt-in durable API/status routes and adapters. Keep legacy `/episodes/produce` unchanged until real provider interruption and media artifact recovery tests pass.
+
+
+## Latest verified milestone — PR #123 merged
+
+- PR #123 merged as `199b3895bb24b346b531a159b651f4d9cda4786b`. Its final PR head `f4294114cb1a3e2aa9267c9ef1c37d9be16772df` passed Python CI and Tests.
+- Main now includes a generic `DurableProductionExecutor`: exclusive worker claim, threaded lease heartbeat, recovery planning, verified checkpoint reuse, per-stage attempts, sync/async handlers, and durable terminal state.
+- Tests verify eight-stage completion and recovery after a simulated audio-stage interruption without rerunning earlier successful stages.
+- **Not yet complete:** the executor is not wired to the real `produce_episode` pipeline and no durable API endpoint exists yet. Do not describe production as fully restartable.
+- Post-merge CI on merge commit `199b3895bb24b346b531a159b651f4d9cda4786b` is running.
+- Next: opt-in durable create/status API, concrete adapters for real episode stages, and end-to-end interruption/restart tests. Keep legacy `/episodes/produce` unchanged until those pass.

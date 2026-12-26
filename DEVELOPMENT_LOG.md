@@ -488,3 +488,18 @@ For each subsequent work unit, append:
 
 
 - **Post-merge validation completed:** Python CI run `51958710380` and Tests run `51958710377` passed on current main commit `111277e98d30e4bbb1f4f4c5676529159b263e80`. No post-merge failure remains for PR #123.
+
+
+### 2026-12-26 — Connect concrete episode services to durable stage contracts (PR pending)
+
+- **Verified baseline:** PR #123 is merged; Python CI and Tests passed on main commit `111277e98d30e4bbb1f4f4c5676529159b263e80`.
+- **Change:** Added `build_episode_stage_handlers()` to map the real production services into the eight durable stage names: planning, plan/audio/speech preflight, ComfyUI asset generation, character cutouts and visual/composition QC, speech/audio generation, shot rendering, final FFmpeg assembly, and final render QC.
+- **Resume boundary:** Each handler consumes prior-stage JSON payloads and reconstructs typed Pydantic models where required. The request is captured as immutable job input. Existing `produce_episode` and `/episodes/produce` are untouched.
+- **Artifact integrity:** Persisted stage outputs expose local media URLs for generated assets, cutouts, audio, rendered shots and final output so the existing checkpoint manifest can hash them before reuse.
+- **Tests:** Added an import/registry contract test confirming the real adapter factory returns all eight handlers in the exact durable stage order.
+- **Known limitation:** This is the concrete adapter layer only. It is not yet exposed through an API or exercised end-to-end against mocked providers and a simulated restart. Partial files created inside a failed provider stage may require later orphan cleanup.
+- **Validation:** Exact-head Python CI and Tests pending. Do not merge until both pass.
+- **Next:** Add a separately named opt-in durable create/status API with a persistent state DB and a bounded background execution strategy, then add endpoint and stage-boundary recovery tests. Do not replace the legacy endpoint.
+
+
+- **CI correction:** The exact-head run on `2e483c5238a1e148846ffcffbbbaf7fea64a2a34` passed Python CI and Tests. A subsequent defensive-path review found one diagnostic-only reference using dictionary indexing on the typed EpisodePlan in the incomplete-shot error branch; corrected it on the PR branch. Fresh CI for the updated head is pending; do not merge until it passes.

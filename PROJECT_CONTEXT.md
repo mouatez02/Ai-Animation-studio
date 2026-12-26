@@ -593,5 +593,5 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 ## Current checkpoint — 2026-12-26 (after PR #119)
 
 - PR #119 merged as `c6ff923492134bce0ff54c49ec1ef76986233f6c`; exact-head Python CI and Tests passed. The artifact-validated recovery planner is now on `main`, but is still isolated from `produce_episode`.
-- Follow-up review found that SQLite's connection context manager does not close connections. A focused fix branch replaces direct `with self._connect()` usage with a repository context manager that commits/rolls back and always closes handles; a regression test checks closure. CI is pending.
+- Follow-up review found that SQLite's connection context manager does not close connections. A focused fix branch now routes all repository connection scopes through a context manager that commits/rolls back and always closes handles. The first CI run caught ten remaining raw call sites; all were corrected, and fresh exact-head CI is pending.
 - Do not integrate restart recovery until the connection-lifecycle fix passes and stable per-stage input/output contracts are defined.

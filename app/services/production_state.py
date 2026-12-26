@@ -152,8 +152,10 @@ class ProductionStateStore:
         attempts = []
         for row in rows:
             item = dict(row)
-            item["outputs"] = json.loads(item.pop("outputs_json")) if item.get("outputs_json") else None
-            item["error"] = json.loads(item.pop("error_json")) if item.get("error_json") else None
+            outputs_json = item.pop("outputs_json")
+            error_json = item.pop("error_json")
+            item["outputs"] = json.loads(outputs_json) if outputs_json else None
+            item["error"] = json.loads(error_json) if error_json else None
             attempts.append(item)
         return attempts
 

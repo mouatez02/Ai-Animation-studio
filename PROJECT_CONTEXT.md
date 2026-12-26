@@ -602,5 +602,5 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Main commit `4b37a2568849b42c4d48c16324a647c9ae75de56` has successful post-merge Python CI and Tests.
 - The durable SQLite store and artifact-validated recovery planner are present on main, but `produce_episode` and `/episodes/produce` still use the original linear path; actual restartable production is not implemented yet.
 - Pipeline inspection identified a lease-duration hazard: synchronous shot rendering can block the asyncio event loop, so a coroutine-only heartbeat would not renew the lease during rendering.
-- Branch `feat/production-worker-lease-heartbeat` adds a dedicated-thread lease heartbeat with fail-closed checks and focused tests. It is not integrated yet. Exact-head CI is pending.
+- Branch `feat/production-worker-lease-heartbeat` adds a dedicated-thread lease heartbeat with fail-closed checks and focused tests. Its first CI run found 3 lifecycle/test failures (444 passed); the implementation and test were corrected, and fresh exact-head CI is pending. It is not integrated yet.
 - Before production integration: use a durable production ID, claim exclusive worker ownership, run the heartbeat, validate checkpoints at each stable stage boundary, and fence all writes after lease loss. Preserve legacy API behavior until end-to-end interruption/restart tests pass.

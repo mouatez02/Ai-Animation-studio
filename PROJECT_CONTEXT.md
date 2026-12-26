@@ -629,3 +629,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Main now has: durable SQLite production/stage state, artifact-validated recovery planning, dedicated-thread lease heartbeat, and versioned stage checkpoint contracts for the eight current production stages.
 - All four are still building blocks, not a completed durable pipeline. None has yet been integrated end-to-end into `produce_episode`; the existing production endpoint remains on its original linear execution path.
 - **Next:** Build the durable execution coordinator and opt-in API route. It must claim exclusive worker ownership, heartbeat, checkpoint each stage, restore only verified artifacts, and persist terminal state. Prove interruption/restart and duplicate-worker fencing in integration tests before changing the legacy endpoint.
+
+
+## Current milestone — durable execution coordinator under review
+
+- Main includes the SQLite state store, recovery planner, threaded lease heartbeat and versioned eight-stage checkpoint contracts.
+- Branch `feat/durable-production-executor` adds a generic coordinator that claims work, starts heartbeat renewal, reuses only verified earlier checkpoints, records each attempt, supports sync/async stage handlers, and persists completion/failure.
+- Tests cover successful execution, failure at a stage followed by resume without repeating earlier completed stages, async handlers and registry validation.
+- Important boundary: the coordinator is not yet wired to concrete episode-generation stage adapters or a public API route. Actual full-episode crash/restart is not yet proven.
+- Next: exact-head CI, then opt-in durable API/status routes and adapters. Keep legacy `/episodes/produce` unchanged until real provider interruption and media artifact recovery tests pass.

@@ -549,3 +549,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - A regression test exercises a late-output registration race and verifies completed and late attempt-owned files are removed.
 - Unrelated files remain protected by the existing URL ownership and media-storage cleanup validation.
 - Exact-head CI and patch review are required before merge.
+
+
+## ComfyUI timeout queue cleanup — 2026-12-24
+
+- The image-generation timeout path best-effort deletes its own prompt from ComfyUI's pending queue.
+- Cleanup failure does not mask the timeout error; the global `/interrupt` endpoint is not used.
+- This only removes prompts that remain pending, not jobs already executing remotely.
+- Regression coverage checks exact prompt-ID deletion and absence of global interruption.
+- Exact-head CI and final patch review are required before merge.

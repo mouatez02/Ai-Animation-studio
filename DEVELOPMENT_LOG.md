@@ -473,3 +473,15 @@ For each subsequent work unit, append:
 
 
 - **CI finding and correction:** The first full pytest run reported 1 failure with 462 passed. The failure was in the new resume test's assertion range: it incorrectly expected the stage immediately before the failed audio stage to be rerun. The executor behavior was correct; corrected the test to assert that all four prior successful stages are reused, the failed audio stage runs again, and later stages run once. Fresh exact-head CI is pending.
+
+
+### 2026-12-26 — Merge durable stage execution coordinator
+
+- **Merge:** PR #123 squash-merged as `199b3895bb24b346b531a159b651f4d9cda4786b`.
+- **Exact-head validation:** Python CI run `51958548910` and Tests run `51958548904` passed on final PR head `f4294114cb1a3e2aa9267c9ef1c37d9be16772df`.
+- **CI correction:** The first run exposed one incorrect assertion in the resume test (462 passed). The test had accidentally included the last already-completed stage in the rerun set. Corrected the assertion; the final exact-head CI passed.
+- **Change:** Main now includes `DurableProductionExecutor`, which claims an exclusive worker lease, runs a dedicated-thread heartbeat, plans recovery, restores only verified completed checkpoints, executes sync/async stage handlers, records each stage attempt, and persists final state.
+- **Tested behavior:** Full eight-stage success; simulated interruption at audio followed by replacement-worker resume without rerunning the four earlier successful stages; async handlers; invalid handler registry rejected before claiming.
+- **Scope:** This remains a generic coordinator. It is not yet wired to concrete episode-generation stage adapters or an API endpoint. The legacy `/episodes/produce` route remains unchanged, so real provider-driven episode restart is not yet complete.
+- **Post-merge CI:** Python CI run `51958678801` and Tests run `51958678892` have started on merge commit `199b3895bb24b346b531a159b651f4d9cda4786b`; awaiting completion.
+- **Next:** Add an opt-in durable production API and status endpoint, then build concrete stage adapters incrementally. Preserve the legacy endpoint until end-to-end tests cover interruption during real provider calls, artifact validation, stale-worker fencing and final assembly recovery.

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile, File, Form
 
 from app.models.production import EpisodeRequest, EpisodePlan
 from app.models.assets import EpisodeAssetPack
@@ -41,6 +41,10 @@ from app.models.episode_shot_render import EpisodeShotRenderRequest, EpisodeShot
 from app.services.episode_shot_render import render_episode_shots
 from app.models.render_quality import RenderQualityRequest, RenderQualityResponse
 from app.services.render_quality import inspect_render
+from app.core.config import get_settings
+from app.services.production_state import ProductionStateStore, ProductionNotFoundError, ProductionStateConflictError
+from app.services.durable_episode_jobs import run_durable_episode_job
+import time
 
 router = APIRouter()
 
@@ -361,3 +365,78 @@ def check_episode_render(request: RenderQualityRequest):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+
+def _production_store():
+    settings = get_settings()
+    return ProductionStateStore(settings.production_state_db)
+
+
+def _production_snapshot(production_id: str):
+    store = _production_store()
+    state = store.get(production_id)
+    return {
+        "production_id": state["production_id"],
+        "status": state["status"],
+        "current_stage": state["current_stage"],
+        "created_at": state["created_at"],
+        "updated_at": state["updated_at"],
+        "error": state["error"],
+        "result": state["result"],
+        "stages": store.list_stage_attempts(production_id),
+    }
+
+
+@router.post("/episodes/production-jobs", status_code=202)
+def create_durable_episode_job(
+    request: FullEpisodeProductionRequest,
+    background_tasks: BackgroundTasks,
+):
+    """Create a durable job without changing the synchronous legacy endpoint."""
+    settings = get_settings()
+    store = ProductionStateStore(settings.production_state_db)
+    state = store.create(request.model_dump(mode="json"))
+    background_tasks.add_task(
+        run_durable_episode_job,
+        state["production_id"],
+        settings.production_state_db,
+        settings.media_dir,
+    )
+    return {
+        "production_id": state["production_id"],
+        "status": state["status"],
+        "status_url": f"/api/v1/episodes/production-jobs/{state['production_id']}",
+    }
+
+
+@router.get("/episodes/production-jobs/{production_id}")
+def get_durable_episode_job(production_id: str):
+    try:
+        return _production_snapshot(production_id)
+    except ProductionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/episodes/production-jobs/{production_id}/resume", status_code=202)
+def resume_durable_episode_job(production_id: str, background_tasks: BackgroundTasks):
+    """Requeue a failed job or one whose worker lease has expired."""
+    settings = get_settings()
+    store = ProductionStateStore(settings.production_state_db)
+    try:
+        state = store.get(production_id)
+    except ProductionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    if state["status"] in {"completed", "cancelled"}:
+        raise HTTPException(status_code=409, detail=f"Cannot resume a {state['status']} production.")
+    if state["status"] == "running" and state["lease_expires_at"] and state["lease_expires_at"] > time.time():
+        raise HTTPException(status_code=409, detail="Production still has an active worker lease.")
+
+    background_tasks.add_task(
+        run_durable_episode_job,
+        production_id,
+        settings.production_state_db,
+        settings.media_dir,
+    )
+    return {"production_id": production_id, "status": state["status"], "resume_queued": True}

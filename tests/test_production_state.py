@@ -23,6 +23,10 @@ def test_production_request_and_stage_checkpoint_survive_store_recreation(tmp_pa
     assert created["request_hash"] == persisted["request_hash"]
     assert persisted["request"] == {"episode": {"title": "Pilot"}, "fps": 60}
     assert persisted["status"] == "running"
+    assert persisted["error"] is None
+    assert persisted["result"] is None
+    assert "error_json" not in persisted
+    assert "result_json" not in persisted
     assert reopened.list_stage_attempts("episode-1") == [
         {
             "stage_name": "planning",

@@ -578,3 +578,13 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - This slice does **not** change `POST /episodes/produce` and does not yet resume media generation. A completed stage checkpoint is not reusable until a later recovery planner verifies every required artifact safely (existence, expected location/type, and integrity metadata where available).
 - SQLite is a single-host persistence choice for this first implementation; do not run multiple hosts against a shared network filesystem. A durable local volume and explicit database-path configuration are required before deployment.
 - **Next:** pass exact-head CI and review transaction/lease edge cases; then implement the deterministic checkpoint recovery planner and artifact validation before integrating the repository into the episode orchestrator.
+
+
+## Verified durable state and recovery planner checkpoint — 2026-12-26
+
+- PR #118 merged to `main` as `c47ada6146616b19e95a87528f64505be963b898`. Exact-head Python CI and Tests passed, and post-merge Python CI and Tests passed.
+- The SQLite state store is now on `main`: production request snapshots/fingerprints, explicit production state, stage-attempt history, atomic worker leases, stale-worker fencing, retries, cancellation and result persistence.
+- A follow-up branch `feat/production-checkpoint-recovery-planner` adds an isolated planner. It validates file artifacts under the configured media root using relative-path safety, symlink rejection, exact size and SHA-256. It reuses only a valid completed prefix and invalidates the first invalid stage plus every downstream stage.
+- The planner is not yet integrated with `produce_episode`; no claim of restartable media production is made. File-backed stage outputs must carry an `artifacts` manifest containing relative `path`, `size_bytes`, and `sha256`.
+- Current planner PR tests/CI are pending; do not merge before exact-head validation.
+- **Next:** Map real pipeline stages to stable names and checkpoint output manifests; then integrate the store and planner through a new durable production execution path, with tests proving that restart resumes only after validating persisted artifacts and that duplicate workers cannot execute the same production.

@@ -412,3 +412,6 @@ For each subsequent work unit, append:
 - **Integration boundary:** This helper is not yet called by `produce_episode`. The orchestration integration must claim the job, start the heartbeat, call `assert_alive()` between stages, and preserve the existing endpoint response/cleanup semantics. A blocking provider call may continue until it returns, but lease-fenced persistence must reject stale writes.
 - **Validation:** New PR exact-head Python CI and Tests are pending; do not merge before both pass.
 - **Next:** Integrate a durable production execution entry point with explicit production IDs, heartbeat ownership, stage checkpoints and validated artifact reuse. Keep the legacy endpoint behavior unchanged until end-to-end restart tests cover the new path.
+
+
+- **CI finding and correction:** Initial exact-head CI reported 3 failures (444 passed): `assert_alive()` incorrectly treated the worker thread's normal stop during context exit as lease loss, and the rejection test asserted the failure inside the context but did not expect the same fail-closed error to propagate from context exit. Updated the lifecycle check to distinguish "never started" from "stopped after start", and corrected the test to assert the propagated context-exit error. A fresh exact-head run is required; no pass is claimed yet.

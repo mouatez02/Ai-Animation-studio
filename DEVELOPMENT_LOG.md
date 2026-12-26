@@ -415,3 +415,13 @@ For each subsequent work unit, append:
 
 
 - **CI finding and correction:** Initial exact-head CI reported 3 failures (444 passed): `assert_alive()` incorrectly treated the worker thread's normal stop during context exit as lease loss, and the rejection test asserted the failure inside the context but did not expect the same fail-closed error to propagate from context exit. Updated the lifecycle check to distinguish "never started" from "stopped after start", and corrected the test to assert the propagated context-exit error. A fresh exact-head run is required; no pass is claimed yet.
+
+
+### 2026-12-26 — Merge threaded production lease heartbeat
+
+- **Merge:** PR #121 squash-merged as `3319437215f17e5a383c4954e41ba7b007b7abd3`.
+- **Exact-head validation:** Python CI run `51957611439` and Tests runs `51957611472` / `51957609717` passed on final PR head `89c05147c9b84ab536e3f33e263448336e089410`.
+- **CI correction:** The first run had 3 failures (444 passed), caused by treating normal thread shutdown as lease loss and by a test not expecting the fail-closed context-exit error. Both were corrected; all exact-final-head workflows passed.
+- **Result:** Main now includes a dedicated-thread lease heartbeat. It renews a lease independently of the asyncio event loop, reports renewal rejection through `assert_alive()`, and stops the thread on context exit.
+- **Limitation:** The helper is not yet integrated into `produce_episode` or the API. It is a prerequisite, not a claim that production can already resume.
+- **Next:** Add a durable execution runtime that owns the production ID, exclusive claim, heartbeat, per-stage attempt transitions, checkpoint validation, and final completion/failure. Integrate it behind a separate opt-in endpoint first; retain the legacy endpoint until restart tests prove compatibility.

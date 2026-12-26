@@ -46,11 +46,11 @@ def test_heartbeat_fails_closed_when_lease_renewal_is_rejected():
         lease_seconds=0.2,
         renew_interval_seconds=0.02,
     )
-    with heartbeat:
-        assert store.called.wait(timeout=1)
-        with pytest.raises(ProductionLeaseHeartbeatError, match="renewal failed") as raised:
+    with pytest.raises(ProductionLeaseHeartbeatError, match="renewal failed") as raised:
+        with heartbeat:
+            assert store.called.wait(timeout=1)
             heartbeat.assert_alive()
-        assert isinstance(raised.value.__cause__, RuntimeError)
+    assert isinstance(raised.value.__cause__, RuntimeError)
 
 
 @pytest.mark.parametrize(

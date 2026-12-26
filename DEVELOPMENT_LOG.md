@@ -485,3 +485,6 @@ For each subsequent work unit, append:
 - **Scope:** This remains a generic coordinator. It is not yet wired to concrete episode-generation stage adapters or an API endpoint. The legacy `/episodes/produce` route remains unchanged, so real provider-driven episode restart is not yet complete.
 - **Post-merge CI:** Python CI run `51958678801` and Tests run `51958678892` have started on merge commit `199b3895bb24b346b531a159b651f4d9cda4786b`; awaiting completion.
 - **Next:** Add an opt-in durable production API and status endpoint, then build concrete stage adapters incrementally. Preserve the legacy endpoint until end-to-end tests cover interruption during real provider calls, artifact validation, stale-worker fencing and final assembly recovery.
+
+
+- **Post-merge validation completed:** Python CI run `51958710380` and Tests run `51958710377` passed on current main commit `111277e98d30e4bbb1f4f4c5676529159b263e80`. No post-merge failure remains for PR #123.

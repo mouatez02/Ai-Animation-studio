@@ -425,3 +425,13 @@ For each subsequent work unit, append:
 - **Result:** Main now includes a dedicated-thread lease heartbeat. It renews a lease independently of the asyncio event loop, reports renewal rejection through `assert_alive()`, and stops the thread on context exit.
 - **Limitation:** The helper is not yet integrated into `produce_episode` or the API. It is a prerequisite, not a claim that production can already resume.
 - **Next:** Add a durable execution runtime that owns the production ID, exclusive claim, heartbeat, per-stage attempt transitions, checkpoint validation, and final completion/failure. Integrate it behind a separate opt-in endpoint first; retain the legacy endpoint until restart tests prove compatibility.
+
+
+### 2026-12-26 — Merge threaded production lease heartbeat
+
+- **Merge:** PR #121 squash-merged as `3319437215f17e5a383c4954e41ba7b007b7abd3`.
+- **Exact-head validation:** Python CI run `51957611439` and Tests runs `51957611472` / `51957609717` passed on final PR head `89c05147c9b84ab536e3f33e263448336e089410`.
+- **CI correction:** The first run had 3 failures (444 passed), caused by treating normal thread shutdown as lease loss and by a test not expecting the fail-closed context-exit error. Both were corrected; all exact-final-head workflows passed.
+- **Result:** Main now includes a dedicated-thread lease heartbeat. It renews a lease independently of the asyncio event loop, reports renewal rejection through `assert_alive()`, and stops the thread on context exit.
+- **Limitation:** The helper is not yet integrated into `produce_episode` or the API. It is a prerequisite, not a claim that production can already resume.
+- **Next:** Add a durable execution runtime that owns the production ID, exclusive claim, heartbeat, per-stage attempt transitions, checkpoint validation, and final completion/failure. Integrate it behind a separate opt-in endpoint first; retain the legacy endpoint until restart tests prove compatibility.

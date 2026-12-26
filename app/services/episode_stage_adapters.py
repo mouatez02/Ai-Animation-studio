@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.core.config import get_settings
 from app.models.episode_assets import EpisodeAssetGenerationRequest, EpisodeAssetGenerationResponse
+from app.models.production import EpisodePlan
 from app.models.episode_shot_render import EpisodeShotRenderRequest
 from app.models.episode_render import EpisodeRenderRequest, ShotRenderInput
 from app.models.full_episode import FullEpisodeProductionRequest
@@ -44,7 +44,7 @@ def build_episode_stage_handlers(
         return await EpisodeProductionAgent().plan(request.episode)
 
     def plan_preflight(previous):
-        plan = previous["episode_planning"]
+        plan = _model(EpisodePlan, previous["episode_planning"])
         integrity = inspect_episode_plan_integrity(plan)
         if not integrity["passed"]:
             failures = "; ".join(
@@ -80,7 +80,7 @@ def build_episode_stage_handlers(
     async def visual_asset_generation(previous):
         plan = previous["episode_planning"]
         return await generate_episode_asset_pack(EpisodeAssetGenerationRequest(
-            plan=_model(type(request.episode), plan) if False else plan,
+            plan=_model(EpisodePlan, plan),
             workflow=request.workflow,
             positive_node_id=request.positive_node_id,
             negative_node_id=request.negative_node_id,
@@ -92,7 +92,7 @@ def build_episode_stage_handlers(
         ))
 
     def visual_asset_preflight(previous):
-        plan = previous["episode_planning"]
+        plan = _model(EpisodePlan, previous["episode_planning"])
         assets = _model(EpisodeAssetGenerationResponse, previous["visual_asset_generation"])
         if assets.failures:
             raise RuntimeError(
@@ -127,7 +127,7 @@ def build_episode_stage_handlers(
 
     async def audio_generation(previous):
         return await produce_episode_audio_with_lipsync(
-            previous["episode_planning"],
+            _model(EpisodePlan, previous["episode_planning"]),
             request.voice_assignments,
             narrator_voice_id=request.narrator_voice_id,
             mouth_positions=request.mouth_positions,
@@ -137,7 +137,7 @@ def build_episode_stage_handlers(
         )
 
     def shot_rendering(previous):
-        plan = previous["episode_planning"]
+        plan = _model(EpisodePlan, previous["episode_planning"])
         assets = _model(EpisodeAssetGenerationResponse, previous["visual_asset_generation"])
         cutouts = previous["visual_asset_preflight"]["character_cutouts"]
         audio = previous["audio_generation"]
@@ -159,7 +159,7 @@ def build_episode_stage_handlers(
         return result
 
     async def final_assembly(previous):
-        plan = previous["episode_planning"]
+        plan = _model(EpisodePlan, previous["episode_planning"])
         shots = previous["shot_rendering"]
         audio = previous["audio_generation"]
         rendered_by_id = {item["shot_id"]: item for item in shots["rendered_shots"]}
@@ -170,7 +170,7 @@ def build_episode_stage_handlers(
                 duration_seconds=rendered_by_id[shot.id]["duration_seconds"],
                 captions=shot.captions,
             )
-            for shot in _model(type(request.episode), plan).shots
+            for shot in plan.shots
         ]
         return await render_episode_async(EpisodeRenderRequest(
             title=plan["title"],

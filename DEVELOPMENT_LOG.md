@@ -372,3 +372,6 @@ For each subsequent work unit, append:
 
 
 - **CI correction:** The first exact-head test run exposed two test/repository-shape issues (nullable `error_json` was left in the returned stage-attempt dictionary; the invalid-input test incorrectly expected SQLite initialization files not to exist). Fixed the decoder to consume nullable fields consistently and changed the test to assert that no production record was persisted. The initial run had 420 passed and 2 failed; the corrected head requires a fresh full CI run. No merge until the corrected exact head passes.
+
+
+- **Additional review fix:** A follow-up inspection found the same nullable-column normalization pattern in the production-record decoder. Updated it to remove internal `error_json`/`result_json` storage fields even when NULL, and extended the persistence test to assert the public record exposes only decoded `error`/`result` values. Fresh exact-head CI is required.

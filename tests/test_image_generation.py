@@ -259,6 +259,7 @@ def test_generate_image_timeout_deletes_only_its_pending_prompt(monkeypatch):
         workflow={"10": {"inputs": {"text": "old"}}},
         positive_node_id="10",
         server_url="http://comfy.test:8188",
+        timeout_seconds=15,
     )
 
     with pytest.raises(RuntimeError, match="generation timed out"):

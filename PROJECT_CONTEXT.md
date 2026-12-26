@@ -648,3 +648,6 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - **Not yet complete:** the executor is not wired to the real `produce_episode` pipeline and no durable API endpoint exists yet. Do not describe production as fully restartable.
 - Post-merge CI on merge commit `199b3895bb24b346b531a159b651f4d9cda4786b` is running.
 - Next: opt-in durable create/status API, concrete adapters for real episode stages, and end-to-end interruption/restart tests. Keep legacy `/episodes/produce` unchanged until those pass.
+
+
+- Post-merge validation for PR #123 completed successfully: Python CI run `51958710380` and Tests run `51958710377` passed on main commit `111277e98d30e4bbb1f4f4c5676529159b263e80`.

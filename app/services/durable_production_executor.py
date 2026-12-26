@@ -113,4 +113,8 @@ class DurableProductionExecutor:
 
             heartbeat.assert_alive()
             result = {"stages": reusable}
-            return self.store.finish(production_id, owner, result)
+
+        # Stop the heartbeat before the terminal transition. finish() clears
+        # lease ownership, so renewing after that point would look like a lost
+        # lease and incorrectly turn a successful run into an exception.
+        return self.store.finish(production_id, owner, result)

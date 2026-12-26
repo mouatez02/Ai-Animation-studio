@@ -375,3 +375,15 @@ For each subsequent work unit, append:
 
 
 - **Additional review fix:** A follow-up inspection found the same nullable-column normalization pattern in the production-record decoder. Updated it to remove internal `error_json`/`result_json` storage fields even when NULL, and extended the persistence test to assert the public record exposes only decoded `error`/`result` values. Fresh exact-head CI is required.
+
+
+### 2026-12-26 — Merge durable SQLite state store and add checkpoint recovery planner
+
+- **Previous milestone merge:** PR #118 was squash-merged as `c47ada6146616b19e95a87528f64505be963b898`. Exact PR-head Python CI run `51956354867` and Tests runs `51956354956` / `51956352236` passed on `121ccf09bf148846690f8c3f564b8b9c65b138d4`. Post-merge Python CI and Tests both passed on the merge commit.
+- **Goal:** Define the safe reuse boundary for persisted stage checkpoints before connecting recovery to media production.
+- **Changes:** Added `app/services/production_recovery.py`. It validates each declared artifact using a media-root-relative path, rejects absolute/traversal/backslash/symlink paths, checks regular-file existence, exact byte size and SHA-256, and returns a deterministic recovery plan that reuses only the valid completed prefix. The first missing, failed, incomplete or corrupt stage and every downstream stage are invalidated.
+- **Tests added:** `tests/test_production_recovery.py` covers valid artifacts, unsafe/missing paths, malformed manifests, symlinks, modified files, JSON-only checkpoints, valid completed prefixes, first-invalid-stage stopping, retry selection and invalid stage order.
+- **Integration boundary:** The planner is isolated and is not yet called by `produce_episode` or any API route. Existing production remains unchanged. Stage outputs must adopt the documented `artifacts` manifest shape before file-backed checkpoints can be reused.
+- **Validation:** New PR exact-head CI is pending. No pass is claimed for this planner until both Python CI and Tests pass on the final PR head.
+- **Remaining risks:** SHA-256 verification adds I/O proportional to artifact size; future orchestration may need a deliberate verification policy for very large outputs, but must not silently trust a stale path. The planner cannot guarantee external provider jobs have stopped, and it does not itself perform cleanup or restart a worker.
+- **Next step:** Pass CI and review planner edge cases; then define stage names/output manifests for the actual episode pipeline and integrate persistence/recovery behind explicit production IDs without changing the existing endpoint's behavior until the new path is covered end-to-end.

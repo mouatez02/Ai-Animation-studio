@@ -63,10 +63,9 @@ def test_executor_resumes_after_failed_stage_without_repeating_successful_stages
     ))
 
     assert result["status"] == "completed"
-    assert calls["episode_planning"] == 1
-    assert calls["plan_preflight"] == 1
+    assert all(calls[stage] == 1 for stage in EPISODE_PRODUCTION_STAGES[:4])
     assert calls["audio_generation"] == 2
-    assert all(calls[stage] == 1 for stage in EPISODE_PRODUCTION_STAGES[3:])
+    assert all(calls[stage] == 1 for stage in EPISODE_PRODUCTION_STAGES[5:])
 
 
 def test_executor_rejects_incomplete_handler_registry_before_claim(tmp_path):

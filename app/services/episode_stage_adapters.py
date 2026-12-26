@@ -41,7 +41,8 @@ def build_episode_stage_handlers(
     the request is captured as immutable job input.
     """
     async def episode_planning(previous):
-        return await EpisodeProductionAgent().plan(request.episode)
+        plan = await EpisodeProductionAgent().plan(request.episode)
+        return plan.model_dump(mode="json")
 
     def plan_preflight(previous):
         plan = _model(EpisodePlan, previous["episode_planning"])
@@ -79,7 +80,7 @@ def build_episode_stage_handlers(
 
     async def visual_asset_generation(previous):
         plan = previous["episode_planning"]
-        return await generate_episode_asset_pack(EpisodeAssetGenerationRequest(
+        assets = await generate_episode_asset_pack(EpisodeAssetGenerationRequest(
             plan=_model(EpisodePlan, plan),
             workflow=request.workflow,
             positive_node_id=request.positive_node_id,
@@ -90,6 +91,7 @@ def build_episode_stage_handlers(
             timeout_seconds=request.image_timeout_seconds,
             include_locations=True,
         ))
+        return assets.model_dump(mode="json")
 
     def visual_asset_preflight(previous):
         plan = _model(EpisodePlan, previous["episode_planning"])
@@ -203,16 +205,16 @@ def build_episode_stage_handlers(
                 for item in quality["checks"] if not item["passed"]
             )
             raise RuntimeError("Final episode quality check failed: " + failed)
-        plan = previous["episode_planning"]
-        assets = previous["visual_asset_generation"]
+        plan = _model(EpisodePlan, previous["episode_planning"])
+        assets = _model(EpisodeAssetGenerationResponse, previous["visual_asset_generation"])
         shots = previous["shot_rendering"]
         audio = previous["audio_generation"]
         preflight = previous["plan_preflight"]
         visual = previous["visual_asset_preflight"]
         return {
-            "title": plan["title"],
+            "title": plan.title,
             "plan": plan,
-            "assets_generated": assets["generated_count"],
+            "assets_generated": assets.generated_count,
             "character_cutouts": len(visual["character_cutouts"]),
             "shots_rendered": shots["rendered_count"],
             "audio_url": audio["audio_url"],

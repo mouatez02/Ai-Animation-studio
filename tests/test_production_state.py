@@ -121,3 +121,18 @@ def test_non_json_request_is_rejected_before_persistence(tmp_path):
     with pytest.raises(ValueError, match="JSON-serializable"):
         store.create({"bad": object()})
     assert list(tmp_path.iterdir()) == []
+
+
+def test_expired_lease_closes_abandoned_stage_attempt_before_recovery(tmp_path):
+    store = ProductionStateStore(tmp_path / "state.sqlite3")
+    store.create({"episode": "pilot"}, production_id="episode-1", now=1)
+    store.claim("episode-1", "worker-a", lease_seconds=5, now=2)
+    first = store.start_stage("episode-1", "worker-a", "render", now=3)
+
+    store.claim("episode-1", "worker-b", lease_seconds=20, now=8)
+    second = store.start_stage("episode-1", "worker-b", "render", now=9)
+
+    attempts = store.list_stage_attempts("episode-1")
+    assert [item["attempt"] for item in attempts] == [first["attempt"], second["attempt"]]
+    assert [item["status"] for item in attempts] == ["failed", "running"]
+    assert attempts[0]["error"] == {"message": "Worker lease expired; stage attempt requires recovery."}

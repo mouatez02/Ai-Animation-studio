@@ -514,3 +514,6 @@ For each subsequent work unit, append:
 - **Correction during review:** Fixed a typed EpisodePlan diagnostic branch before merge; final exact-head CI passed.
 - **Scope:** This adapter factory is merged, but no API route or background worker invokes it yet. End-to-end provider restart and real media recovery are still unproven. The legacy `/episodes/produce` route remains unchanged.
 - **Next:** Implement an opt-in durable job API and process-lifecycle-safe worker strategy, including startup recovery of pending/expired jobs, status polling, and concurrency limits. Add endpoint tests and a simulated process restart before enabling it for production.
+
+
+- **Post-merge validation completed:** Python CI run `51960360963` and Tests run `51960360909` passed on main commit `19155240f1f15ab422ad2aea5239701435990d7a`.

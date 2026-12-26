@@ -99,12 +99,17 @@ def build_episode_stage_handlers(
                 "Visual asset generation was incomplete: " + "; ".join(assets.failures[:8])
             )
         cutouts = {}
+        cutout_artifacts = []
         for asset in assets.generated_assets:
             if asset.kind != "character":
                 continue
             source_name = asset.file_url.rsplit("/", 1)[-1]
             cutout = remove_image_background(source_name)
             cutouts[asset.asset_id] = cutout["file_url"].rsplit("/", 1)[-1]
+            cutout_artifacts.extend(
+                url for url in (cutout.get("file_url"), cutout.get("preview_url"))
+                if isinstance(url, str)
+            )
 
         visual_qc = inspect_episode_visual_assets(plan, assets, cutouts)
         if not visual_qc["passed"]:
@@ -121,6 +126,7 @@ def build_episode_stage_handlers(
             )
         return {
             "character_cutouts": cutouts,
+            "character_cutout_artifacts": cutout_artifacts,
             "visual_asset_check": visual_qc,
             "composition_check": composition_qc,
         }

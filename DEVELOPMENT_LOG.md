@@ -517,3 +517,17 @@ For each subsequent work unit, append:
 
 
 - **Post-merge validation completed:** Python CI run `51960360963` and Tests run `51960360909` passed on main commit `19155240f1f15ab422ad2aea5239701435990d7a`.
+
+
+### 2026-12-26 — Add opt-in durable episode job API (PR pending)
+
+- **Change:** Added `POST /api/v1/episodes/production-jobs` to persist a validated full-episode request and enqueue its durable execution through FastAPI BackgroundTasks.
+- **Status:** Added `GET /api/v1/episodes/production-jobs/{id}` with job state, current stage, errors/results and per-stage attempt history.
+- **Recovery:** Added explicit `POST /api/v1/episodes/production-jobs/{id}/resume`; it rejects completed/cancelled jobs and active leases, and allows retry after failure or lease expiry. Checkpoint recovery is delegated to the durable executor.
+- **Persistence:** Added configurable `PRODUCTION_STATE_DB` setting, defaulting to `media/production_state.sqlite3`.
+- **Compatibility:** Legacy `POST /api/v1/episodes/produce` is unchanged. Durable job API is opt-in.
+- **Correctness review:** Normalized Pydantic outputs to JSON-compatible dictionaries between stages; this avoids downstream stages indexing model instances as dictionaries during a live run and makes same-run payloads match restart payloads.
+- **Tests:** Added API tests for persisted create/status behavior and refusal to resume while a live worker lease exists.
+- **Operational limitation:** FastAPI BackgroundTasks are process-local, not a dedicated durable queue. If the server process exits mid-job, SQLite checkpoints remain and the explicit resume endpoint can restart after lease expiry, but automatic startup scanning/requeue and multi-process scheduling are not implemented. Do not claim automatic crash recovery.
+- **Validation:** Exact-head Python CI and Tests pending. Do not merge until both pass.
+- **Next:** Validate CI, then implement startup recovery/scheduling only after defining deployment worker ownership and single-host/multi-process constraints.

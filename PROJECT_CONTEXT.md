@@ -1,7 +1,7 @@
 # Project Context & Handoff
 
 > Persistent source of truth for continuing development of **Ai-Animation-studio** across conversations.
-> Last verified/updated: 2026-12-21.
+> Last verified/updated: 2026-12-26.
 
 ## Product direction
 
@@ -44,6 +44,16 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Keep this file updated at significant milestones.
 - Never claim tests, CI, integration or merge success without tool evidence.
 - Preserve the no-background-music rule in every final-render path.
+
+## Verified current checkpoint — 2026-12-26
+
+- Current `main` is `d41a00ac407bf8a6038ff185e67c9221b3d62aa8`; PR #116 is merged and its post-merge Python CI run 51955543888 and Tests run 51955543837 both passed on that exact merge commit.
+- PR #116 closes a ComfyUI timeout gap by best-effort deleting only the timed-out invocation's known pending prompt. It does not use global `/interrupt` and does not claim to stop a prompt already executing remotely.
+- The full-episode endpoint still directly awaits a single in-process `produce_episode` sequence. There is no durable production/job record, persisted stage state, restart/resume mechanism, worker lease, or per-stage checkpoint manifest.
+- Existing invocation-scoped cleanup, cancellation handling, preflight and QC are important foundations, but they do not provide restart recovery. Recalling `produce_episode` starts the pipeline again rather than resuming from a validated checkpoint.
+- The repository currently has no database/ORM dependency or configured persistent database. Storage backend and migration strategy must be selected explicitly before implementing lifecycle persistence.
+- **Next engineering milestone:** design and test a durable production record plus stage-attempt/checkpoint repository and recovery planner. Required states: `pending`, `running`, `completed`, `failed`, `cancelled`. Persist request/config snapshot, stage outputs and ownership, timestamps/errors, and exclusive worker lease/claim. Validate output existence/integrity before reuse; retry only the failed/incomplete stage; reject concurrent claims. Test process/repository re-instantiation, invalid/missing artifacts, retries, cancellation, stale leases and concurrency before connecting it to the full production endpoint.
+- Keep the no-background-music policy unchanged: final audio remains narration/character dialogue/SFX only.
 
 ## Selected merged history
 

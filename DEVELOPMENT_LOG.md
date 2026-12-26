@@ -400,3 +400,18 @@ For each subsequent work unit, append:
 
 
 - **CI correction:** The first exact-head run exposed that the initial replacement had changed only schema initialization while ten repository methods still used the raw connection context. The connection-closure regression correctly caught this. Replaced all remaining ten call sites with `_connection()`; the corrected exact-head CI must pass before merge.
+
+
+### 2026-12-26 — Add background heartbeat for long-running production leases
+
+- **Verified baseline:** PR #120 merged as `4b37a2568849b42c4d48c16324a647c9ae75de56`; both post-merge workflows (Python CI and Tests) completed successfully on that exact main commit.
+- **Pipeline inspection:** `produce_episode` currently runs a linear sequence of planning, preflight checks, asset generation, cutout/QC, audio, synchronous shot rendering, final assembly and final QC. The durable state store and recovery planner are not yet connected to this function or the `/episodes/produce` route.
+- **Risk identified:** Production stages can run longer than the store's default 60-second lease. A heartbeat running only on the asyncio event loop is insufficient because shot rendering is synchronous and can block that loop.
+- **Change:** Added `ProductionLeaseHeartbeat`, which renews a worker lease from a dedicated daemon thread, records renewal failures, exposes a fail-closed `assert_alive()` check for stage boundaries, and stops/join its thread on context exit.
+- **Tests:** Added coverage for background renewal, renewal rejection, clean shutdown, invalid configuration and repeated startup.
+- **Integration boundary:** This helper is not yet called by `produce_episode`. The orchestration integration must claim the job, start the heartbeat, call `assert_alive()` between stages, and preserve the existing endpoint response/cleanup semantics. A blocking provider call may continue until it returns, but lease-fenced persistence must reject stale writes.
+- **Validation:** New PR exact-head Python CI and Tests are pending; do not merge before both pass.
+- **Next:** Integrate a durable production execution entry point with explicit production IDs, heartbeat ownership, stage checkpoints and validated artifact reuse. Keep the legacy endpoint behavior unchanged until end-to-end restart tests cover the new path.
+
+
+- **CI finding and correction:** Initial exact-head CI reported 3 failures (444 passed): `assert_alive()` incorrectly treated the worker thread's normal stop during context exit as lease loss, and the rejection test asserted the failure inside the context but did not expect the same fail-closed error to propagate from context exit. Updated the lifecycle check to distinguish "never started" from "stopped after start", and corrected the test to assert the propagated context-exit error. A fresh exact-head run is required; no pass is claimed yet.

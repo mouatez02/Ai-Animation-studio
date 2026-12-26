@@ -387,3 +387,16 @@ For each subsequent work unit, append:
 - **Validation:** New PR exact-head CI is pending. No pass is claimed for this planner until both Python CI and Tests pass on the final PR head.
 - **Remaining risks:** SHA-256 verification adds I/O proportional to artifact size; future orchestration may need a deliberate verification policy for very large outputs, but must not silently trust a stale path. The planner cannot guarantee external provider jobs have stopped, and it does not itself perform cleanup or restart a worker.
 - **Next step:** Pass CI and review planner edge cases; then define stage names/output manifests for the actual episode pipeline and integrate persistence/recovery behind explicit production IDs without changing the existing endpoint's behavior until the new path is covered end-to-end.
+
+
+### 2026-12-26 — Close SQLite repository connections deterministically
+
+- **Previous milestone merge:** PR #119 was squash-merged as `c6ff923492134bce0ff54c49ec1ef76986233f6c`. Exact-head Python CI run `51956696560` and Tests run `51956696573` passed on `50e5dd1178e9b5d2d5a17d533fac755df6029f77`.
+- **Finding:** The SQLite connection context manager commits/rolls back but does not close the connection. The initial repository used `with self._connect()`, which could retain SQLite handles across repeated store operations.
+- **Changes:** Added a repository-owned `_connection()` context manager that commits successful open transactions, rolls back on any `BaseException`, and always closes the handle. Replaced all 11 direct connection context usages.
+- **Regression:** Added a test that captures a repository connection and confirms it is closed after a read operation.
+- **Validation:** Exact-head CI pending. No merge until Python CI and Tests both pass.
+- **Next step:** Pass exact-head CI, then continue with explicit production stage contracts and checkpoint integration design.
+
+
+- **CI correction:** The first exact-head run exposed that the initial replacement had changed only schema initialization while ten repository methods still used the raw connection context. The connection-closure regression correctly caught this. Replaced all remaining ten call sites with `_connection()`; the corrected exact-head CI must pass before merge.

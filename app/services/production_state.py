@@ -7,6 +7,7 @@ change can use without changing the existing production endpoint yet.
 from __future__ import annotations
 
 import hashlib
+from contextlib import contextmanager
 import json
 import sqlite3
 import time
@@ -55,8 +56,23 @@ class ProductionStateStore:
         connection.execute(f"PRAGMA busy_timeout = {int(self.busy_timeout_seconds * 1000)}")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        """Commit successful transactions and always close the SQLite handle."""
+        connection = self._connect()
+        try:
+            yield connection
+            if connection.in_transaction:
+                connection.commit()
+        except BaseException:
+            if connection.in_transaction:
+                connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.executescript(
                 """
@@ -120,7 +136,7 @@ class ProductionStateStore:
         request_hash = hashlib.sha256(request_json.encode("utf-8")).hexdigest()
         identifier = production_id or str(uuid.uuid4())
         timestamp = time.time() if now is None else float(now)
-        with self._connect() as connection:
+        with self._connection() as connection:
             try:
                 connection.execute(
                     """INSERT INTO productions
@@ -133,7 +149,7 @@ class ProductionStateStore:
         return self.get(identifier)
 
     def get(self, production_id: str) -> dict[str, Any]:
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT * FROM productions WHERE production_id = ?", (production_id,)
             ).fetchone()
@@ -144,7 +160,7 @@ class ProductionStateStore:
 
     def list_stage_attempts(self, production_id: str) -> list[dict[str, Any]]:
         self.get(production_id)
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 """SELECT stage_name,attempt,status,outputs_json,started_at,finished_at,error_json
                 FROM production_stage_attempts WHERE production_id = ?
@@ -173,7 +189,7 @@ class ProductionStateStore:
             raise ValueError("worker_id and a positive lease_seconds are required.")
         timestamp = time.time() if now is None else float(now)
         expires = timestamp + float(lease_seconds)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT status,lease_owner,lease_expires_at FROM productions WHERE production_id = ?",
@@ -214,7 +230,7 @@ class ProductionStateStore:
         timestamp = time.time() if now is None else float(now)
         if lease_seconds <= 0:
             raise ValueError("lease_seconds must be positive.")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT status,lease_owner,lease_expires_at FROM productions WHERE production_id=?",
@@ -250,7 +266,7 @@ class ProductionStateStore:
         if not stage_name:
             raise ValueError("stage_name is required.")
         timestamp = time.time() if now is None else float(now)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             production = connection.execute(
                 "SELECT status,lease_owner,lease_expires_at FROM productions WHERE production_id=?",
@@ -289,7 +305,7 @@ class ProductionStateStore:
     ) -> dict[str, Any]:
         timestamp = time.time() if now is None else float(now)
         outputs_json = self._json(outputs)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             production = connection.execute(
                 "SELECT status,lease_owner,lease_expires_at FROM productions WHERE production_id=?",
@@ -321,7 +337,7 @@ class ProductionStateStore:
     ) -> dict[str, Any]:
         timestamp = time.time() if now is None else float(now)
         error_json = self._json(error)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             production = connection.execute(
                 "SELECT status,lease_owner,lease_expires_at FROM productions WHERE production_id=?",
@@ -352,7 +368,7 @@ class ProductionStateStore:
     ) -> dict[str, Any]:
         timestamp = time.time() if now is None else float(now)
         result_json = self._json(result)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             production = connection.execute(
                 "SELECT status,lease_owner,lease_expires_at FROM productions WHERE production_id=?",
@@ -380,7 +396,7 @@ class ProductionStateStore:
         now: float | None = None,
     ) -> dict[str, Any]:
         timestamp = time.time() if now is None else float(now)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             production = connection.execute(
                 "SELECT status,lease_owner,lease_expires_at FROM productions WHERE production_id=?",

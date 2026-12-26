@@ -588,3 +588,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - The planner is not yet integrated with `produce_episode`; no claim of restartable media production is made. File-backed stage outputs must carry an `artifacts` manifest containing relative `path`, `size_bytes`, and `sha256`.
 - Current planner PR tests/CI are pending; do not merge before exact-head validation.
 - **Next:** Map real pipeline stages to stable names and checkpoint output manifests; then integrate the store and planner through a new durable production execution path, with tests proving that restart resumes only after validating persisted artifacts and that duplicate workers cannot execute the same production.
+
+
+## Current checkpoint — 2026-12-26 (after PR #119)
+
+- PR #119 merged as `c6ff923492134bce0ff54c49ec1ef76986233f6c`; exact-head Python CI and Tests passed. The artifact-validated recovery planner is now on `main`, but is still isolated from `produce_episode`.
+- Follow-up review found that SQLite's connection context manager does not close connections. A focused fix branch now routes all repository connection scopes through a context manager that commits/rolls back and always closes handles. The first CI run caught ten remaining raw call sites; all were corrected, and fresh exact-head CI is pending.
+- Do not integrate restart recovery until the connection-lifecycle fix passes and stable per-stage input/output contracts are defined.

@@ -503,3 +503,14 @@ For each subsequent work unit, append:
 
 
 - **CI correction:** The exact-head run on `2e483c5238a1e148846ffcffbbbaf7fea64a2a34` passed Python CI and Tests. A subsequent defensive-path review found one diagnostic-only reference using dictionary indexing on the typed EpisodePlan in the incomplete-shot error branch; corrected it on the PR branch. Fresh CI for the updated head is pending; do not merge until it passes.
+
+
+### 2026-12-26 — Merge concrete episode stage adapters
+
+- **Merge:** PR #124 squash-merged as `049f503f33c38838a555de4c81a2f626e2e2db49`.
+- **Exact-head validation:** Python CI run `51960174259` and Tests run `51960174296` passed on final PR head `8663d3c86a0c5f6442d76778173d94e8c06f668c`.
+- **Change:** Added concrete adapters from the current episode services to all eight durable stages: planning, preflight, ComfyUI asset generation, cutouts/visual QC, audio, shot rendering, final assembly, and final QC.
+- **Artifact coverage:** Generated visual assets, cutouts, audio, shot renders and final media URLs are retained in stage outputs so checkpoint creation records SHA-256 manifests and validates files before reuse.
+- **Correction during review:** Fixed a typed EpisodePlan diagnostic branch before merge; final exact-head CI passed.
+- **Scope:** This adapter factory is merged, but no API route or background worker invokes it yet. End-to-end provider restart and real media recovery are still unproven. The legacy `/episodes/produce` route remains unchanged.
+- **Next:** Implement an opt-in durable job API and process-lifecycle-safe worker strategy, including startup recovery of pending/expired jobs, status polling, and concurrency limits. Add endpoint tests and a simulated process restart before enabling it for production.

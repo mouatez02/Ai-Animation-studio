@@ -604,3 +604,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Pipeline inspection identified a lease-duration hazard: synchronous shot rendering can block the asyncio event loop, so a coroutine-only heartbeat would not renew the lease during rendering.
 - Branch `feat/production-worker-lease-heartbeat` adds a dedicated-thread lease heartbeat with fail-closed checks and focused tests. Its first CI run found 3 lifecycle/test failures (444 passed); the implementation and test were corrected, and fresh exact-head CI is pending. It is not integrated yet.
 - Before production integration: use a durable production ID, claim exclusive worker ownership, run the heartbeat, validate checkpoints at each stable stage boundary, and fence all writes after lease loss. Preserve legacy API behavior until end-to-end interruption/restart tests pass.
+
+
+## Latest verified milestone — PR #121 merged
+
+- PR #121 merged as `3319437215f17e5a383c4954e41ba7b007b7abd3`. Final PR head `89c05147c9b84ab536e3f33e263448336e089410` passed Python CI and Tests.
+- Main now contains the dedicated-thread ProductionLeaseHeartbeat, which is necessary because synchronous shot rendering can block the asyncio event loop. Renewal failure is surfaced by assert_alive(); callers must check it between stages.
+- The heartbeat is not yet integrated with produce_episode. Durable state storage and artifact validation are also still separate from the live pipeline. Do not claim production restart is implemented yet.
+- **Next implementation:** create an opt-in durable execution runtime and endpoint. It must own the production ID and worker lease, renew the lease in the background, record every stage attempt, validate artifact checkpoints before reuse, and persist final completion/failure. Preserve the existing /episodes/produce behavior until end-to-end crash/restart tests pass.

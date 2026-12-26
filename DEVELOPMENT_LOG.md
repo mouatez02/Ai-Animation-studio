@@ -457,3 +457,19 @@ For each subsequent work unit, append:
 - **Integrity:** Checkpoints serialize Pydantic outputs to JSON and hash all embedded local media outputs (relative path, exact size, SHA-256). Reads reject unsafe paths, symlinks, missing/tampered artifacts, wrong stage IDs and unsupported schema versions.
 - **Scope:** The contracts remain isolated and are not yet called from `produce_episode`. The SQLite state store, recovery planner, heartbeat and stage contracts now exist as separate tested building blocks; end-to-end durable execution is still pending.
 - **Next:** Implement the durable execution coordinator that claims a production, owns its heartbeat, executes/records each stage, restores validated checkpoint payloads, and persists final state. Then expose it through a separate opt-in API route and test worker interruption/restart before considering replacement of the legacy endpoint.
+
+
+### 2026-12-26 — Add durable stage execution coordinator (PR pending)
+
+- **Verified baseline:** PR #122 merged as `30b929b17a1561d477f2a1e71ff1168e7dad8838`; its final PR-head Python CI and Tests passed.
+- **Change:** Added `DurableProductionExecutor`, a generic async coordinator that validates the complete eight-stage handler registry before claiming work, claims exclusive SQLite worker ownership, starts the dedicated-thread lease heartbeat, builds a recovery plan, and reuses only validated completed checkpoints.
+- **Execution semantics:** Each missing stage is recorded as a new attempt, can run a synchronous or asynchronous handler, is checked against lease ownership before checkpointing, and persists a versioned artifact manifest before the next stage begins. Failures are recorded only while the worker still owns a live lease.
+- **Recovery behavior:** A failed production can be claimed by a replacement worker; earlier completed checkpoints are restored while the failed stage and downstream stages are rerun.
+- **Terminal transition:** The heartbeat is stopped before the final `finish()` transition, because finishing clears the lease and a post-finish renewal would be incorrectly interpreted as lease loss.
+- **Tests:** Added success path, interrupted-stage resume/no-repeat, async handlers, and invalid registry tests.
+- **Scope boundary:** The coordinator is not yet wired to concrete `produce_episode` stage adapters or exposed through an API endpoint. It is a tested orchestration primitive, not yet end-to-end episode restart.
+- **Validation:** Exact-head Python CI and Tests pending. Do not merge until both pass.
+- **Next:** Validate this coordinator in CI, then add typed request/status endpoints and concrete stage adapters behind an opt-in durable route. Preserve the legacy route until provider interruption and real media artifact restart tests pass.
+
+
+- **CI finding and correction:** The first full pytest run reported 1 failure with 462 passed. The failure was in the new resume test's assertion range: it incorrectly expected the stage immediately before the failed audio stage to be rerun. The executor behavior was correct; corrected the test to assert that all four prior successful stages are reused, the failed audio stage runs again, and later stages run once. Fresh exact-head CI is pending.

@@ -106,8 +106,10 @@ class ProductionStateStore:
             return None
         item = dict(row)
         item["request"] = json.loads(item.pop("request_json"))
-        item["error"] = json.loads(item.pop("error_json")) if item.get("error_json") else None
-        item["result"] = json.loads(item.pop("result_json")) if item.get("result_json") else None
+        error_json = item.pop("error_json")
+        result_json = item.pop("result_json")
+        item["error"] = json.loads(error_json) if error_json else None
+        item["result"] = json.loads(result_json) if result_json else None
         item["request_hash"] = item.pop("request_sha256")
         return item
 

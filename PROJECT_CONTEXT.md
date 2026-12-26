@@ -612,3 +612,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Main now contains the dedicated-thread ProductionLeaseHeartbeat, which is necessary because synchronous shot rendering can block the asyncio event loop. Renewal failure is surfaced by assert_alive(); callers must check it between stages.
 - The heartbeat is not yet integrated with produce_episode. Durable state storage and artifact validation are also still separate from the live pipeline. Do not claim production restart is implemented yet.
 - **Next implementation:** create an opt-in durable execution runtime and endpoint. It must own the production ID and worker lease, renew the lease in the background, record every stage attempt, validate artifact checkpoints before reuse, and persist final completion/failure. Preserve the existing /episodes/produce behavior until end-to-end crash/restart tests pass.
+
+
+## Next durable-production milestone — checkpoint contracts
+
+- PR #121's lease heartbeat is merged and its exact-head CI passed.
+- Branch feat/production-stage-checkpoint-contracts defines eight stable ordered episode-production stages and a versioned checkpoint payload.
+- Checkpoint artifacts are derived from local /media URLs and include media-root-relative paths, byte sizes and SHA-256 hashes. Checkpoint reads reject wrong schema/stage, missing/tampered files, unsafe paths and symlinks.
+- This is a contract layer only; it is not yet integrated with produce_episode. Do not claim restartable production.
+- Next: implement an opt-in executor around the SQLite store, lease heartbeat, stage registry and recovery planner; then add a separate durable API endpoint and crash/restart integration tests without changing the legacy endpoint.

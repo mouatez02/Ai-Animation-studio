@@ -185,6 +185,13 @@ class ProductionStateStore:
                 raise ProductionStateConflictError(
                     f"Production {production_id} cannot be claimed from state {row['status']}."
                 )
+            if stale_running:
+                stale_error = self._json({"message": "Worker lease expired; stage attempt requires recovery."})
+                connection.execute(
+                    """UPDATE production_stage_attempts SET status='failed',error_json=?,finished_at=?
+                    WHERE production_id=? AND status='running'""",
+                    (stale_error, timestamp, production_id),
+                )
             connection.execute(
                 """UPDATE productions SET status='running', lease_owner=?, lease_expires_at=?,
                 error_json=NULL, updated_at=? WHERE production_id=?""",

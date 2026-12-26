@@ -500,3 +500,6 @@ For each subsequent work unit, append:
 - **Known limitation:** This is the concrete adapter layer only. It is not yet exposed through an API or exercised end-to-end against mocked providers and a simulated restart. Partial files created inside a failed provider stage may require later orphan cleanup.
 - **Validation:** Exact-head Python CI and Tests pending. Do not merge until both pass.
 - **Next:** Add a separately named opt-in durable create/status API with a persistent state DB and a bounded background execution strategy, then add endpoint and stage-boundary recovery tests. Do not replace the legacy endpoint.
+
+
+- **CI correction:** The exact-head run on `2e483c5238a1e148846ffcffbbbaf7fea64a2a34` passed Python CI and Tests. A subsequent defensive-path review found one diagnostic-only reference using dictionary indexing on the typed EpisodePlan in the incomplete-shot error branch; corrected it on the PR branch. Fresh CI for the updated head is pending; do not merge until it passes.

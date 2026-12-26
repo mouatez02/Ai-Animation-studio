@@ -470,3 +470,6 @@ For each subsequent work unit, append:
 - **Scope boundary:** The coordinator is not yet wired to concrete `produce_episode` stage adapters or exposed through an API endpoint. It is a tested orchestration primitive, not yet end-to-end episode restart.
 - **Validation:** Exact-head Python CI and Tests pending. Do not merge until both pass.
 - **Next:** Validate this coordinator in CI, then add typed request/status endpoints and concrete stage adapters behind an opt-in durable route. Preserve the legacy route until provider interruption and real media artifact restart tests pass.
+
+
+- **CI finding and correction:** The first full pytest run reported 1 failure with 462 passed. The failure was in the new resume test's assertion range: it incorrectly expected the stage immediately before the failed audio stage to be rerun. The executor behavior was correct; corrected the test to assert that all four prior successful stages are reused, the failed audio stage runs again, and later stages run once. Fresh exact-head CI is pending.

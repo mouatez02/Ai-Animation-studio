@@ -73,8 +73,8 @@ class ProductionLeaseHeartbeat:
             raise ProductionLeaseHeartbeatError(
                 f"Production lease renewal failed for {self.production_id}."
             ) from self._failure
-        if self._thread is None or not self._thread.is_alive():
-            raise ProductionLeaseHeartbeatError("Production lease heartbeat is not running.")
+        if self._thread is None:
+            raise ProductionLeaseHeartbeatError("Production lease heartbeat has not been started.")
 
     def __exit__(self, exc_type, exc, traceback) -> bool:
         self._stop.set()

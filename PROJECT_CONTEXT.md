@@ -672,3 +672,17 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Next: opt-in durable job API, process-lifecycle-safe worker with startup recovery, status polling, concurrency controls, and simulated process restart tests before production enablement.
 
 - Post-merge validation for PR #124 passed: Python CI run `51960360963` and Tests run `51960360909` on main commit `19155240f1f15ab422ad2aea5239701435990d7a`.
+
+
+## Current milestone — opt-in durable episode job API under review
+
+- Main includes the durable executor and real eight-stage episode adapters (PR #123/#124 merged with passing CI).
+- Branch `feat/durable-episode-api` adds a persisted create/status/resume API:
+  - `POST /api/v1/episodes/production-jobs`
+  - `GET /api/v1/episodes/production-jobs/{id}`
+  - `POST /api/v1/episodes/production-jobs/{id}/resume`
+- The request is stored in SQLite; stage attempt history, current stage, result and error are exposed through status.
+- Resume refuses active worker leases and delegates verified checkpoint reuse to the durable executor.
+- Legacy `/episodes/produce` remains unchanged.
+- **Operational limitation:** execution currently uses FastAPI BackgroundTasks (process-local). After a process crash, checkpoints remain but the user must explicitly resume after lease expiry; no automatic startup requeue or dedicated multi-process worker exists.
+- Exact-head CI is pending. Do not merge until Python CI and Tests pass.

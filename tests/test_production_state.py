@@ -1,3 +1,5 @@
+import sqlite3
+
 import pytest
 
 from app.services.production_state import (
@@ -141,3 +143,22 @@ def test_expired_lease_closes_abandoned_stage_attempt_before_recovery(tmp_path):
     assert [item["attempt"] for item in attempts] == [first["attempt"], second["attempt"]]
     assert [item["status"] for item in attempts] == ["failed", "running"]
     assert attempts[0]["error"] == {"message": "Worker lease expired; stage attempt requires recovery."}
+
+
+def test_repository_closes_sqlite_connection_after_each_operation(monkeypatch, tmp_path):
+    store = ProductionStateStore(tmp_path / "state.sqlite3")
+    store.create({"episode": "pilot"}, production_id="episode-1", now=1)
+    original_connect = store._connect
+    opened = []
+
+    def tracked_connect():
+        connection = original_connect()
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(store, "_connect", tracked_connect)
+    store.get("episode-1")
+
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        opened[0].execute("SELECT 1")

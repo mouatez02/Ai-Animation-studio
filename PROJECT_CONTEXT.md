@@ -621,3 +621,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Checkpoint artifacts are derived from local /media URLs and include media-root-relative paths, byte sizes and SHA-256 hashes. Checkpoint reads reject wrong schema/stage, missing/tampered files, unsafe paths and symlinks.
 - This is a contract layer only; it is not yet integrated with produce_episode. Do not claim restartable production.
 - Next: implement an opt-in executor around the SQLite store, lease heartbeat, stage registry and recovery planner; then add a separate durable API endpoint and crash/restart integration tests without changing the legacy endpoint.
+
+
+## Latest verified milestone — PR #122 merged
+
+- PR #122 merged as `30b929b17a1561d477f2a1e71ff1168e7dad8838`; final PR head `dd6128817e94f5e19c38ea481d86714dd2b9e83d` passed Python CI and Tests.
+- Main now has: durable SQLite production/stage state, artifact-validated recovery planning, dedicated-thread lease heartbeat, and versioned stage checkpoint contracts for the eight current production stages.
+- All four are still building blocks, not a completed durable pipeline. None has yet been integrated end-to-end into `produce_episode`; the existing production endpoint remains on its original linear execution path.
+- **Next:** Build the durable execution coordinator and opt-in API route. It must claim exclusive worker ownership, heartbeat, checkpoint each stage, restore only verified artifacts, and persist terminal state. Prove interruption/restart and duplicate-worker fencing in integration tests before changing the legacy endpoint.

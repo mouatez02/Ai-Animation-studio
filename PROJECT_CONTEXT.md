@@ -725,3 +725,10 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Uncaught worker-task exceptions are now logged when task bookkeeping is cleared.
 - Regression tests cover exclusion semantics and later-job discovery. PR and exact-head CI validation are pending.
 - Cross-process exclusivity continues to depend on transactional SQLite lease claims; exactly-once external provider effects are not claimed.
+
+
+## Current validation — cross-process worker ownership
+
+- Added a true multiprocessing race test for two Python processes claiming one production in the same SQLite database; the expected result is one successful claim and one conflict.
+- Added explicit stale-owner fencing coverage after lease expiry and replacement claim.
+- This verifies local SQLite lease exclusivity and state-write fencing only; real provider side effects remain outside the test boundary. Exact-head CI is pending.

@@ -25,7 +25,7 @@ for stage in EPISODE_PRODUCTION_STAGES:
     def handler(previous, stage_name=stage):
         calls.append(stage_name)
         with open(log_path, "a", encoding="utf-8") as stream:
-            stream.write(stage_name + "\\n")
+            stream.write(stage_name + "\n")
         if stage_name == fail_stage:
             raise RuntimeError("simulated process interruption at " + stage_name)
         return {"stage": stage_name, "previous": sorted(previous)}

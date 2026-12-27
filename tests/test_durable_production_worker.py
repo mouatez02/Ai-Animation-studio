@@ -1,6 +1,5 @@
 import asyncio
 import threading
-import time
 
 from app.services.production_state import ProductionStateStore
 from app.services.production_worker import DurableProductionWorker
@@ -15,7 +14,8 @@ def test_worker_discovers_pending_and_expired_jobs_but_not_failed_jobs(tmp_path)
     store.claim("expired", "old-worker", lease_seconds=1, now=10)
     store.claim("active", "live-worker", lease_seconds=100, now=10)
     store.claim("failed", "failed-worker", lease_seconds=1, now=10)
-    store.fail_stage("failed", "failed-worker", "planning", 1, {"message": "x"}, now=11)
+    attempt = store.start_stage("failed", "failed-worker", "planning", now=10)
+    store.fail_stage("failed", "failed-worker", "planning", attempt["attempt"], {"message": "x"}, now=11)
 
     assert store.list_runnable(now=12) == ["pending", "expired"]
 
@@ -24,7 +24,8 @@ def test_worker_requeues_failed_job_only_when_requested(tmp_path):
     store = ProductionStateStore(tmp_path / "worker.sqlite3")
     store.create({}, production_id="retry")
     store.claim("retry", "worker", lease_seconds=10)
-    store.fail_stage("retry", "worker", "planning", 1, {"message": "provider error"})
+    attempt = store.start_stage("retry", "worker", "planning")
+    store.fail_stage("retry", "worker", "planning", attempt["attempt"], {"message": "provider error"})
 
     assert store.list_runnable() == []
     assert store.requeue("retry")["status"] == "pending"

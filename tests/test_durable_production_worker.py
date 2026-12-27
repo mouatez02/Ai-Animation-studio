@@ -1,0 +1,60 @@
+import asyncio
+import threading
+import time
+
+from app.services.production_state import ProductionStateStore
+from app.services.production_worker import DurableProductionWorker
+
+
+def test_worker_discovers_pending_and_expired_jobs_but_not_failed_jobs(tmp_path):
+    store = ProductionStateStore(tmp_path / "worker.sqlite3")
+    store.create({}, production_id="pending")
+    store.create({}, production_id="expired")
+    store.create({}, production_id="failed")
+    store.create({}, production_id="active")
+    store.claim("expired", "old-worker", lease_seconds=1, now=10)
+    store.claim("active", "live-worker", lease_seconds=100, now=10)
+    store.claim("failed", "failed-worker", lease_seconds=1, now=10)
+    store.fail_stage("failed", "failed-worker", "planning", 1, {"message": "x"}, now=11)
+
+    assert store.list_runnable(now=12) == ["pending", "expired"]
+
+
+def test_worker_requeues_failed_job_only_when_requested(tmp_path):
+    store = ProductionStateStore(tmp_path / "worker.sqlite3")
+    store.create({}, production_id="retry")
+    store.claim("retry", "worker", lease_seconds=10)
+    store.fail_stage("retry", "worker", "planning", 1, {"message": "provider error"})
+
+    assert store.list_runnable() == []
+    assert store.requeue("retry")["status"] == "pending"
+    assert store.list_runnable() == ["retry"]
+
+
+def test_worker_respects_local_concurrency_bound(tmp_path, monkeypatch):
+    import app.services.production_worker as worker_module
+
+    store = ProductionStateStore(tmp_path / "worker.sqlite3")
+    for production_id in ("one", "two", "three"):
+        store.create({}, production_id=production_id)
+    started = []
+    release = threading.Event()
+
+    def blocked_runner(production_id, database_path, media_root):
+        started.append(production_id)
+        release.wait(timeout=2)
+
+    monkeypatch.setattr(worker_module, "run_durable_episode_job", blocked_runner)
+    worker = DurableProductionWorker(store, tmp_path / "media", max_concurrency=2)
+    async def scenario():
+        assert await worker.run_once() == 2
+        await asyncio.sleep(0.05)
+        assert len(worker._active) == 2
+        assert len(started) <= 2
+        release.set()
+        await asyncio.gather(*worker._active.values())
+        assert await worker.run_once() == 1
+        release.set()
+        await asyncio.gather(*worker._active.values())
+
+    asyncio.run(scenario())

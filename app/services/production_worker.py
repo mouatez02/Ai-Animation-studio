@@ -49,14 +49,29 @@ class DurableProductionWorker:
         if available <= 0:
             return 0
         scheduled = 0
-        for production_id in self.store.list_runnable(limit=available * 2):
+        for production_id in self.store.list_runnable(
+            limit=available, exclude_ids=set(self._active)
+        ):
             if production_id in self._active or len(self._active) >= self.max_concurrency:
                 continue
             task = asyncio.create_task(self._execute(production_id))
             self._active[production_id] = task
-            task.add_done_callback(lambda done, key=production_id: self._active.pop(key, None))
+            task.add_done_callback(lambda done, key=production_id: self._task_finished(key, done))
             scheduled += 1
         return scheduled
+
+    def _task_finished(self, production_id: str, task: asyncio.Task) -> None:
+        self._active.pop(production_id, None)
+        if task.cancelled():
+            logger.warning("Durable production job %s worker task was cancelled", production_id)
+            return
+        error = task.exception()
+        if error is not None:
+            logger.error(
+                "Durable production worker task failed for %s",
+                production_id,
+                exc_info=(type(error), error, error.__traceback__),
+            )
 
     async def _execute(self, production_id: str) -> None:
         # The executor performs the atomic SQLite lease claim. A competing

@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 import pytest
 
@@ -93,3 +94,33 @@ def test_executor_supports_async_stage_handlers(tmp_path):
 
     assert result["status"] == "completed"
     assert len(store.list_stage_attempts("episode-async")) == len(EPISODE_PRODUCTION_STAGES)
+
+
+def test_executor_renews_lease_while_sync_stage_blocks_event_loop(tmp_path):
+    from app.services.production_state import ProductionStateConflictError
+
+    store = ProductionStateStore(tmp_path / "heartbeat-during-stage.sqlite3")
+    store.create({}, production_id="long-stage")
+    executor = DurableProductionExecutor(
+        store, tmp_path / "media", lease_seconds=0.15, renew_interval_seconds=0.03
+    )
+    competing_claims = []
+
+    def slow_handler(previous):
+        time.sleep(0.35)
+        try:
+            store.claim("long-stage", "competing-worker", lease_seconds=1)
+        except ProductionStateConflictError:
+            competing_claims.append("rejected")
+        return {"ok": True}
+
+    handlers = _handlers({})
+    handlers["episode_planning"] = slow_handler
+
+    result = asyncio.run(
+        executor.execute("long-stage", handlers, worker_id="long-stage-worker")
+    )
+
+    assert result["status"] == "completed"
+    assert competing_claims == ["rejected"]
+    assert store.get("long-stage")["status"] == "completed"

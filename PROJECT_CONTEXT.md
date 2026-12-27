@@ -735,3 +735,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 
 
 - PR #129 merged as `b619c2f638e4478e141bc2468fdda61f181a75ce`; exact-head Python CI and Tests passed, and both post-merge checks passed. Cross-process SQLite lease exclusivity and stale-owner stage-write fencing now have multiprocessing/state regression coverage. Real provider interruption and exactly-once external effects remain unverified.
+
+
+## Worker shutdown and lease-renewal hardening — 2026-12-27
+
+- The polling worker now refuses new dispatch once its stop event is set, including direct run_once() calls after shutdown begins.
+- Added lifecycle tests proving active work is drained before serve() returns, queued work remains pending, and a pre-stopped worker performs no initial dispatch.
+- Added an executor regression test with a synchronous stage longer than the configured lease; a competing claimant remains fenced while the dedicated heartbeat thread renews ownership.
+- These are deterministic local tests. They do not send OS SIGTERM/SIGINT to a live worker subprocess, test real media providers, or guarantee exactly-once external side effects. Exact-head CI is pending.

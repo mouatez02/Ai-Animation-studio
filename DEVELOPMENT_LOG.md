@@ -580,3 +580,6 @@ For each subsequent work unit, append:
 - Added a lease-fencing test proving an expired worker cannot complete its stale stage attempt after a replacement worker claims the production.
 - These tests exercise SQLite ownership and stale-writer rejection with deterministic local state; they do not invoke external media providers or establish exactly-once provider side effects.
 - Exact-head CI is pending.
+
+
+- PR #129 merged as `b619c2f638e4478e141bc2468fdda61f181a75ce`; exact-head Python CI run `52088992045` and Tests run `52088992051` passed. Both post-merge checks passed on the merge commit.

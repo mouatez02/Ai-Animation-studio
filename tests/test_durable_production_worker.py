@@ -1,6 +1,8 @@
 import asyncio
 import threading
 
+import pytest
+
 from app.services.production_state import ProductionStateStore
 from app.services.production_worker import DurableProductionWorker
 
@@ -120,3 +122,64 @@ def test_list_runnable_excludes_ids_using_parameterized_query(tmp_path):
         store.create({}, production_id=production_id)
 
     assert store.list_runnable(limit=2, exclude_ids={"one"}) == ["two", "three"]
+
+
+def _competing_process_claim(database_path, barrier, outcomes):
+    from app.services.production_state import ProductionStateConflictError, ProductionStateStore
+
+    store = ProductionStateStore(database_path)
+    barrier.wait(timeout=10)
+    try:
+        store.claim("shared-job", "process-worker", lease_seconds=30)
+        outcomes.put("claimed")
+    except ProductionStateConflictError:
+        outcomes.put("rejected")
+
+
+def test_two_processes_cannot_claim_the_same_production(tmp_path):
+    import multiprocessing
+
+    database_path = str(tmp_path / "multi-worker.sqlite3")
+    store = ProductionStateStore(database_path)
+    store.create({}, production_id="shared-job")
+
+    context = multiprocessing.get_context("spawn")
+    barrier = context.Barrier(2)
+    outcomes = context.Queue()
+    processes = [
+        context.Process(target=_competing_process_claim, args=(database_path, barrier, outcomes))
+        for _ in range(2)
+    ]
+    for process in processes:
+        process.start()
+    for process in processes:
+        process.join(timeout=15)
+        assert process.exitcode == 0
+
+    results = sorted(outcomes.get(timeout=2) for _ in processes)
+    assert results == ["claimed", "rejected"]
+    assert store.get("shared-job")["status"] == "running"
+
+
+def test_expired_worker_cannot_complete_stage_after_replacement_claim(tmp_path):
+    from app.services.production_state import ProductionLeaseError
+
+    store = ProductionStateStore(tmp_path / "lease-fencing.sqlite3")
+    store.create({}, production_id="fenced")
+    store.claim("fenced", "old-worker", lease_seconds=1, now=10)
+    old_attempt = store.start_stage("fenced", "old-worker", "planning", now=10)
+
+    store.claim("fenced", "replacement-worker", lease_seconds=30, now=12)
+
+    with pytest.raises(ProductionLeaseError):
+        store.complete_stage(
+            "fenced",
+            "old-worker",
+            "planning",
+            old_attempt["attempt"],
+            {"stale": True},
+            now=12,
+        )
+
+    new_attempt = store.start_stage("fenced", "replacement-worker", "planning", now=12)
+    assert new_attempt["attempt"] == old_attempt["attempt"] + 1

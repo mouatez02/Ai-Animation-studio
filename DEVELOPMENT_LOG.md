@@ -572,3 +572,11 @@ For each subsequent work unit, append:
 - The worker now excludes its active IDs directly in the SQLite candidate query. Exclusions use bound SQL placeholders; atomic lease claims remain the cross-process ownership authority.
 - Worker task completion now clears local bookkeeping and logs uncaught task exceptions.
 - Regression tests cover active-ID exclusion and later-job discovery. Exact-head CI is pending; no merge or provider-level execution claim is made.
+
+
+## Cross-process worker lease verification — 2026-12-27
+
+- Added a multiprocessing regression test in which two independent Python processes race to claim the same pending production against one SQLite database; exactly one may acquire the lease.
+- Added a lease-fencing test proving an expired worker cannot complete its stale stage attempt after a replacement worker claims the production.
+- These tests exercise SQLite ownership and stale-writer rejection with deterministic local state; they do not invoke external media providers or establish exactly-once provider side effects.
+- Exact-head CI is pending.

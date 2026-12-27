@@ -558,9 +558,9 @@ For each subsequent work unit, append:
 - This validates unit/integration test coverage and code quality, not a live deployment or real external-provider interruption test.
 
 
-## PR #127 — process-boundary durable recovery validation (under review)
+## Latest verified milestone — PR #127 process-boundary recovery test merged
 
 - Added a subprocess integration test that executes the durable coordinator in one Python process, simulates a failure at the audio stage, lets that process exit, and opens the same SQLite state in a fresh Python process.
 - The second process resumes from the persisted stage checkpoints; the test asserts that the four successful stages are not invoked again, the failed audio stage is retried, downstream stages execute once, and the production reaches completed.
 - This validates SQLite/coordinator recovery across Python process boundaries with deterministic stage handlers. It does not yet simulate a real OS SIGKILL of the dedicated polling worker while an external provider request is in flight, nor does it validate real provider idempotency.
-- PR #127 exact-head CI and review are pending.
+- PR #127 merged as `d70d857fa0692b454845bed8d2873daedcca08fb`; exact PR head `c2442b61af0f8e68be99332cdac332e330f0ca95` passed Python CI run `52087761578` and Tests runs `52087761594` / `52087755212`. Post-merge Python CI run `52087895952` and Tests run `52087895971` both passed on the merge commit.

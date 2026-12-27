@@ -78,3 +78,45 @@ def test_expired_requeue_preserves_running_attempt_for_claim_recovery(tmp_path):
     attempts = store.list_stage_attempts("interrupted")
     assert attempts[0]["status"] == "failed"
     assert attempts[0]["attempt"] == attempt["attempt"]
+
+
+def test_worker_skips_local_active_jobs_without_starving_later_pending_jobs(tmp_path, monkeypatch):
+    import app.services.production_worker as worker_module
+
+    store = ProductionStateStore(tmp_path / "worker-starvation.sqlite3")
+    for production_id in ("first", "second", "third"):
+        store.create({}, production_id=production_id)
+
+    started = []
+    release = threading.Event()
+
+    def blocked_runner(production_id, database_path, media_root):
+        started.append(production_id)
+        owner = f"worker-{production_id}"
+        store.claim(production_id, owner)
+        release.wait(timeout=2)
+        store.finish(production_id, owner, {"ok": True})
+
+    monkeypatch.setattr(worker_module, "run_durable_episode_job", blocked_runner)
+    worker = DurableProductionWorker(store, tmp_path / "media", max_concurrency=2)
+
+    async def scenario():
+        assert await worker.run_once() == 2
+        await asyncio.sleep(0.05)
+        store.create({}, production_id="fourth")
+        assert await worker.run_once() == 0
+        assert set(started) == {"first", "second"}
+        release.set()
+        await asyncio.gather(*worker._active.values())
+        assert await worker.run_once() == 2
+        await asyncio.gather(*worker._active.values())
+
+    asyncio.run(scenario())
+
+
+def test_list_runnable_excludes_ids_using_parameterized_query(tmp_path):
+    store = ProductionStateStore(tmp_path / "worker-exclude.sqlite3")
+    for production_id in ("one", "two", "three"):
+        store.create({}, production_id=production_id)
+
+    assert store.list_runnable(limit=2, exclude_ids={"one"}) == ["two", "three"]

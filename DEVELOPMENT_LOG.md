@@ -549,7 +549,7 @@ For each subsequent work unit, append:
 
 - Added `app/services/production_worker.py`, a separately launched polling worker (`python -m app.services.production_worker`) with graceful SIGINT/SIGTERM shutdown and configurable per-process concurrency via `PRODUCTION_WORKER_CONCURRENCY`.
 - The worker discovers pending jobs and expired running leases from SQLite. The existing executor remains the atomic lease claimant, so competing worker processes may see the same candidate but only one can own its live lease.
-- Durable job creation no longer schedules process-local FastAPI BackgroundTasks. The API persists requests; the worker polls independently. Explicit resume transitions failed/expired jobs back to pending; failed jobs are not retried automatically.
+- Durable job creation no longer schedules process-local FastAPI BackgroundTasks. The API persists requests; the worker polls independently. Explicit resume requeues failed jobs; expired running jobs remain running until the next atomic claim marks abandoned stage attempts failed. Failed jobs are not retried automatically.
 - Added store methods for runnable-job discovery and explicit requeue, plus worker/API tests for discovery, active lease protection, explicit retry, and local concurrency bounds.
 - The legacy `/episodes/produce` endpoint is unchanged.
 - Operational boundary: concurrency is bounded per worker process, not globally. Run one dedicated worker process for a single-host deployment; multiple processes can safely contend for claims through SQLite, but aggregate concurrency is the sum of their configured limits. This does not establish multi-host guarantees; use a reliable shared local filesystem/database topology and do not place SQLite WAL on an unsupported network filesystem.

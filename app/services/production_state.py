@@ -418,11 +418,14 @@ class ProductionStateStore:
                 raise ProductionStateConflictError("Production still has an active worker lease.")
             if row["status"] not in {"failed", "pending", "running"}:
                 raise ProductionStateConflictError(f"Cannot enqueue a {row['status']} production.")
-            connection.execute(
-                """UPDATE productions SET status='pending',lease_owner=NULL,lease_expires_at=NULL,
-                error_json=NULL,updated_at=? WHERE production_id=?""",
-                (timestamp, production_id),
-            )
+            # Keep an expired job in "running" so claim() can atomically mark
+            # abandoned stage attempts failed before taking the new lease.
+            if row["status"] == "failed":
+                connection.execute(
+                    """UPDATE productions SET status='pending',lease_owner=NULL,lease_expires_at=NULL,
+                    error_json=NULL,updated_at=? WHERE production_id=?""",
+                    (timestamp, production_id),
+                )
         return self.get(production_id)
 
     def cancel(

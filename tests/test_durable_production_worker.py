@@ -43,7 +43,10 @@ def test_worker_respects_local_concurrency_bound(tmp_path, monkeypatch):
 
     def blocked_runner(production_id, database_path, media_root):
         started.append(production_id)
+        owner = f"test-{production_id}"
+        store.claim(production_id, owner)
         release.wait(timeout=2)
+        store.finish(production_id, owner, {"ok": True})
 
     monkeypatch.setattr(worker_module, "run_durable_episode_job", blocked_runner)
     worker = DurableProductionWorker(store, tmp_path / "media", max_concurrency=2)

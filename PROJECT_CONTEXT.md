@@ -702,7 +702,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 ## Current milestone — PR #126 dedicated worker under review
 
 - Added a standalone polling worker started with `python -m app.services.production_worker`; it is separate from the API process and supports graceful shutdown.
-- API job creation now persists work without FastAPI BackgroundTasks. The worker discovers pending jobs and expired leases; explicit resume requeues failed/expired jobs. Failed jobs are not automatically retried.
+- API job creation now persists work without FastAPI BackgroundTasks. The worker discovers pending jobs and expired leases; explicit resume requeues failed jobs, while expired running leases are recovered by the next atomic claim. Failed jobs are not automatically retried.
 - SQLite lease claiming remains the authority for exclusive job ownership. Per-process concurrency is configurable; aggregate concurrency across multiple worker processes is not globally capped.
 - Recovery is lease-expiry based and reuses verified completed stage checkpoints. External provider side effects are not guaranteed exactly once after abrupt termination.
 - Deployment assumption: one dedicated worker process on the same host/filesystem as the SQLite database. Multi-host coordination is not claimed.

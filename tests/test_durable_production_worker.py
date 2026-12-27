@@ -13,7 +13,7 @@ def test_worker_discovers_pending_and_expired_jobs_but_not_failed_jobs(tmp_path)
     store.create({}, production_id="active")
     store.claim("expired", "old-worker", lease_seconds=1, now=10)
     store.claim("active", "live-worker", lease_seconds=100, now=10)
-    store.claim("failed", "failed-worker", lease_seconds=1, now=10)
+    store.claim("failed", "failed-worker", lease_seconds=2, now=10)
     attempt = store.start_stage("failed", "failed-worker", "planning", now=10)
     store.fail_stage("failed", "failed-worker", "planning", attempt["attempt"], {"message": "x"}, now=11)
 

@@ -743,3 +743,7 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Added lifecycle tests proving active work is drained before serve() returns, queued work remains pending, and a pre-stopped worker performs no initial dispatch.
 - Added an executor regression test with a synchronous stage longer than the configured lease; a competing claimant remains fenced while the dedicated heartbeat thread renews ownership.
 - These are deterministic local tests. They do not send OS SIGTERM/SIGINT to a live worker subprocess, test real media providers, or guarantee exactly-once external side effects. Exact-head CI is pending.
+
+
+- PR #130 merged as 2168b0b26c68461290a2199dbd91103828981b76. Exact-head Python CI run 52089715832 and Tests run 52089715919 passed; post-merge Python CI run 52089849185 and Tests run 52089849191 also passed on the merge commit.
+- The worker now declines dispatch after stop is requested, and regression tests cover draining active work, leaving queued work pending, and heartbeat renewal across a synchronous stage longer than the lease. OS-level signal delivery to a live worker subprocess remains untested.

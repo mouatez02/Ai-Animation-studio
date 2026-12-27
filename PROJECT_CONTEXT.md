@@ -717,3 +717,11 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Assertions verify completed stage handlers are not rerun, the failed stage is retried, later stages complete, and the production reaches completed.
 - Scope is process-boundary recovery using deterministic handlers, not real provider interruption or SIGKILL of a live production worker. External provider side effects are not proven exactly-once.
 - PR #127 merged as `d70d857fa0692b454845bed8d2873daedcca08fb`; exact-head Python CI and Tests passed, and both post-merge workflows passed on `main`.
+
+
+## Current follow-up — worker discovery hardening (2026-12-27)
+
+- Fixed bounded polling starvation by excluding locally active production IDs in the SQLite candidate query with parameterized placeholders.
+- Uncaught worker-task exceptions are now logged when task bookkeeping is cleared.
+- Regression tests cover exclusion semantics and later-job discovery. PR and exact-head CI validation are pending.
+- Cross-process exclusivity continues to depend on transactional SQLite lease claims; exactly-once external provider effects are not claimed.

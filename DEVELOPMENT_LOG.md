@@ -556,3 +556,11 @@ For each subsequent work unit, append:
 - Startup recovery is polling-based: pending jobs and expired leases are discovered after worker start. A hard kill may leave an in-flight provider operation running until its process exits and its lease expires; provider-side effects are not exactly-once. Completed, verified stage checkpoints are reused by the executor.
 - PR #126 merged as `93d4238a45c489217a011f6c00ab8dc0f0c216bc`; exact PR head `4e896a65feae8461725f76583993d016f68dc609` passed Python CI run `52087089998` and Tests run `52087089991`. Post-merge Python CI run `52087210920` and Tests run `52087210972` both passed on the merge commit.
 - This validates unit/integration test coverage and code quality, not a live deployment or real external-provider interruption test.
+
+
+## PR #127 — process-boundary durable recovery validation (under review)
+
+- Added a subprocess integration test that executes the durable coordinator in one Python process, simulates a failure at the audio stage, lets that process exit, and opens the same SQLite state in a fresh Python process.
+- The second process resumes from the persisted stage checkpoints; the test asserts that the four successful stages are not invoked again, the failed audio stage is retried, downstream stages execute once, and the production reaches completed.
+- This validates SQLite/coordinator recovery across Python process boundaries with deterministic stage handlers. It does not yet simulate a real OS SIGKILL of the dedicated polling worker while an external provider request is in flight, nor does it validate real provider idempotency.
+- PR #127 exact-head CI and review are pending.

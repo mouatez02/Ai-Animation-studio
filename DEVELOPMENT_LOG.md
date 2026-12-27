@@ -545,7 +545,7 @@ For each subsequent work unit, append:
 - **Next:** Implement single-owner worker lifecycle and startup recovery for the deployment model, plus integration tests that terminate/restart the worker between real stage boundaries. Add bounded concurrency and idempotent job dispatch before production rollout.
 
 
-## PR #126 — dedicated durable production worker (under review)
+## Latest verified milestone — PR #126 merged
 
 - Added `app/services/production_worker.py`, a separately launched polling worker (`python -m app.services.production_worker`) with graceful SIGINT/SIGTERM shutdown and configurable per-process concurrency via `PRODUCTION_WORKER_CONCURRENCY`.
 - The worker discovers pending jobs and expired running leases from SQLite. The existing executor remains the atomic lease claimant, so competing worker processes may see the same candidate but only one can own its live lease.
@@ -554,4 +554,5 @@ For each subsequent work unit, append:
 - The legacy `/episodes/produce` endpoint is unchanged.
 - Operational boundary: concurrency is bounded per worker process, not globally. Run one dedicated worker process for a single-host deployment; multiple processes can safely contend for claims through SQLite, but aggregate concurrency is the sum of their configured limits. This does not establish multi-host guarantees; use a reliable shared local filesystem/database topology and do not place SQLite WAL on an unsupported network filesystem.
 - Startup recovery is polling-based: pending jobs and expired leases are discovered after worker start. A hard kill may leave an in-flight provider operation running until its process exits and its lease expires; provider-side effects are not exactly-once. Completed, verified stage checkpoints are reused by the executor.
-- Exact-head CI and review are pending; do not treat this milestone as merged or production-validated.
+- PR #126 merged as `93d4238a45c489217a011f6c00ab8dc0f0c216bc`; exact PR head `4e896a65feae8461725f76583993d016f68dc609` passed Python CI run `52087089998` and Tests run `52087089991`. Post-merge Python CI run `52087210920` and Tests run `52087210972` both passed on the merge commit.
+- This validates unit/integration test coverage and code quality, not a live deployment or real external-provider interruption test.

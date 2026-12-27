@@ -543,3 +543,15 @@ For each subsequent work unit, append:
 - **Operational boundary:** FastAPI BackgroundTasks are process-local. SQLite checkpoints survive process exit, but automatic startup requeue and a dedicated multi-process worker are not implemented. Explicit resume is required after lease expiry. Do not claim automatic crash recovery or production-grade distributed queue semantics.
 - **Post-merge CI:** Python CI run `51960992685` on merge commit `89b60c4fec9a582351ff33268c1a83dacc735afc` is queued; awaiting result.
 - **Next:** Implement single-owner worker lifecycle and startup recovery for the deployment model, plus integration tests that terminate/restart the worker between real stage boundaries. Add bounded concurrency and idempotent job dispatch before production rollout.
+
+
+## PR #126 — dedicated durable production worker (under review)
+
+- Added `app/services/production_worker.py`, a separately launched polling worker (`python -m app.services.production_worker`) with graceful SIGINT/SIGTERM shutdown and configurable per-process concurrency via `PRODUCTION_WORKER_CONCURRENCY`.
+- The worker discovers pending jobs and expired running leases from SQLite. The existing executor remains the atomic lease claimant, so competing worker processes may see the same candidate but only one can own its live lease.
+- Durable job creation no longer schedules process-local FastAPI BackgroundTasks. The API persists requests; the worker polls independently. Explicit resume requeues failed jobs; expired running jobs remain running until the next atomic claim marks abandoned stage attempts failed. Failed jobs are not retried automatically.
+- Added store methods for runnable-job discovery and explicit requeue, plus worker/API tests for discovery, active lease protection, explicit retry, and local concurrency bounds.
+- The legacy `/episodes/produce` endpoint is unchanged.
+- Operational boundary: concurrency is bounded per worker process, not globally. Run one dedicated worker process for a single-host deployment; multiple processes can safely contend for claims through SQLite, but aggregate concurrency is the sum of their configured limits. This does not establish multi-host guarantees; use a reliable shared local filesystem/database topology and do not place SQLite WAL on an unsupported network filesystem.
+- Startup recovery is polling-based: pending jobs and expired leases are discovered after worker start. A hard kill may leave an in-flight provider operation running until its process exits and its lease expires; provider-side effects are not exactly-once. Completed, verified stage checkpoints are reused by the executor.
+- Exact-head CI and review are pending; do not treat this milestone as merged or production-validated.

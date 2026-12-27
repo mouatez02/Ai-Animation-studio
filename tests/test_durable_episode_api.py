@@ -22,15 +22,11 @@ def test_durable_job_create_and_status_are_persisted(monkeypatch, tmp_path):
     monkeypatch.setattr(routes, "get_settings", lambda: SimpleNamespace(
         production_state_db=database, media_dir=media
     ))
-    scheduled = []
-    monkeypatch.setattr(routes, "run_durable_episode_job", lambda *args: scheduled.append(args))
-
     client = TestClient(app)
     response = client.post("/api/v1/episodes/production-jobs", json=_request_payload())
     assert response.status_code == 202
     created = response.json()
     assert created["status"] == "pending"
-    assert len(scheduled) == 1
 
     status = client.get(created["status_url"])
     assert status.status_code == 200

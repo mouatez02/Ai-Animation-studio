@@ -388,6 +388,46 @@ class ProductionStateStore:
             )
         return self.get(production_id)
 
+    def list_runnable(self, *, now: float | None = None, limit: int = 100) -> list[str]:
+        """Return pending jobs and jobs whose running lease has expired."""
+        if limit < 1:
+            raise ValueError("limit must be positive.")
+        timestamp = time.time() if now is None else float(now)
+        with self._connection() as connection:
+            rows = connection.execute(
+                """SELECT production_id FROM productions
+                WHERE status='pending'
+                   OR (status='running' AND (lease_expires_at IS NULL OR lease_expires_at <= ?))
+                ORDER BY created_at, production_id LIMIT ?""",
+                (timestamp, int(limit)),
+            ).fetchall()
+        return [row["production_id"] for row in rows]
+
+    def requeue(self, production_id: str, *, now: float | None = None) -> dict[str, Any]:
+        """Explicitly enqueue a failed job; active leases and terminal jobs are rejected."""
+        timestamp = time.time() if now is None else float(now)
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT status,lease_expires_at FROM productions WHERE production_id=?",
+                (production_id,),
+            ).fetchone()
+            if row is None:
+                raise ProductionNotFoundError(f"Production not found: {production_id}")
+            if row["status"] == "running" and row["lease_expires_at"] is not None and row["lease_expires_at"] > timestamp:
+                raise ProductionStateConflictError("Production still has an active worker lease.")
+            if row["status"] not in {"failed", "pending", "running"}:
+                raise ProductionStateConflictError(f"Cannot enqueue a {row['status']} production.")
+            # Keep an expired job in "running" so claim() can atomically mark
+            # abandoned stage attempts failed before taking the new lease.
+            if row["status"] == "failed":
+                connection.execute(
+                    """UPDATE productions SET status='pending',lease_owner=NULL,lease_expires_at=NULL,
+                    error_json=NULL,updated_at=? WHERE production_id=?""",
+                    (timestamp, production_id),
+                )
+        return self.get(production_id)
+
     def cancel(
         self,
         production_id: str,

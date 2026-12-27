@@ -697,3 +697,13 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - **Operational boundary:** execution uses process-local FastAPI BackgroundTasks. Persisted checkpoints can be resumed explicitly after lease expiry, but automatic startup recovery and dedicated multi-process worker scheduling are not implemented. Do not claim automatic crash recovery.
 - Post-merge Python CI on merge commit `89b60c4fec9a582351ff33268c1a83dacc735afc` is queued.
 - Next: single-owner worker lifecycle, startup recovery, bounded concurrency, idempotent dispatch, and process-restart integration tests before production rollout.
+
+
+## Current milestone — PR #126 dedicated worker under review
+
+- Added a standalone polling worker started with `python -m app.services.production_worker`; it is separate from the API process and supports graceful shutdown.
+- API job creation now persists work without FastAPI BackgroundTasks. The worker discovers pending jobs and expired leases; explicit resume requeues failed jobs, while expired running leases are recovered by the next atomic claim. Failed jobs are not automatically retried.
+- SQLite lease claiming remains the authority for exclusive job ownership. Per-process concurrency is configurable; aggregate concurrency across multiple worker processes is not globally capped.
+- Recovery is lease-expiry based and reuses verified completed stage checkpoints. External provider side effects are not guaranteed exactly once after abrupt termination.
+- Deployment assumption: one dedicated worker process on the same host/filesystem as the SQLite database. Multi-host coordination is not claimed.
+- PR #126 exact-head CI and review are pending. Legacy `/episodes/produce` remains unchanged.

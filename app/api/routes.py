@@ -43,7 +43,6 @@ from app.models.render_quality import RenderQualityRequest, RenderQualityRespons
 from app.services.render_quality import inspect_render
 from app.core.config import get_settings
 from app.services.production_state import ProductionStateStore, ProductionNotFoundError, ProductionStateConflictError
-import time
 
 router = APIRouter()
 

@@ -183,3 +183,60 @@ def test_expired_worker_cannot_complete_stage_after_replacement_claim(tmp_path):
 
     new_attempt = store.start_stage("fenced", "replacement-worker", "planning", now=12)
     assert new_attempt["attempt"] == old_attempt["attempt"] + 1
+
+
+def test_worker_shutdown_waits_for_active_jobs_and_does_not_schedule_more(tmp_path, monkeypatch):
+    import app.services.production_worker as worker_module
+
+    store = ProductionStateStore(tmp_path / "worker-shutdown.sqlite3")
+    store.create({}, production_id="active")
+    store.create({}, production_id="queued")
+    started = []
+    release = threading.Event()
+    entered = threading.Event()
+
+    def blocked_runner(production_id, database_path, media_root):
+        started.append(production_id)
+        owner = f"shutdown-{production_id}"
+        store.claim(production_id, owner)
+        entered.set()
+        release.wait(timeout=3)
+        store.finish(production_id, owner, {"ok": True})
+
+    monkeypatch.setattr(worker_module, "run_durable_episode_job", blocked_runner)
+    worker = DurableProductionWorker(store, tmp_path / "media", poll_interval_seconds=0.01)
+
+    async def scenario():
+        serving = asyncio.create_task(worker.serve())
+        assert await asyncio.to_thread(entered.wait, 1)
+        worker.stop()
+        await asyncio.sleep(0.05)
+        assert not serving.done(), "serve() must drain active work before returning"
+        assert await worker.run_once() == 0, "stopping workers must not accept new jobs"
+        assert started == ["active"]
+        release.set()
+        await asyncio.wait_for(serving, timeout=2)
+        assert store.get("active")["status"] == "completed"
+        assert store.get("queued")["status"] == "pending"
+
+    asyncio.run(scenario())
+
+
+def test_worker_stop_before_serve_prevents_initial_dispatch(tmp_path, monkeypatch):
+    import app.services.production_worker as worker_module
+
+    store = ProductionStateStore(tmp_path / "worker-prestop.sqlite3")
+    store.create({}, production_id="queued")
+    started = []
+    monkeypatch.setattr(
+        worker_module,
+        "run_durable_episode_job",
+        lambda *args: started.append(args[0]),
+    )
+    worker = DurableProductionWorker(store, tmp_path / "media")
+    worker.stop()
+
+    asyncio.run(worker.serve())
+
+    assert started == []
+    assert store.get("queued")["status"] == "pending"

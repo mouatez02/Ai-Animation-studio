@@ -45,6 +45,8 @@ class DurableProductionWorker:
 
     async def run_once(self) -> int:
         """Schedule newly visible jobs without exceeding this worker's bound."""
+        if self._stopping.is_set():
+            return 0
         available = self.max_concurrency - len(self._active)
         if available <= 0:
             return 0

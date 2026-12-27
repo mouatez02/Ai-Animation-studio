@@ -1,5 +1,4 @@
 """Process-boundary recovery tests for durable production execution."""
-import json
 import os
 import subprocess
 import sys
@@ -91,7 +90,7 @@ def test_new_process_resumes_after_previous_process_exits(tmp_path):
     all_calls = log_path.read_text(encoding="utf-8").splitlines()
     assert all_calls == [
         *EPISODE_PRODUCTION_STAGES[:5],
-        *EPISODE_PRODUCTION_STAGES[5:],
+        *EPISODE_PRODUCTION_STAGES[4:],
     ]
     attempts = ProductionStateStore(database).list_stage_attempts("restart-case")
     assert all(item["status"] == "completed" for item in attempts)

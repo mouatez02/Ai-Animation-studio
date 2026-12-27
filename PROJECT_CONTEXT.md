@@ -732,3 +732,6 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Added a true multiprocessing race test for two Python processes claiming one production in the same SQLite database; the expected result is one successful claim and one conflict.
 - Added explicit stale-owner fencing coverage after lease expiry and replacement claim.
 - This verifies local SQLite lease exclusivity and state-write fencing only; real provider side effects remain outside the test boundary. Exact-head CI is pending.
+
+
+- PR #129 merged as `b619c2f638e4478e141bc2468fdda61f181a75ce`; exact-head Python CI and Tests passed, and both post-merge checks passed. Cross-process SQLite lease exclusivity and stale-owner stage-write fencing now have multiprocessing/state regression coverage. Real provider interruption and exactly-once external effects remain unverified.

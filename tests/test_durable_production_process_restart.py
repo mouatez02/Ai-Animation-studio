@@ -93,5 +93,7 @@ def test_new_process_resumes_after_previous_process_exits(tmp_path):
         *EPISODE_PRODUCTION_STAGES[4:],
     ]
     attempts = ProductionStateStore(database).list_stage_attempts("restart-case")
-    assert all(item["status"] == "completed" for item in attempts)
+    latest = {stage: max((item for item in attempts if item["stage_name"] == stage), key=lambda item: item["attempt"]) for stage in EPISODE_PRODUCTION_STAGES}
+    assert all(item["status"] == "completed" for item in latest.values())
     assert len(attempts) == len(EPISODE_PRODUCTION_STAGES) + 1
+    assert sum(item["status"] == "failed" for item in attempts) == 1

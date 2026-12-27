@@ -388,18 +388,33 @@ class ProductionStateStore:
             )
         return self.get(production_id)
 
-    def list_runnable(self, *, now: float | None = None, limit: int = 100) -> list[str]:
-        """Return pending jobs and jobs whose running lease has expired."""
+    def list_runnable(
+        self,
+        *,
+        now: float | None = None,
+        limit: int = 100,
+        exclude_ids: set[str] | None = None,
+    ) -> list[str]:
+        """Return runnable jobs, excluding IDs already active in this worker."""
         if limit < 1:
             raise ValueError("limit must be positive.")
         timestamp = time.time() if now is None else float(now)
+        excluded = sorted(exclude_ids or ())
+        exclusion_sql = ""
+        parameters: list[Any] = [timestamp]
+        if excluded:
+            placeholders = ",".join("?" for _ in excluded)
+            exclusion_sql = f" AND production_id NOT IN ({placeholders})"
+            parameters.extend(excluded)
+        parameters.append(int(limit))
         with self._connection() as connection:
             rows = connection.execute(
                 """SELECT production_id FROM productions
-                WHERE status='pending'
-                   OR (status='running' AND (lease_expires_at IS NULL OR lease_expires_at <= ?))
-                ORDER BY created_at, production_id LIMIT ?""",
-                (timestamp, int(limit)),
+                WHERE (status='pending'
+                   OR (status='running' AND (lease_expires_at IS NULL OR lease_expires_at <= ?)))"""
+                + exclusion_sql
+                + " ORDER BY created_at, production_id LIMIT ?",
+                parameters,
             ).fetchall()
         return [row["production_id"] for row in rows]
 

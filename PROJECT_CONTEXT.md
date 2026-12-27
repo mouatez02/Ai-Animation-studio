@@ -699,11 +699,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Next: single-owner worker lifecycle, startup recovery, bounded concurrency, idempotent dispatch, and process-restart integration tests before production rollout.
 
 
-## Current milestone — PR #126 dedicated worker under review
+## Latest verified milestone — PR #126 dedicated worker merged
 
 - Added a standalone polling worker started with `python -m app.services.production_worker`; it is separate from the API process and supports graceful shutdown.
 - API job creation now persists work without FastAPI BackgroundTasks. The worker discovers pending jobs and expired leases; explicit resume requeues failed jobs, while expired running leases are recovered by the next atomic claim. Failed jobs are not automatically retried.
 - SQLite lease claiming remains the authority for exclusive job ownership. Per-process concurrency is configurable; aggregate concurrency across multiple worker processes is not globally capped.
 - Recovery is lease-expiry based and reuses verified completed stage checkpoints. External provider side effects are not guaranteed exactly once after abrupt termination.
 - Deployment assumption: one dedicated worker process on the same host/filesystem as the SQLite database. Multi-host coordination is not claimed.
-- PR #126 exact-head CI and review are pending. Legacy `/episodes/produce` remains unchanged.
+- PR #126 merged as `93d4238a45c489217a011f6c00ab8dc0f0c216bc`; exact-head Python CI and Tests passed, and both post-merge workflows passed on `main`.
+- Live deployment and real provider interruption/restart have not been exercised. Legacy `/episodes/produce` remains unchanged.

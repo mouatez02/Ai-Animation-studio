@@ -564,3 +564,11 @@ For each subsequent work unit, append:
 - The second process resumes from the persisted stage checkpoints; the test asserts that the four successful stages are not invoked again, the failed audio stage is retried, downstream stages execute once, and the production reaches completed.
 - This validates SQLite/coordinator recovery across Python process boundaries with deterministic stage handlers. It does not yet simulate a real OS SIGKILL of the dedicated polling worker while an external provider request is in flight, nor does it validate real provider idempotency.
 - PR #127 merged as `d70d857fa0692b454845bed8d2873daedcca08fb`; exact PR head `c2442b61af0f8e68be99332cdac332e330f0ca95` passed Python CI run `52087761578` and Tests runs `52087761594` / `52087755212`. Post-merge Python CI run `52087895952` and Tests run `52087895971` both passed on the merge commit.
+
+
+## Worker discovery and failure observability hardening — 2026-12-27
+
+- Follow-up review found bounded-query starvation: locally active IDs could occupy the worker's candidate window and delay later pending jobs.
+- The worker now excludes its active IDs directly in the SQLite candidate query. Exclusions use bound SQL placeholders; atomic lease claims remain the cross-process ownership authority.
+- Worker task completion now clears local bookkeeping and logs uncaught task exceptions.
+- Regression tests cover active-ID exclusion and later-job discovery. Exact-head CI is pending; no merge or provider-level execution claim is made.

@@ -59,3 +59,19 @@ def test_worker_respects_local_concurrency_bound(tmp_path, monkeypatch):
         await asyncio.gather(*worker._active.values())
 
     asyncio.run(scenario())
+
+
+def test_expired_requeue_preserves_running_attempt_for_claim_recovery(tmp_path):
+    store = ProductionStateStore(tmp_path / "worker.sqlite3")
+    store.create({}, production_id="interrupted")
+    store.claim("interrupted", "old-worker", lease_seconds=1, now=10)
+    attempt = store.start_stage("interrupted", "old-worker", "planning", now=10)
+
+    state = store.requeue("interrupted", now=12)
+    assert state["status"] == "running"
+    assert store.list_runnable(now=12) == ["interrupted"]
+
+    store.claim("interrupted", "new-worker", lease_seconds=30, now=12)
+    attempts = store.list_stage_attempts("interrupted")
+    assert attempts[0]["status"] == "failed"
+    assert attempts[0]["attempt"] == attempt["attempt"]

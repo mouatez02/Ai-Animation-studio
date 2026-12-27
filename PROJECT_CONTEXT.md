@@ -708,3 +708,12 @@ Do not overstate completeness: distinguish planned assets from generated assets,
 - Deployment assumption: one dedicated worker process on the same host/filesystem as the SQLite database. Multi-host coordination is not claimed.
 - PR #126 merged as `93d4238a45c489217a011f6c00ab8dc0f0c216bc`; exact-head Python CI and Tests passed, and both post-merge workflows passed on `main`.
 - Live deployment and real provider interruption/restart have not been exercised. Legacy `/episodes/produce` remains unchanged.
+
+
+
+## Current validation slice — PR #127 process restart integration (under review)
+
+- Added a subprocess test that runs the durable coordinator, fails at audio, exits the first Python process, then resumes from the same SQLite database in a second process.
+- Assertions verify completed stage handlers are not rerun, the failed stage is retried, later stages complete, and the production reaches completed.
+- Scope is process-boundary recovery using deterministic handlers, not real provider interruption or SIGKILL of a live production worker. External provider side effects are not proven exactly-once.
+- PR #127 CI and review are pending.
